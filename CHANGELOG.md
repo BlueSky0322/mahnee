@@ -12,6 +12,10 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-11-30
+
+- Fixed: a settings save still on its way when the app closes no longer shows its theme, accent or message in the app opened next [#?]
+
 ## 2026-11-27
 
 - Changed: **Breaking:** reconnect MCP clients at `/api/mcp` and choose read or expense-writing permission during sign-in [#85]

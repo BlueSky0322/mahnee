@@ -128,6 +128,11 @@ batched:
   refused fields not changed since.
 - While a batch waits or is on its way the sync cloud counts it (`useSettingsSaving`), so
   it says Saving and Saved for settings too.
+- When the profile provider closes (sign-out, another account), a save it started still
+  finishes for its own account, but its answer never replaces the profile on screen, says
+  anything, or sets going a resend: the profile shown then may be the next one's.
+  `profileSettled()` resolves once every save kept on the device or on its way has
+  finished; `closeApp` in the test harness waits on it.
 - Not batched, with their own feedback: the home currency (conversion progress), the
   picture, this device's notifications, import.
 

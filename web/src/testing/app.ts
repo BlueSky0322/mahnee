@@ -134,6 +134,7 @@ import { isPeriodMonth, monthStartDayOf, periodMonthOf, periodOf } from '@shared
 import { Root } from '../Root';
 import { queryClient } from '../query-client';
 import { clearCache } from '../offline/cache';
+import { profileSettled } from '../profile/ProfileContext';
 import { backLanded } from '../hooks/useBackDismiss';
 
 // Keep each renderApp's routes and providers in its own module graph. The harness
@@ -2011,6 +2012,8 @@ export async function closeApp() {
   await Promise.race([backLanded(), new Promise((resolve) => setTimeout(resolve, 1000))]);
   // What the test set going finishes now, rather than landing in the next test as its data
   await settle();
+  // Settings saves the app set going, kept on the device or on their way, finish too
+  await profileSettled();
   queryClient.clear();
   // Messages still showing (an Undo) are kept outside the page; none is left for the next test
   clearToasts();

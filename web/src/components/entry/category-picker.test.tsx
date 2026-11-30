@@ -8,10 +8,11 @@ import type { FakeServer, Within } from '../../testing/app';
 import { addButton, fakeServer, renderApp, setupAppTests } from '../../testing/app';
 
 // A phone's For sheet: every top-level category of the entry's kind as tiles, recent
-// subcategories in a short row above them; a category with subcategories opens inside the
-// sheet (Use it, its subcategories, New subcategory), and Back goes up a level before it
-// closes the sheet. Search narrows what's shown in place. A new category or subcategory is
-// named in a full-width field, with every refusal said in full, and is saved with the entry.
+// subcategories in a short row above them. A category with subcategories opens them in
+// place, in a panel under its row of tiles (the parent itself, each subcategory, New
+// subcategory), the other tiles staying where they are; Back closes the panel before the
+// sheet. Search narrows what's shown in place. A new category or subcategory is named in a
+// full-width field in the panel, every refusal said in full, and saved with the entry.
 // Tablets keep their list. The figures and names are made up.
 
 setupAppTests();
@@ -41,7 +42,7 @@ function sub(name: string, parentId = TRANSPORT, more: Partial<Category> = {}): 
   };
 }
 
-/** RM 70 in a Wallet; Transport holds Parking, Petrol and a long-named one */
+/** RM 70 in a Wallet; Transport holds Parking, Petrol and a long-named one, Fun a Cinema */
 function withWallet(): FakeServer {
   const server = fakeServer();
   server.accounts.push({
@@ -58,6 +59,7 @@ function withWallet(): FakeServer {
     sub('Parking'),
     sub('Petrol'),
     sub(LONG),
+    sub('Cinema', idOf('Fun')),
   ];
   return server;
 }
@@ -82,10 +84,27 @@ async function openFor(user: User, form: Within) {
   return within(await screen.findByRole('dialog', { name: 'Category' }));
 }
 
+/** The tiles and anything opened among them, in the order they're drawn */
+const grid = (sheet: Within) => sheet.getByRole('group', { name: 'All categories' });
+
 const tiles = (sheet: Within) =>
-  within(sheet.getByRole('group', { name: 'All categories' }))
-    .getAllByRole('button')
+  [...grid(sheet).children]
+    .filter((el) => el.tagName === 'BUTTON')
     .map((b) => b.getAttribute('aria-label') ?? b.textContent);
+
+/** What a category's open panel offers: the parent itself, its subcategories, New subcategory */
+const panel = (sheet: Within, name: string) => within(sheet.getByRole('group', { name }));
+const chips = (sheet: Within, name: string) =>
+  panel(sheet, name)
+    .getAllByRole('button')
+    .map((b) => b.textContent);
+
+/** Where the panel sits among the tiles: the tile drawn just before it */
+const drawnAfter = (sheet: Within, name: string) => {
+  const opened = sheet.getByRole('group', { name });
+  const before = opened.previousElementSibling;
+  return before?.getAttribute('aria-label') ?? before?.textContent;
+};
 
 describe('a phone’s category sheet', () => {
   test('shows every top-level category of the kind at once, with how many each holds', async () => {
@@ -99,12 +118,15 @@ describe('a phone’s category sheet', () => {
       'Bills',
       'Shopping',
       'Health',
-      'Fun',
+      'Fun, 1 subcategory',
       'Other',
       'New category',
     ]);
-    // The one chosen is marked
+    // The one chosen is marked, and nothing is open
     expect(sheet.getByRole('button', { name: 'Food' }).getAttribute('aria-current')).toBe('true');
+    expect(sheet.getByRole('button', { name: /^Transport, / }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
     // The search waits for a tap
     expect(document.activeElement).not.toBe(
       sheet.getByRole('searchbox', { name: 'Find or create a category' }),
@@ -118,42 +140,58 @@ describe('a phone’s category sheet', () => {
     expect(tiles(income)).toEqual(['Salary', 'Other income', 'New category']);
   });
 
-  test('a category with subcategories opens in the sheet; Back goes up a level, then closes', async () => {
+  test('a category opens its subcategories in place, under its row, the other tiles kept', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     const sheet = await openFor(user, form);
-    await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
-    expect(sheet.getByRole('heading', { name: 'Transport' })).toBeTruthy();
-    const level = within(sheet.getByRole('group', { name: 'Transport' }));
-    expect(level.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Use Transport',
+    const transport = sheet.getByRole('button', { name: 'Transport, 3 subcategories' });
+    await user.click(transport);
+    expect(transport.getAttribute('aria-expanded')).toBe('true');
+    expect(chips(sheet, 'Transport')).toEqual([
+      'Transport',
       'Parking',
       'Petrol',
       LONG,
       'New subcategory',
     ]);
+    // Still the one sheet, every tile where it was, the panel under Transport's row
+    expect(screen.getByRole('dialog', { name: 'Category' })).toBeTruthy();
+    expect(tiles(sheet)).toHaveLength(9);
+    expect(drawnAfter(sheet, 'Transport')).toBe('Groceries');
+    expect(sheet.queryByRole('heading', { name: 'Transport' })).toBeNull();
 
+    // Another category moves it; the same one again closes it
+    const fun = sheet.getByRole('button', { name: 'Fun, 1 subcategory' });
+    await user.click(fun);
+    expect(sheet.queryByRole('group', { name: 'Transport' })).toBeNull();
+    expect(transport.getAttribute('aria-expanded')).toBe('false');
+    expect(chips(sheet, 'Fun')).toEqual(['Fun', 'Cinema', 'New subcategory']);
+    expect(drawnAfter(sheet, 'Fun')).toBe('New category');
+    await user.click(fun);
+    expect(sheet.queryByRole('group', { name: 'Fun' })).toBeNull();
+    expect(fun.getAttribute('aria-expanded')).toBe('false');
+    expect(tiles(sheet)).toHaveLength(9);
+  });
+
+  test('Back closes an open panel first, then the sheet', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const form = await openAdd(user);
+    const sheet = await openFor(user, form);
+    await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
     act(() => window.history.back());
     await waitFor(() => expect(sheet.queryByRole('group', { name: 'Transport' })).toBeNull());
-    expect(sheet.getByRole('group', { name: 'All categories' })).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Category' })).toBeTruthy();
-
-    // The chevron goes up too
-    await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
-    await user.click(sheet.getByRole('button', { name: 'Categories' }));
-    expect(sheet.getByRole('group', { name: 'All categories' })).toBeTruthy();
-
     act(() => window.history.back());
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Category' })).toBeNull());
     expect(screen.getByRole('form', { name: 'Add a transaction' })).toBeTruthy();
   });
 
-  test('picks a parent with Use, a subcategory by tapping it, and one with none at once', async () => {
+  test('picks the parent itself, a subcategory, or one with none at once', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     let sheet = await openFor(user, form);
     await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
-    await user.click(sheet.getByRole('button', { name: 'Use Transport' }));
+    await user.click(panel(sheet, 'Transport').getByRole('button', { name: 'Use Transport' }));
     expect(screen.queryByRole('dialog', { name: 'Category' })).toBeNull();
     expect(form.getByRole('button', { name: /^For Transport$/ })).toBeTruthy();
 
@@ -163,14 +201,32 @@ describe('a phone’s category sheet', () => {
     expect(form.getByRole('button', { name: 'For Transport › Parking' })).toBeTruthy();
 
     sheet = await openFor(user, form);
-    // Picked, it's marked where it is
+    await user.click(sheet.getByRole('button', { name: 'Food' }));
+    expect(form.getByRole('button', { name: 'For Food' })).toBeTruthy();
+  });
+
+  test('opens with the chosen subcategory’s category open, the subcategory marked', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const form = await openAdd(user);
+    let sheet = await openFor(user, form);
     await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
-    expect(sheet.getByRole('button', { name: 'Parking' }).getAttribute('aria-current')).toBe(
-      'true',
-    );
-    await user.click(sheet.getByRole('button', { name: 'Categories' }));
-    await user.click(sheet.getByRole('button', { name: 'Fun' }));
-    expect(form.getByRole('button', { name: 'For Fun' })).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Petrol' }));
+
+    sheet = await openFor(user, form);
+    const transport = sheet.getByRole('button', { name: 'Transport, 3 subcategories' });
+    expect(transport.getAttribute('aria-expanded')).toBe('true');
+    expect(transport.getAttribute('aria-current')).toBe('true');
+    const petrol = panel(sheet, 'Transport').getByRole('button', { name: 'Petrol' });
+    expect(petrol.getAttribute('aria-current')).toBe('true');
+    expect(
+      panel(sheet, 'Transport')
+        .getByRole('button', { name: 'Use Transport' })
+        .getAttribute('aria-current'),
+    ).toBeNull();
+    // Opened that way, Back still closes the panel before the sheet
+    act(() => window.history.back());
+    await waitFor(() => expect(sheet.queryByRole('group', { name: 'Transport' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Category' })).toBeTruthy();
   });
 
   test('a subcategory used lately is a tap away, in a short row over the tiles', async () => {
@@ -186,10 +242,12 @@ describe('a phone’s category sheet', () => {
     );
     await user.click(await addButton());
     form = within(await screen.findByRole('form', { name: 'Add a transaction' }));
-    await user.click(form.getByRole('radio', { name: 'Expense' }));
     sheet = await openFor(user, form);
     const recent = within(sheet.getByRole('group', { name: 'Recent' }));
     expect(recent.getAllByRole('button').map((b) => b.textContent)).toEqual(['Transport › Petrol']);
+    // Petrol's category opens with the sheet; closing it leaves the recent row
+    await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
+    expect(sheet.queryByRole('group', { name: 'Transport' })).toBeNull();
     await user.click(recent.getByRole('button', { name: 'Transport › Petrol' }));
     expect(form.getByRole('button', { name: 'For Transport › Petrol' })).toBeTruthy();
   });
@@ -212,31 +270,41 @@ describe('a phone’s category sheet', () => {
     expect(form.getByRole('button', { name: 'For Transport › Parking' })).toBeTruthy();
   });
 
-  test('a new subcategory: named in full, picked once added, and saved with the entry in one go', async () => {
+  test('a new subcategory is named in the panel, picked once added, and saved with the entry', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const server = withWallet();
     const form = await openAdd(user, 'phone', server);
     const sheet = await openFor(user, form);
     await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
     await user.click(sheet.getByRole('button', { name: 'New subcategory' }));
-    expect(sheet.getByText('New subcategory in Transport')).toBeTruthy();
-    const name = sheet.getByRole('textbox', { name: 'Name' });
+    // In the panel, under the subcategories, the tiles still there
+    const inPanel = panel(sheet, 'Transport');
+    expect(inPanel.getByText('New subcategory in Transport')).toBeTruthy();
+    expect(inPanel.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Transport',
+      'Parking',
+      'Petrol',
+      LONG,
+      'Cancel',
+      'Add',
+    ]);
+    expect(tiles(sheet)).toHaveLength(9);
+    const name = inPanel.getByRole('textbox', { name: 'Name' });
     expect(name.getAttribute('maxlength')).toBe('40');
     expect(name.getAttribute('enterkeyhint')).toBe('done');
     expect(document.activeElement).toBe(name);
-    const add = sheet.getByRole('button', { name: 'Add' });
-    expect(add.getAttribute('aria-disabled')).toBe('true');
+    expect(inPanel.getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBe('true');
     // 40 characters, every one kept
     const forty = 'Toll for the coastal highway, both ways!';
     await user.type(name, forty);
     expect(name).toHaveProperty('value', forty);
-    expect(sheet.getByText('40 of 40')).toBeTruthy();
+    expect(inPanel.getByText('40 of 40')).toBeTruthy();
 
-    // Back from the form goes back to the level, keeping nothing
-    act(() => window.history.back());
-    await waitFor(() => expect(sheet.queryByRole('textbox', { name: 'Name' })).toBeNull());
-    expect(sheet.getByRole('group', { name: 'Transport' })).toBeTruthy();
+    // Cancel goes back to the chips, keeping nothing
+    await user.click(inPanel.getByRole('button', { name: 'Cancel' }));
+    expect(sheet.queryByRole('textbox', { name: 'Name' })).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'New subcategory' }));
+    expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', '');
     await user.type(sheet.getByRole('textbox', { name: 'Name' }), `${forty}{Enter}`);
 
     expect(screen.queryByRole('dialog', { name: 'Category' })).toBeNull();
@@ -252,15 +320,33 @@ describe('a phone’s category sheet', () => {
     expect(server.transactions[0].categoryId).toBe(madeOne!.id);
   });
 
-  test('a new top-level category from the tiles, and Cancel', async () => {
+  test('Back with a name half typed closes the panel, and nothing is made', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const form = await openAdd(user);
+    const sheet = await openFor(user, form);
+    await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
+    await user.click(sheet.getByRole('button', { name: 'New subcategory' }));
+    await user.type(sheet.getByRole('textbox', { name: 'Name' }), 'Tolls');
+    act(() => window.history.back());
+    await waitFor(() => expect(sheet.queryByRole('group', { name: 'Transport' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Category' })).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
+    expect(sheet.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    // Under the sheet, For still says what it did
+    expect(form.getByRole('button', { name: /^For Food/, hidden: true })).toBeTruthy();
+  });
+
+  test('a new top-level category is named in a panel under New category, and Cancel', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     const sheet = await openFor(user, form);
     await user.click(sheet.getByRole('button', { name: 'New category' }));
-    expect(sheet.getByText('New expense category')).toBeTruthy();
-    await user.type(sheet.getByRole('textbox', { name: 'Name' }), 'Pets');
-    await user.click(sheet.getByRole('button', { name: 'Cancel' }));
-    expect(sheet.getByRole('group', { name: 'All categories' })).toBeTruthy();
+    const naming = panel(sheet, 'New expense category');
+    expect(naming.getByText('New expense category')).toBeTruthy();
+    expect(drawnAfter(sheet, 'New expense category')).toBe('New category');
+    await user.type(naming.getByRole('textbox', { name: 'Name' }), 'Pets');
+    await user.click(naming.getByRole('button', { name: 'Cancel' }));
+    expect(sheet.queryByRole('group', { name: 'New expense category' })).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'New category' }));
     expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', '');
     await user.type(sheet.getByRole('textbox', { name: 'Name' }), 'Pets');
@@ -273,18 +359,18 @@ describe('a phone’s category sheet', () => {
     const server = withWallet();
     server.categories.push(sub('Ferry', TRANSPORT, { archived: true }));
     // Bills is full
-    for (let i = 0; i < MAX_SUBCATEGORIES; i++)
+    for (let i = 0; i < MAX_SUBCATEGORIES; i++) {
       server.categories.push(sub(`Bill ${i}`, idOf('Bills')));
+    }
     const form = await openAdd(user, 'phone', server);
     const sheet = await openFor(user, form);
 
     await user.click(sheet.getByRole('button', { name: 'Bills, 50 subcategories' }));
-    const full = sheet.getByRole('button', { name: /^New subcategory/ });
+    const full = panel(sheet, 'Bills').getByRole('button', { name: /^New subcategory/ });
     expect(full.getAttribute('aria-disabled')).toBe('true');
     expect(full.textContent).toContain('Bills has 50 subcategories, the most it can have');
     await user.click(full);
     expect(sheet.queryByRole('textbox', { name: 'Name' })).toBeNull();
-    await user.click(sheet.getByRole('button', { name: 'Categories' }));
 
     await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
     await user.click(sheet.getByRole('button', { name: 'New subcategory' }));
@@ -317,6 +403,8 @@ describe('a phone’s category sheet', () => {
     expect(top.textContent).toContain(
       `You can have up to ${MAX_CATEGORIES} categories, archived ones included`,
     );
+    await user.click(top);
+    expect(sheet.queryByRole('textbox', { name: 'Name' })).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
     expect(sheet.getByRole('button', { name: /^New subcategory/ }).textContent).toContain(
       `You can have up to ${MAX_CATEGORIES} categories`,
@@ -331,6 +419,34 @@ describe('a phone’s category sheet', () => {
     expect(sheet.getByRole('button', { name: LONG }).textContent).toBe(LONG);
     await user.click(sheet.getByRole('button', { name: LONG }));
     expect(form.getByRole('button', { name: `For Transport › ${LONG}` })).toBeTruthy();
+  });
+
+  test('the name field in a panel puts Add back in place once the keyboard closes', async () => {
+    const full = window.innerHeight;
+    const viewport = Object.assign(new EventTarget(), { height: full, offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('scrollTo', vi.fn());
+    const resize = (height: number) =>
+      act(() => {
+        viewport.height = height;
+        vi.stubGlobal('innerHeight', height);
+        viewport.dispatchEvent(new Event('resize'));
+        window.dispatchEvent(new Event('resize'));
+      });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const form = await openAdd(user);
+    const sheet = await openFor(user, form);
+    await user.click(sheet.getByRole('button', { name: 'Transport, 3 subcategories' }));
+    await user.click(sheet.getByRole('button', { name: 'New subcategory' }));
+    const name = sheet.getByRole('textbox', { name: 'Name' });
+    expect(document.activeElement).toBe(name);
+    resize(Math.round(full * 0.6));
+    const addScreen = screen.getByRole('dialog', { name: 'New entry' });
+    addScreen.scrollTop = 260;
+    resize(full);
+    expect(addScreen.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(name);
+    expect(panel(sheet, 'Transport').getByRole('textbox', { name: 'Name' })).toBe(name);
   });
 
   test('the payee’s category is still offered for a name typed in the search', async () => {

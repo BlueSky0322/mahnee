@@ -1314,37 +1314,105 @@ button.rateHint {
   background: var(--accent-tint);
 }
 
-/* Opening a category slides its list in; going back slides the tiles back */
-.slideIn {
-  animation: slide-in 180ms ease-out;
-}
-
-.slideBack {
+/* A category's subcategories, open in place: a panel across the grid under its tile's row,
+   pointing up at the tile (--caret: its column), the tiles above and below where they were */
+.panel {
+  position: relative;
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  animation: slide-back 180ms ease-out;
+  gap: 12px;
+  margin: 2px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--ground);
+  animation: panel-open 160ms ease-out;
 }
 
-@keyframes slide-in {
+.panel::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: calc(var(--caret) * (100% + 8px) / 3 + (100% - 16px) / 6 - 7px);
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: var(--ground);
+  transform: rotate(45deg);
+}
+
+@keyframes panel-open {
   from {
     opacity: 0;
-    transform: translateX(28px);
+    clip-path: inset(-8px 0 100% 0);
   }
-}
 
-@keyframes slide-back {
-  from {
-    opacity: 0;
-    transform: translateX(-28px);
+  to {
+    opacity: 1;
+    clip-path: inset(-8px 0 0 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slideIn,
-  .slideBack {
+  .panel {
     animation: none;
   }
+}
+
+.panelChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.panel .chip {
+  height: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.panel .chip[aria-current='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-tint);
+  font-weight: 500;
+}
+
+/* New subcategory: a quieter chip, dashed, as a place to add; one that can't be had says why */
+.chipNew {
+  border-style: dashed;
+  color: var(--accent);
+}
+
+.chipNew .optionText {
+  gap: 2px;
+}
+
+.chipNew[aria-disabled='true'],
+.chipNew[aria-disabled='true'] .why {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+/* The tile whose panel is open, its arrow turned up */
+.tile[aria-expanded='true'] {
+  border-color: var(--ink-3);
+}
+
+.tileOpen {
+  transform: rotate(180deg);
+}
+
+/* The name field, inside the panel: no card of its own */
+.panel .newForm {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 /* Naming a new category or subcategory: a full-width field in type a phone won't zoom

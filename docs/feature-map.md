@@ -701,12 +701,14 @@ opens under the fields, what Enter takes marked with its key): Recent, then the 
 phone's sheet browses instead: every top-level category of the kind as a tile, three across
 (its colour, its whole name, how many subcategories it holds; the one chosen, or holding
 it, marked), the subcategories used lately in a short row above, and New category. A tile
-with subcategories opens them in the sheet with a short slide (none with reduced motion):
-Use <it>, each subcategory, New subcategory; Back, or the Categories chevron, goes up a level
-before the sheet closes. New category and New subcategory name it in a full-width field (no
-zoom, 40 characters, "12 of 40", Add and Cancel, Done adds), saying in full why a name or a
-place can't be had (already a category, archived, a parent's 50, the 200 in all); the one
-added is chosen. The phone's search waits for a tap (no keyboard until asked), stays at the
+with subcategories opens them in place, in a panel across the tiles under its row, pointing
+at it (the category itself, each subcategory, New subcategory, as chips that wrap), the
+other tiles staying where they are; another tile moves it, the same one closes it, and the
+sheet opens with the chosen subcategory's category open. Back closes the panel before the
+sheet. New category and New subcategory name it in a full-width field in the panel (no
+zoom, wrapping, 40 characters, "12 of 40", Add and Cancel, Done adds), saying in full why a
+name or a place can't be had (already a category, archived, a parent's 50, the 200 in all);
+the one added is chosen. The phone's search waits for a tap (no keyboard until asked), stays at the
 top as the list scrolls, and narrows the sheet in place, what's found first; dragging the
 list puts the keyboard away. Every list, typed into, shows what's typed found
 by name, or made new: under the category the
@@ -766,7 +768,7 @@ Add could have made, and its ids checked against the accounts and categories as 
 
 - UI: [components/entry/AddEntry.tsx](../web/src/components/entry/AddEntry.tsx) (Add,
   its keypad and pickers), [CategoryPicker.tsx](../web/src/components/entry/CategoryPicker.tsx)
-  (finding or making the category; a phone's tiles, levels and naming),
+  (finding or making the category; a phone's tiles, panels and naming),
   [hooks/useKeyboardSettle.ts](../web/src/hooks/useKeyboardSettle.ts) (a phone's Add put
   back in place under its sheets once the keyboard goes, and a drag putting it away),
   [add-text.ts](../web/src/components/entry/add-text.ts)
@@ -850,10 +852,11 @@ vibration on Save; a short phone without chips; tablets and computers as before;
 keyboard: no focus from opening or scrolling a sheet, a drag putting it away, Add's screen
 put back as it closes or a field is left),
 [category-picker.test.tsx](../web/src/components/entry/category-picker.test.tsx) (a
-phone's tiles for each kind, levels in and out with Back, a parent or a subcategory picked,
-recent subcategories, search in place, a new subcategory named in full and saved with the
-entry in one request, a new category and Cancel, every refusal in full, long names whole,
-the payee's hint; a tablet's list as before),
+phone's tiles for each kind, a panel opened in place under its row, moved and closed, Back
+closing it first, opening on the chosen subcategory, a parent or a subcategory picked,
+recent subcategories, search in place, a new subcategory named in the panel and saved with
+the entry in one request, a new category and Cancel, every refusal in full, long names
+whole, the keyboard, the payee's hint; a tablet's list as before),
 [add-layout.test.tsx](../web/src/components/entry/add-layout.test.tsx) (the payee and note
 apart at each size, a short phone, the note kept through a resize),
 [Entry.test.tsx](../web/src/components/entry/Entry.test.tsx) (offline through a reload;

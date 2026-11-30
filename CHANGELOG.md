@@ -14,7 +14,7 @@ For agents:
 
 ## 2026-11-30
 
-- Changed: on a computer, Activity opens as a plain list to read; clicking an entry opens it, and Select (or X, Shift-click or a drag) ticks several to change or delete [#?]
+- Changed: on a computer, Activity opens as a plain list to read; clicking an entry opens it, and Select (or X, Shift-click or a drag) ticks several to change or delete [#95]
 - Changed: on a phone, For lists the categories on the left and what the one tapped holds on the right, so nothing moves and a tap on the left never picks [#91]
 - Changed: on a phone, New entry takes the note in the card, and Date, Repeat and Payee are one row of three that each open a sheet, with nothing folded on short phones [#90]
 - Changed: on a phone, For shows every category as a tile and opens its subcategories in place under it, where a new one is named in a full-width field [#90]
@@ -159,6 +159,7 @@ For agents:
 
 - Added: working rules for branches, commits and pull requests, checked by hooks and CI [#1]
 
+[#95]: https://github.com/BlueSky0322/mahnee/pull/95
 [#91]: https://github.com/BlueSky0322/mahnee/pull/91
 [#90]: https://github.com/BlueSky0322/mahnee/pull/90
 [#88]: https://github.com/BlueSky0322/mahnee/pull/88

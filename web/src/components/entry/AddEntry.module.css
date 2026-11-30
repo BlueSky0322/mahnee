@@ -463,7 +463,7 @@
   font-weight: 500;
 }
 
-/* Today and Repeat */
+/* Today, Repeat and Payee, on tablets and computers */
 .options {
   display: flex;
   gap: 2px;
@@ -491,6 +491,57 @@
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
+}
+
+/* Payee, beside Today and Repeat, reads the payee chosen: a long one is cut short */
+.optText {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A computer's Payee: a small panel under its button, its search over the payees used before */
+.payeePop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(15, 16, 18, 0.14);
+}
+
+.payeePop .searchBox {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.payeePop .searchBox .sheetSearch {
+  min-height: 38px;
+  font-size: 0.875rem;
+}
+
+.payeePop .pickSection {
+  gap: 6px;
+}
+
+.payeePop .pickLabel {
+  font-size: 0.75rem;
+}
+
+.payeePop .pickCard {
+  border-radius: 10px;
+}
+
+.payeePop .option {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 0.875rem;
 }
 
 /* A phone's Date, Repeat and Payee: one card of three, each its name over what it holds */

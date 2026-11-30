@@ -22,8 +22,8 @@ import {
 
 // New entry keeps the payee and note separate. On a phone the note is typed in the card
 // and the day, Repeat and the payee are a row of three; a short phone shows them all with
-// the keypad and Save, leaving the recent categories to For. Tablets and computers keep
-// Today, Repeat and Note under the card. The figures and names are made up.
+// the keypad and Save, leaving the recent categories to For. Tablets and computers type the
+// note in the card too, with Today, Repeat and Payee under it. The figures and names are made up.
 
 setupAppTests();
 
@@ -139,13 +139,14 @@ describe('a short phone', () => {
 });
 
 describe('what each size shows, kept steady', () => {
-  test('a tablet on its side, short as it is, keeps the payee in the card', async () => {
+  test('a tablet on its side, short as it is, keeps the note in the card and Payee beside Today', async () => {
     renderApp(withWallet(), '/?accounts', { size: 'tablet-landscape' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     expect(form.queryByRole('button', { name: /^Details/ })).toBeNull();
-    expect(form.getByLabelText('Payee')).toBeTruthy();
-    expect(form.getByRole('button', { name: 'Note' })).toBeTruthy();
+    expect(form.getByRole('textbox', { name: 'Note' })).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Today' })).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Payee' })).toBeTruthy();
   });
 
   test('the screen growing or shrinking (bars, the keyboard) never takes the note away while typing', async () => {
@@ -178,19 +179,14 @@ describe('what each size shows, kept steady', () => {
     expect(form.getByRole('button', { name: 'Pick a day from 2000 up to today' })).toBeTruthy();
   });
 
-  test('on a tablet, Note puts the cursor in its field, and a note typed stays in view', async () => {
+  test('on a tablet, the note is typed in place, and Enter with nothing to save puts the keyboard away', async () => {
     renderApp(withWallet(), '/?accounts', { size: 'tablet' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
-    const noteButton = form.getByRole('button', { name: 'Note' });
-    await user.click(noteButton);
     const note = form.getByRole('textbox', { name: 'Note' });
-    expect(document.activeElement).toBe(note);
-    await user.type(note, 'birthday');
-    // With something in it, Note doesn't hide it: it goes back to the field
-    await user.click(noteButton);
-    expect(form.getByRole('textbox', { name: 'Note' })).toHaveProperty('value', 'birthday');
-    expect(document.activeElement).toBe(form.getByRole('textbox', { name: 'Note' }));
-    expect(noteButton.getAttribute('aria-expanded')).toBe('true');
+    await user.type(note, 'birthday{Enter}');
+    expect(note).toHaveProperty('value', 'birthday');
+    expect(document.activeElement).not.toBe(note);
+    expect(added()).toBeUndefined();
   });
 });

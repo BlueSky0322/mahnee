@@ -11,7 +11,8 @@ import { useCurrency } from '../../profile/ProfileContext';
 import { dayHeading, monthHeading } from '../../utils/date-input';
 import { formatMoney } from '../../utils/money';
 import { SIGNS, fullDay, headlineAmount, onDeviceLine, shortDay } from '../activity/activity-text';
-import { CONVERSION_PENDING, typedAmount } from '../common/typed-amount';
+import { typedAmount } from '../common/typed-amount';
+import MainAmount from '../common/MainAmount';
 import { categoryName } from '../common/category-name';
 import EntrySheet, { type OpenEntry } from '../entry/EntrySheet';
 import Skeleton from '../ui/Skeleton';
@@ -419,9 +420,11 @@ function Recent({
                         : classes.recentAmount
                     }
                   >
-                    {t.original?.pending
-                      ? `${typedAmount(t, SIGNS[t.kind])} · ${CONVERSION_PENDING}`
-                      : headlineAmount(t, currency)}
+                    {typedAmount(t, SIGNS[t.kind]) ?? headlineAmount(t, currency)}
+                    <MainAmount
+                      t={t}
+                      currency={currency}
+                    />
                   </span>
                 </button>
               </li>

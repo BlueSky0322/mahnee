@@ -1,6 +1,6 @@
 import type { Account, Category, Ledger, Recurring } from '@shared/api';
 import { nextAfter } from '@shared/recurring';
-import { formatAmount, formatMoney } from '../../utils/money';
+import { formatMoney } from '../../utils/money';
 import { shortDate } from '../home/home-text';
 
 // How Plan › Scheduled says its items (R-Bills, R-Desk-Bills, R-Bill-Edit; digest 3.8, 4.5):
@@ -77,9 +77,9 @@ export const waiting = (r: Recurring, today: string) => r.askFirst === true && r
 export const nextText = (r: Recurring, today: string) =>
   `${waiting(r, today) ? 'Was due' : 'Next'} ${shortDate(r.nextDue)}`;
 
-/** Its amount, signed by which way it goes: "−1,350.00", "+5,200.00", a transfer "80.00" */
+/** Its amount, signed by which way it goes: "−RM 1,350.00", "+RM 5,200.00", a transfer "RM 80.00" */
 export function signedAmount(r: Pick<Recurring, 'kind' | 'amountCents'>, currency: string) {
-  const amount = formatAmount(r.amountCents, currency);
+  const amount = formatMoney(r.amountCents, currency);
   return r.kind === 'expense' ? `−${amount}` : r.kind === 'income' ? `+${amount}` : amount;
 }
 

@@ -174,7 +174,7 @@ describe('offline', () => {
     await typeAmount(form, '4');
     await user.click(addSaveButton(form));
     expect(
-      await screen.findByRole('button', { name: /^Food, Food · 7:05 AM, −4\.00$/ }),
+      await screen.findByRole('button', { name: /^Food, Food · 7:05 AM, −RM 4\.00$/ }),
     ).toBeTruthy();
     expect(server.transactions).toHaveLength(0);
 
@@ -199,11 +199,11 @@ describe('entries with a time', () => {
     const day = within(await screen.findByRole('list', { name: 'Today' }));
     await waitFor(() =>
       expect(day.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-        'Dinner, Food · Wallet · 8:12 PM, −7.25',
-        'Lunch, Food · Wallet · 12:30 PM, −7.25',
-        'Breakfast, Food · Wallet · 7:05 AM, −7.25',
+        'Dinner, Food · Wallet · 8:12 PM, −RM 7.25',
+        'Lunch, Food · Wallet · 12:30 PM, −RM 7.25',
+        'Breakfast, Food · Wallet · 7:05 AM, −RM 7.25',
         // No time: after the ones with a time, as it was saved
-        'Untimed, Food · Wallet, −7.25',
+        'Untimed, Food · Wallet, −RM 7.25',
       ]),
     );
   });
@@ -233,8 +233,8 @@ describe('entries with a time', () => {
     const day = within(await screen.findByRole('list', { name: 'Today' }));
     await waitFor(() =>
       expect(day.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-        'Dinner, Food · Wallet · 8:12 PM, −7.25',
-        'Untimed, Food · Wallet, −7.25',
+        'Dinner, Food · Wallet · 8:12 PM, −RM 7.25',
+        'Untimed, Food · Wallet, −RM 7.25',
       ]),
     );
   });

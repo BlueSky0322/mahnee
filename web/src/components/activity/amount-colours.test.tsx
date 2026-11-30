@@ -87,8 +87,8 @@ describe.each(['phone', 'desktop'] as const)('amounts on Activity (%s)', (size) 
       textColour(
         await within(await screen.findByRole('region', { name: 'Results' })).findByText(text),
       );
-    expect(await colourOf('−7.25')).toBe(TOKENS.light['--ink']);
-    expect(await colourOf('+3,250.00')).toBe(TOKENS.light['--pos']);
-    expect(await colourOf('75.00')).toBe(TOKENS.light['--ink-3']);
+    expect(await colourOf('−RM 7.25')).toBe(TOKENS.light['--ink']);
+    expect(await colourOf('+RM 3,250.00')).toBe(TOKENS.light['--pos']);
+    expect(await colourOf('RM 75.00')).toBe(TOKENS.light['--ink-3']);
   });
 });

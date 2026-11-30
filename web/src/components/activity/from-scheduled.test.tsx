@@ -122,7 +122,7 @@ const listRows = () =>
     .map((b) => b.getAttribute('aria-label') ?? '')
     .filter((name) => name.includes(', '));
 
-/** A computer's register, each row's cells after the tick box */
+/** A computer's register, each row's cells (after its tick box, while ticking) */
 const registerRows = () =>
   within(screen.getByRole('table', { name: 'Transactions' }))
     .getAllByRole('row')
@@ -130,7 +130,7 @@ const registerRows = () =>
     .map((row) =>
       within(row)
         .getAllByRole('cell')
-        .slice(1)
+        .filter((cell) => cell.querySelector('input[type="checkbox"]') == null)
         .map((cell) => cell.textContent?.trim()),
     );
 

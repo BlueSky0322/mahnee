@@ -7,10 +7,11 @@ import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer } from '../../testing/app';
 import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
 
-// Activity's keys on a computer (R-Desk-Activity's "J K move, X tick, C category"): J and
-// K move the row open beside the register down and up, X ticks it, C changes the category
-// of what's ticked (or of the open row, with none ticked). Like the app's other keys, none
-// fires while typing in a field or while a dialog is open; a tick box is not a field.
+// Activity's keys on a computer (listed under its Keyboard shortcuts): with a row open
+// beside the register, J and K move it down and up, X ticks it (and starts selecting), C
+// changes the category of what's ticked (or of the open row, with none ticked). Like the
+// app's other keys, none fires while typing in a field or while a dialog is open; a tick
+// box is not a field.
 
 setupAppTests();
 
@@ -61,20 +62,27 @@ function withThree(): FakeServer {
 /** The name of the entry open beside the register (the sidebar is an aside too, outside main) */
 const open = () =>
   within(screen.getByRole('main')).getByRole('complementary').getAttribute('aria-label');
+/** What's ticked, by payee: nothing while the register shows no tick boxes */
 const ticked = () =>
   screen
-    .getAllByRole('checkbox')
+    .queryAllByRole('checkbox')
     .filter((b) => (b as HTMLInputElement).checked)
     .map((b) => b.closest('tr')?.querySelector('td:nth-child(3)')?.textContent);
 /** Long enough for a dialog a key opened to be on screen */
 const pause = () => act(() => new Promise((r) => setTimeout(r, 300)));
 
+/** Activity with Kiosk, the first row, clicked open beside the register */
 async function start() {
   renderApp(withThree(), '/?activity', { size: 'desktop' });
-  await screen.findByRole('table', { name: 'Transactions' });
+  const table = await screen.findByRole('table', { name: 'Transactions' });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(await within(table).findByRole('button', { name: 'Kiosk' }));
   await waitFor(() => expect(open()).toBe('Kiosk, Nov 9'));
-  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  return user;
 }
+/** Select: the tick boxes show */
+const select = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Select' }));
 
 describe('J and K', () => {
   test('move the open row down and up, and stop at either end', async () => {
@@ -104,6 +112,7 @@ describe('J and K', () => {
 
   test('still move after a tick box was clicked', async () => {
     const user = await start();
+    await select(user);
     await user.click(screen.getAllByRole('checkbox')[1]);
     await user.keyboard('j');
     expect(open()).toBe('Bakery, Nov 8');
@@ -180,6 +189,7 @@ describe('the guard', () => {
 
   test('from a focused tick box or choice of which way, still move and tick', async () => {
     const user = await start();
+    await select(user);
     act(() => screen.getAllByRole('checkbox')[1].focus());
     await user.keyboard('j');
     expect(open()).toBe('Bakery, Nov 8');
@@ -263,6 +273,7 @@ describe('switching rows with changes not saved', () => {
   test('J asks too, once the keyboard has left the field', async () => {
     const user = await start();
     await retype(user, 'Kiosk lunch');
+    await select(user);
     act(() => screen.getAllByRole('checkbox')[1].focus());
     await user.keyboard('j');
     const ask = within(await screen.findByRole('dialog', { name: 'Save your changes?' }));
@@ -299,8 +310,9 @@ describe('changes not saved, wherever the entry would go', () => {
     server.transactions[2].amountCents = 0;
     renderApp(server, '/?activity', { size: 'desktop' });
     await screen.findByRole('table', { name: 'Transactions' });
-    await waitFor(() => expect(open()).toBe('Kiosk, Nov 9'));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(await screen.findByRole('button', { name: 'Kiosk' }));
+    await waitFor(() => expect(open()).toBe('Kiosk, Nov 9'));
     await user.click(screen.getByRole('button', { name: 'Bakery' }));
     expect(open()).toBe('Bakery, Nov 8');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -318,13 +330,17 @@ describe('changes not saved, wherever the entry would go', () => {
     expect(pane().getByLabelText('Payee')).toHaveProperty('value', 'Kiosk lunch');
   });
 
-  test('a search that would take it away, then Discard, opens what was found', async () => {
+  test('a search that would take it away, then Discard, closes it over what was found', async () => {
     const user = await start();
     await retype(user, 'Kiosk lunch');
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'Bakery');
     const ask = within(await screen.findByRole('dialog', { name: 'Save your changes?' }));
     await user.click(ask.getByRole('button', { name: 'Discard' }));
-    await waitFor(() => expect(open()).toBe('Bakery, Nov 8'));
+    await waitFor(() =>
+      expect(within(screen.getByRole('main')).queryByRole('complementary')).toBeNull(),
+    );
+    expect(screen.getByRole('button', { name: 'Bakery' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Kiosk' })).toBeNull();
   });
 
   test('leaving Activity asks first; Keep editing stays, Save goes', async () => {
@@ -347,6 +363,7 @@ describe('changes not saved, wherever the entry would go', () => {
   test('N opens New entry over Activity, and what was typed is still there after', async () => {
     const user = await start();
     await retype(user, 'Kiosk lunch');
+    await select(user);
     act(() => screen.getAllByRole('checkbox')[1].focus());
     await user.keyboard('n');
     expect(await screen.findByRole('dialog', { name: 'New entry' })).toBeTruthy();

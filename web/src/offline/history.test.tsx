@@ -138,7 +138,7 @@ const registerTitles = () =>
   within(screen.getByRole('table', { name: 'Transactions' }))
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[2]?.textContent?.split(' · ')[0]);
+    .map((row) => within(row).queryByRole('button')?.textContent?.split(' · ')[0]);
 
 const SEPTEMBER_PATH = '/?activity&from=2026-09-01&to=2026-09-30';
 

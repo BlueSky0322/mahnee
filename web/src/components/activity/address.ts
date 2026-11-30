@@ -7,7 +7,7 @@ import { MAX_SEARCH_TEXT, isCalendarDay, readKinds } from '@shared/search';
 // Activity's filters, as its address holds them (docs/feature-map.md, Pages): ?activity is
 // this month on every account, expenses and income (transfers only when asked for); &q=,
 // &account=, &category=, &kind= (one kind, two joined by a comma, or all); &scheduled (only what Scheduled added); the days as &day= (that day alone), &from= and &to= (both included), or
-// &dates=all (every month); and &select (a phone opens selecting). A part that makes no
+// &dates=all (every month); and &select (selecting, on any screen). A part that makes no
 // sense is left out: a day that isn't one, a kind not known, and (once the ledger is
 // known) an account or category the person doesn't have. A day wins over from and to, and
 // those over all months. Each filter is written back in that order, only when it isn't

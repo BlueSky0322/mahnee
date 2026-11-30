@@ -162,14 +162,14 @@ const sentChanges = () =>
 type Bulk = Extract<LedgerChange, { op: 'recategoriseTransactions' | 'removeTransactions' }>;
 const sorted = (c: LedgerChange) => ('ids' in c ? { ...c, ids: [...c.ids].sort() } : c);
 
-/** Opens Activity on every month and waits for what it finds; a phone starts selecting */
+/** Opens Activity on every month, waits for what it finds, and starts selecting with Select */
 async function openActivity(server: FakeServer, size: Size, path = '/?activity&dates=all') {
   renderApp(server, path, { size });
   await screen.findByRole('heading', { name: 'Activity', level: 1 });
   // "bus fare" has no payee, so it's the row's title on a phone and in the register
   await screen.findAllByText(/bus fare/);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  if (size === 'phone') await user.click(screen.getByRole('button', { name: 'Select' }));
+  await user.click(screen.getByRole('button', { name: 'Select' }));
   return user;
 }
 
@@ -461,6 +461,7 @@ describe('deleting several', () => {
         await user.click(screen.getByRole('button', { name: 'Done' }));
         await screen.findByRole('button', { name: 'Select' });
       } else {
+        // A computer stays selecting, ready to tick more
         expect(tick('second other')).toHaveProperty('checked', false);
       }
       answer.release();

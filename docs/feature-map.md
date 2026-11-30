@@ -1474,36 +1474,47 @@ everything found (loading every page, stopping past 500), and the foot says what
 ("3 selected · Net −RM 42.50 · 1 transfer not counted", which opens to Expenses, Income
 and Net) with Delete N and Change category. With a mouse or a pen (a tablet's), dragging over
 rows ticks them, as on a computer. On a computer
-it's a register (Date, Payee and note, Category, Account, Amount), every row with a tick
-box, and the open row (the first until another is picked) is changed beside it, its payee,
-day and amount typed where the pane shows them, each in a field's box (R-Desk-Activity).
-Under 1200px (`useIsWide`), where the register and the pane don't both fit, there's no
-pane: a row's click or Enter opens it in a dialog whose Delete and Save stay at its foot,
-J and K move the picked row and its focus, and closing gives focus back to the row. The
-window growing or shrinking past where the pane fits (1200px, or 1024px down to a
-tablet's or phone's sheet) moves an open edit between the pane and the dialog or sheet,
-typed changes and all, so there is only ever one editor. J and K
-move the open row, X ticks it, C changes the category of what's ticked (or of the open
-row), and a row's category opens Change category for it alone. Pressing on a row (not its
-payee, category or tick box) and dragging more than 4px ticks the rows from there to the
-pointer, like a file manager: dragging back unticks what the drag added, what was ticked
-before stays ticked (a drag never loses a selection, even one starting on a ticked row),
-no text is selected meanwhile, near the top or bottom edge the page scrolls by itself, and
-letting go anywhere ends it; a press with no movement is a click, as before. Shift-click
-ticks from the row picked last (or the open one), Ctrl- or Cmd-click ticks or unticks one,
-neither opening it; Shift with the arrows ticks from the focused row; Esc lets what's
-ticked go. The bar over the register says what's ticked adds up to beside the count
-("Expenses RM 21.80 · Income RM 50.00 · Net +RM 28.20 · 1 transfer not counted", in
-spending's and income's colours), live as a drag grows; once it settles, a screen reader is
-told the count and net. Esc closes the top dialog;
-with a row always open, there's no pane to close. Anything that would lose the open entry's changes not saved asks "Save your changes?"
+it's a register to read first (Date, Payee and note, Category, Account, Amount; R-Desk-Activity):
+no tick boxes and nothing open. The day has its time under it when one was given (none at
+midnight, as imports give), so neither is ever cut; the category is its colour's dot and its
+whole name, on two lines at most, in full when pointed at. Rows show where the pointer is.
+A click on a row (not with Shift, Ctrl or Cmd) opens it beside the register, its payee, day
+and amount typed where the pane shows them, each in a field's box; Close or Esc (not while
+typing in a field) closes it. Under 1200px (`useIsWide`), where the register and the pane
+don't both fit, there's no pane: a click or Enter opens the row in a dialog whose Delete and
+Save stay at its foot, and closing gives focus back to the row. The window growing or
+shrinking past where the pane fits (1200px, or 1024px down to a tablet's or phone's sheet)
+moves an open edit between the pane and the dialog or sheet, typed changes and all, so there
+is only ever one editor. J and K (or the arrows) move the focus between rows, the first from
+nowhere, and Enter opens the row; with the pane open they open each row they move to. X ticks
+the focused row, C changes the category of what's ticked (or of the focused row, ticking
+nothing). The keys are listed under the header's Keyboard shortcuts button, not on show.
+
+Selecting is asked for: Select in the header (`&select`, as Tidy up's address opens it), X,
+Shift-click (from the row picked last, or the open one), Ctrl- or Cmd-click (one row), Shift
+with the arrows, or a drag starts it, with a tick box on each row, Select all in the column's
+head, and Done in place of Select. A plain click still opens the row. Pressing on a row (not
+its payee or tick box) and dragging more than 4px ticks the rows from there to the pointer,
+like a file manager: dragging back unticks what the drag added, what was ticked before stays
+ticked (a drag never loses a selection, even one starting on a ticked row), no text is
+selected meanwhile, near the top or bottom edge the page scrolls by itself, and letting go
+anywhere ends it; a press with no movement is a click, as before. While selecting, a bar
+floats at the foot of the window, as wide as the register, so nothing over the rows moves as
+a drag starts: "3 selected", Change category, Delete 3 and Select all N over what's ticked
+adds up to ("Expenses RM 21.80 · Income RM 50.00 · Net +RM 28.20 · 1 transfer not counted",
+in spending's and income's colours), live as a drag grows; once it settles, a screen reader
+is told the count and net. A move or a delete lets go of what was ticked and stays
+selecting. Done, or Esc once the app's messages are put away (and not while typing in a
+field), stops selecting and lets go of what was ticked. Esc closes the top dialog first.
+Anything that would lose the open entry's changes not saved asks "Save your changes?"
 with Keep editing, Discard and Save (which stays put, saying why, when it can't be saved):
-another row (a click, J or K), a search or filter that leaves it out (it stays open beside
-the register until answered), leaving Activity (any move through `navigate()`, guarded by
-`useLeaveGuard` in `hooks/useRoute.ts`; reloading gets the browser's own question), and
-closing a phone's or tablet's entry sheet (its Cancel or Close, Esc, the backdrop, a
-phone's Back). An entry with nothing changed moves and closes at once (`EditorControl` and
-`onDirty` in `EntryEditor.tsx`). New entry (N) opens over it and leaves it as typed.
+another row (a click, J or K), Close, a search or filter that leaves it out (it stays open
+beside the register until answered; Discard closes it), leaving Activity (any move through
+`navigate()`, guarded by `useLeaveGuard` in `hooks/useRoute.ts`; reloading gets the
+browser's own question), and closing a phone's or tablet's entry sheet (its Cancel or Close,
+Esc, the backdrop, a phone's Back). An entry with nothing changed moves and closes at once
+(`EditorControl` and `onDirty` in `EntryEditor.tsx`). New entry (N) opens over it and leaves
+it as typed.
 
 What's ticked adds up as every total does (`pickedOf` in activity-text.ts): spending and
 income at their `amountCents` in the main currency (one typed in another currency at what
@@ -1570,7 +1581,8 @@ requests. The filters live in the address
 **Parts.**
 
 - UI: [components/activity/ActivityPage.tsx](../web/src/components/activity/ActivityPage.tsx)
-  (the page, the day list, the register, selecting, the keys, what's ticked adds up to),
+  (the page, the day list, the register read first, selecting and its bar, the keys and
+  their list, what's ticked adds up to),
   [select-gestures.ts](../web/src/components/activity/select-gestures.ts) (the drag, the
   long press, ranges),
   [Filters.tsx](../web/src/components/activity/Filters.tsx) (the chips and their lists),
@@ -1616,7 +1628,12 @@ requests. The filters live in the address
   making the change; the Worker is the authority.
 - 500 ids are about 9 KB, inside one request (`MAX_CHANGES_BYTES`).
 
-**Tests.** [Activity.test.tsx](../web/src/components/activity/Activity.test.tsx) (the page
+**Tests.** [activity-read-first.test.tsx](../web/src/components/activity/activity-read-first.test.tsx)
+(a computer's register read first: no tick boxes, keys or category editors; the day and its
+time whole; a click, Close and Esc; J, K, the arrows and Enter; Select and Done; X, Shift-,
+Ctrl- and Cmd-click and a drag starting to select; Esc after a message; Change category for
+one; C; phones and tablets as they were),
+[Activity.test.tsx](../web/src/components/activity/Activity.test.tsx) (the page
 on a phone, a tablet and a computer, figures counting what isn't loaded, an add beyond
 what's loaded counted once, years, each filter and the words, the addresses other pages
 link to, stale and bad addresses, nothing yet, nothing found, a failure, offline, changing

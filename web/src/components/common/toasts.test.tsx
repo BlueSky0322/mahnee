@@ -96,7 +96,7 @@ async function openActivity(server: FakeServer, size: Size) {
   await screen.findByRole('heading', { name: 'Activity', level: 1 });
   await screen.findAllByText(/bakery/);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  if (size === 'phone') await user.click(screen.getByRole('button', { name: 'Select' }));
+  await user.click(screen.getByRole('button', { name: 'Select' }));
   return user;
 }
 
@@ -272,7 +272,8 @@ describe('putting a message away', () => {
     expect(screen.getByText('1 selected')).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('1 selected')).toBeNull());
-    expect(tick('kiosk')).toHaveProperty('checked', false);
+    // Selecting stopped, its tick boxes put away until Select
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
     await settle();
     expect(server.transactions).toHaveLength(2);
   });

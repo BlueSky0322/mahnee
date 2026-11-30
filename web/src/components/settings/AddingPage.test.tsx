@@ -10,6 +10,7 @@ import {
   addForm,
   addSaveButton,
   fakeServer,
+  pickCategory,
   reloadApp,
   renderApp,
   settle,
@@ -171,7 +172,7 @@ describe.each(SIZES)('Adding entries (%s)', (size) => {
     // waits); a phone shows every category with its keyboard down
     if (size === 'desktop') await waitFor(() => expect(document.activeElement).toBe(search));
     else expect(document.activeElement).not.toBe(search);
-    await user.click(await screen.findByRole('button', { name: 'Transport' }));
+    await pickCategory('Transport');
     // The category picked, the keypad (or the Amount field) is next
     await waitFor(() => expect(screen.queryByLabelText('Find or create a category')).toBeNull());
     const form = await addForm();

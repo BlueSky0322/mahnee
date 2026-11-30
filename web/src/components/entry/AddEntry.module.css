@@ -1215,204 +1215,203 @@ button.rateHint {
   cursor: pointer;
 }
 
-/* A phone's category sheet: every top-level category as a tile, three across, each name
-   whole (wrapped, never cut off), with how many subcategories it holds */
-.browse {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+/* A phone's category sheet: the search, Recent, then two lists side by side that fill the
+   rest of the sheet, each scrolling on its own, so switching one never moves the other */
+.pickSheetPanes {
+  overflow: hidden;
+  padding-bottom: 0;
 }
 
-.tiles {
+.panes {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: 42% minmax(0, 1fr);
+  margin: 0 -16px;
+  border-top: 1px solid var(--line);
 }
 
-.tile {
+.paneLeft,
+.paneRight,
+.found {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The top-level categories, on a quieter ground than what they hold */
+.paneLeft {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-height: 66px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  padding-bottom: calc(16px + var(--sf-safe-bottom));
+  border-right: 1px solid var(--line);
+  background: var(--ground);
+}
+
+/* One top-level category: its colour and its whole name, wrapping rather than cut off. The
+   one shown is tinted with a bar on its edge, drawn inside its box, so no row ever moves. */
+.sideRow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 8px 10px 14px;
+  border: 0;
+  background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
+  line-height: 1.3;
   letter-spacing: inherit;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.tile[aria-current='true'] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+.sideRow[aria-selected='true'] {
   background: var(--accent-tint);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.tile:active {
+.sideRow:active {
   background: var(--sunk);
 }
 
-.tileName,
+.sideName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* New category: at the foot of the list, as a place to add */
+.sideNew {
+  color: var(--accent);
+}
+
+.sideNew[aria-expanded='true'] {
+  background: var(--accent-tint);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sideNew > svg {
+  flex: none;
+}
+
+/* What the one shown holds: Use it, each subcategory, New subcategory, one full-width row
+   each */
+.paneRight {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px calc(16px + var(--sf-safe-bottom));
+}
+
+.paneRow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.3;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.paneRow[aria-current='true'] {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.paneRow:active {
+  background: var(--sunk);
+}
+
+.paneNew {
+  border-bottom: 0;
+  color: var(--accent);
+}
+
+.paneNew > svg {
+  flex: none;
+}
+
+.sideRow[aria-disabled='true'],
+.sideRow[aria-disabled='true'] .why,
+.paneRow[aria-disabled='true'],
+.paneRow[aria-disabled='true'] .why {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+/* The name field, on the right: no card of its own */
+.paneRight .newForm {
+  padding: 12px 0 0;
+  border: 0;
+  background: none;
+}
+
+/* What a search found, in the lists' place and as tall */
+.found {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 -16px;
+  padding: 2px 16px calc(24px + var(--sf-safe-bottom));
+}
+
+.found > * {
+  flex: none;
+}
+
 .pickSheet .optionText,
 .recentRow .chip {
   overflow-wrap: anywhere;
 }
 
-.tileName {
-  line-height: 1.25;
+/* The categories picked lately: one short row that scrolls sideways */
+.recentBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: -4px -16px 0 0;
 }
 
-.tileMore {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: auto;
+.recentLabel {
+  flex: none;
   color: var(--ink-3);
   font-size: 0.75rem;
-  font-weight: 400;
+  font-weight: 500;
 }
 
-/* New category: a quieter tile, dashed, as a place to add */
-.tileNew {
-  border-style: dashed;
-  color: var(--accent);
-}
-
-.tileNew .optionText {
-  gap: 4px;
-}
-
-.tile[aria-disabled='true'],
-.tile[aria-disabled='true'] .why {
-  color: var(--ink-3);
-  cursor: default;
-}
-
-/* The subcategories used lately: one short row that scrolls sideways */
 .recentRow {
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 6px;
-  margin: 0 -16px;
-  padding: 2px 16px;
+  padding: 2px 16px 2px 0;
   overflow-x: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
-}
-
-.recentRow .chip {
-  white-space: normal;
 }
 
 .recentRow .chip[aria-current='true'] {
   border-color: var(--accent);
   background: var(--accent-tint);
-}
-
-/* A category's subcategories, open in place: a panel across the grid under its tile's row,
-   pointing up at the tile (--caret: its column), the tiles above and below where they were */
-.panel {
-  position: relative;
-  grid-column: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 2px 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--ground);
-  animation: panel-open 160ms ease-out;
-}
-
-.panel::before {
-  content: '';
-  position: absolute;
-  top: -7px;
-  left: calc(var(--caret) * (100% + 8px) / 3 + (100% - 16px) / 6 - 7px);
-  width: 12px;
-  height: 12px;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-  background: var(--ground);
-  transform: rotate(45deg);
-}
-
-@keyframes panel-open {
-  from {
-    opacity: 0;
-    clip-path: inset(-8px 0 100% 0);
-  }
-
-  to {
-    opacity: 1;
-    clip-path: inset(-8px 0 0 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel {
-    animation: none;
-  }
-}
-
-.panelChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.panel .chip {
-  height: auto;
-  min-height: 36px;
-  padding: 6px 12px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-
-.panel .chip[aria-current='true'] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  background: var(--accent-tint);
-  font-weight: 500;
-}
-
-/* New subcategory: a quieter chip, dashed, as a place to add; one that can't be had says why */
-.chipNew {
-  border-style: dashed;
-  color: var(--accent);
-}
-
-.chipNew .optionText {
-  gap: 2px;
-}
-
-.chipNew[aria-disabled='true'],
-.chipNew[aria-disabled='true'] .why {
-  color: var(--ink-3);
-  cursor: default;
-}
-
-/* The tile whose panel is open, its arrow turned up */
-.tile[aria-expanded='true'] {
-  border-color: var(--ink-3);
-}
-
-.tileOpen {
-  transform: rotate(180deg);
-}
-
-/* The name field, inside the panel: no card of its own */
-.panel .newForm {
-  padding: 0;
-  border: 0;
-  background: none;
 }
 
 /* Naming a new category or subcategory: a full-width field in type a phone won't zoom

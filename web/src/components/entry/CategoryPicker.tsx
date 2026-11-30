@@ -1,7 +1,6 @@
-import { DownIcon, ForwardIcon, PlusIcon, SearchIcon } from '../ui/icons';
+import { CheckIcon, ForwardIcon, PlusIcon, SearchIcon } from '../ui/icons';
 import type { KeyboardEvent } from 'react';
-import type { CSSProperties } from 'react';
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Category, PayeeCategory } from '@shared/api';
 import type { CategoryKind } from '@shared/categories';
@@ -26,15 +25,23 @@ import classes from './AddEntry.module.css';
 // computer the For row itself takes the typing, and the choices open in a list under the
 // fields, what Enter takes marked with its key (R-Desk-Add-Pick).
 //
-// A phone's sheet browses instead: every top-level category of the kind as tiles, the
-// subcategories used lately in a short row above them. A tile with subcategories opens them
-// in place, in a panel under its row of tiles (the category itself, each subcategory, New
-// subcategory), the other tiles staying put; Back closes the panel before the sheet. Search
-// narrows in place. New category and New subcategory name it in a full-width field in the
-// panel, saying in full why a name or a place can't be had.
+// A phone's sheet browses instead, in two lists side by side under the search, each
+// scrolling on its own and neither moving as the other changes. On the left every top-level
+// category of the kind, the one shown highlighted, and New category at the foot; on the right
+// what the highlighted one holds: Use it, each subcategory (the one chosen checked), and New
+// subcategory. Tapping one on the left only shows it on the right; a row on the right picks.
+// The categories picked lately sit in one short row above. Search swaps both lists for one
+// list of what's found. New category and New subcategory name it in a full-width field on the
+// right, saying in full why a name or a place can't be had; Back closes that field first.
 
-/** A phone's New category, open as its own panel */
-const NEW_ONE = 'new';
+/** Where a list holds `row` within sight, centred if it was out of it */
+function holdInSight(list: HTMLElement | null, row: Element | null | undefined) {
+  if (list == null || !(row instanceof HTMLElement)) return;
+  const top = row.offsetTop;
+  const bottom = top + row.offsetHeight;
+  if (top >= list.scrollTop && bottom <= list.scrollTop + list.clientHeight) return;
+  list.scrollTop = Math.max(0, top - (list.clientHeight - row.offsetHeight) / 2);
+}
 
 export interface NewCategory {
   id: string;
@@ -47,6 +54,8 @@ interface CategoryPickerProps {
   categories: readonly Category[];
   nodes: readonly CategoryNode[];
   recent: readonly NamedCategory[];
+  /** The categories actually picked lately, the latest first (a phone's Recent row) */
+  lately?: readonly NamedCategory[];
   /** The payee typed in Add, for the hint */
   payee: string;
   /** The account Add is on, whose payees come first */
@@ -91,6 +100,7 @@ export default function CategoryPicker({
   categories,
   nodes,
   recent,
+  lately = [],
   payee,
   accountId,
   current = null,
@@ -110,33 +120,44 @@ export default function CategoryPicker({
     rest: useId(),
     create: useId(),
     panel: useId(),
+    tab: useId(),
   };
-  // A phone's: the category whose subcategories are open under its row of tiles (NEW_ONE
-  // for New category's own), opening on the one holding the subcategory chosen, and whether
-  // a new one is being named in it
-  const [expanded, setExpanded] = useState<string | null>(() =>
-    phone ? nodes.find((n) => n.subcategories.some((c) => c.id === current))?.id ?? null : null,
+  // A phone's: the top-level category shown on the right, opening on the one chosen (or
+  // holding it), else the one picked last, else the first; and a new one being named there,
+  // under it ('sub') or at the top level ('top')
+  const holderOf = (id: string | null | undefined) =>
+    nodes.find((n) => n.id === id || n.subcategories.some((c) => c.id === id))?.id;
+  const [shownId, setShownId] = useState<string | null>(
+    () => holderOf(current) ?? holderOf(lately[0]?.id) ?? nodes[0]?.id ?? null,
   );
-  const [naming, setNaming] = useState(false);
+  const shown = nodes.find((n) => n.id === shownId) ?? nodes[0];
+  const [naming, setNaming] = useState<'sub' | 'top' | null>(null);
   const [newName, setNewName] = useState('');
-  const openPanel = (id: string | null, name = false) => {
-    setExpanded(id);
-    setNaming(name);
+  const startNaming = (what: 'sub' | 'top' | null) => {
+    setNaming(what);
     setNewName('');
   };
-  // Back closes an open panel, and a name half typed in it, before the sheet. The sheet's own
-  // Back is taken (by Add) after this first draws, so a panel open from the start takes its
-  // Back once drawn, to stand over the sheet's.
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => setDrawn(true), []);
-  useBackDismiss(phone && drawn && expanded != null, () => openPanel(null));
-  // A panel opened below what shows is scrolled into sight
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (expanded == null) return;
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-    panelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
-  }, [expanded]);
+  const show = (id: string) => {
+    setShownId(id);
+    startNaming(null);
+  };
+  // Back closes a name being typed before the sheet; the two lists are no step of their own
+  useBackDismiss(phone && naming != null, () => startNaming(null));
+  // The one highlighted on the left in sight as the sheet opens, and the one chosen on the
+  // right whenever its category is shown (else the right list from its top)
+  const leftRef = useRef<HTMLDivElement>(null);
+  const rightRef = useRef<HTMLDivElement>(null);
+  const searching = typed.trim() !== '';
+  useLayoutEffect(() => {
+    if (!phone || searching) return;
+    holdInSight(leftRef.current, leftRef.current?.querySelector('[aria-selected="true"]'));
+  }, [phone, searching]);
+  useLayoutEffect(() => {
+    const list = rightRef.current;
+    if (!phone || searching || list == null) return;
+    list.scrollTop = 0;
+    holdInSight(list, list.querySelector('[aria-current="true"]'));
+  }, [phone, searching, shown?.id]);
   const listed = listedCategories(nodes);
   const name = typed.trim();
   const lower = name.toLowerCase();
@@ -162,6 +183,13 @@ export default function CategoryPicker({
     <PlusIcon
       size={page ? 18 : 14}
       aria-hidden
+    />
+  );
+  const check = (
+    <CheckIcon
+      size={18}
+      aria-hidden
+      className={classes.check}
     />
   );
 
@@ -204,8 +232,9 @@ export default function CategoryPicker({
         : archivedName != null
           ? `${archivedName.name} is archived. Bring it back in Categories to use it.`
           : null;
-  const namingUnder = expanded === NEW_ONE ? null : expanded;
-  const canAdd = naming && newTyped !== '' && whyNotName == null && whyNoNew(namingUnder) == null;
+  const namingUnder = naming === 'sub' ? shown?.id ?? null : null;
+  const canAdd =
+    naming != null && newTyped !== '' && whyNotName == null && whyNoNew(namingUnder) == null;
   const addNew = () => {
     if (canAdd) onCreate({ name: newTyped, parentId: namingUnder });
   };
@@ -234,9 +263,8 @@ export default function CategoryPicker({
     </button>
   );
   const marked = (id: string) => (id === current ? { 'aria-current': true as const } : {});
-  const recentSubs = recent.filter((c) => !nodes.some((n) => n.id === c.id));
 
-  // A new one's name, in the open panel: full width, wrapping, every refusal said in full
+  // A new one's name, on the right: full width, wrapping, every refusal said in full
   const nameForm = (parent: CategoryNode | undefined) => (
     <div className={classes.newForm}>
       <p
@@ -279,11 +307,8 @@ export default function CategoryPicker({
         <button
           type="button"
           className={classes.newCancel}
-          onClick={() => {
-            // Back to the chips, or for New category, closed
-            if (expanded === NEW_ONE) openPanel(null);
-            else openPanel(expanded);
-          }}
+          // Back to the list as it was, keeping nothing
+          onClick={() => startNaming(null)}
         >
           Cancel
         </button>
@@ -298,155 +323,103 @@ export default function CategoryPicker({
       </div>
     </div>
   );
-  // The open panel, across the grid under its tile's row, pointing up at its tile
-  const panelFor = (id: string, column: number) => {
-    const parent = nodes.find((n) => n.id === id);
-    return (
-      <div
-        ref={panelRef}
-        key={`panel-${id}`}
-        id={ids.panel}
-        role="group"
-        aria-label={parent?.name ?? `New ${kindWord} category`}
-        className={classes.panel}
-        style={{ '--caret': column } as CSSProperties}
-      >
-        {parent != null && (
-          <div className={classes.panelChips}>
-            <button
-              type="button"
-              className={classes.chip}
-              aria-label={`Use ${parent.name}`}
-              {...marked(parent.id)}
-              onClick={() => onPick(parent.id)}
-            >
-              {dot(parent.id)}
-              {parent.name}
-            </button>
-            {parent.subcategories.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={classes.chip}
-                {...marked(c.id)}
-                onClick={() => onPick(c.id)}
-              >
-                {c.name}
-              </button>
-            ))}
-            {!naming &&
-              newButton(
-                'New subcategory',
-                whyNoNew(parent.id),
-                `${classes.chip} ${classes.chipNew}`,
-                () => openPanel(parent.id, true),
-              )}
-          </div>
-        )}
-        {naming && nameForm(parent)}
-      </div>
-    );
-  };
-
   let body;
   if (phone && name === '') {
-    const tileButtons = nodes.map((n) => {
-      const count = n.subcategories.length;
-      // Holding the category chosen, or being it
-      const holds = n.id === current || n.subcategories.some((c) => c.id === current);
-      const open = expanded === n.id;
-      return (
-        <button
-          key={n.id}
-          type="button"
-          className={classes.tile}
-          aria-label={
-            count > 0
-              ? `${n.name}, ${count} ${count === 1 ? 'subcategory' : 'subcategories'}`
-              : undefined
-          }
-          aria-expanded={count > 0 ? open : undefined}
-          aria-controls={open ? ids.panel : undefined}
-          {...(holds && { 'aria-current': true as const })}
-          onClick={() => {
-            if (count === 0) onPick(n.id);
-            // The same one again closes it; another moves it there
-            else openPanel(open ? null : n.id);
-          }}
-        >
-          {dot(n.id)}
-          <span className={classes.tileName}>{n.name}</span>
-          {count > 0 && (
-            <span className={classes.tileMore}>
-              {count}
-              <DownIcon
-                size={12}
-                aria-hidden
-                className={open ? classes.tileOpen : undefined}
-              />
-            </span>
-          )}
-        </button>
-      );
-    });
-    const newTile = newButton(
-      'New category',
-      whyNoNew(null),
-      `${classes.tile} ${classes.tileNew}`,
-      () => openPanel(expanded === NEW_ONE ? null : NEW_ONE, expanded !== NEW_ONE),
-      expanded === NEW_ONE,
-    );
-    const all = [...tileButtons, <Fragment key="new">{newTile}</Fragment>];
-    // The panel goes after the last tile of the open one's row of three
-    const openAt = expanded === NEW_ONE ? nodes.length : nodes.findIndex((n) => n.id === expanded);
-    const rowEnd = openAt < 0 ? -1 : Math.min(openAt - (openAt % 3) + 2, all.length - 1);
-    const cells = all.flatMap((cell, i) =>
-      i === rowEnd ? [cell, panelFor(expanded!, openAt % 3)] : [cell],
-    );
+    const tabs = nodes.map((n) => n.id);
+    // Up and Down move along the left list, as a list of tabs does
+    const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+      const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (step === 0 || shown == null) return;
+      e.preventDefault();
+      const next = tabs[(tabs.indexOf(shown.id) + step + tabs.length) % tabs.length];
+      show(next);
+      document.getElementById(`${ids.tab}-${next}`)?.focus();
+    };
+    const namingTop = naming === 'top';
     body = (
-      <div className={classes.browse}>
-        {recentSubs.length > 0 && (
-          <div className={classes.pickSection}>
-            <p
-              id={ids.recent}
-              className={classes.pickLabel}
-            >
-              Recent
-            </p>
-            <div
-              role="group"
-              aria-labelledby={ids.recent}
-              className={classes.recentRow}
-            >
-              {recentSubs.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={classes.chip}
-                  {...marked(c.id)}
-                  onClick={() => onPick(c.id)}
-                >
-                  {dot(c.id)}
-                  {c.fullName}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className={classes.pickSection}>
-          <p
-            id={ids.rest}
-            className={classes.pickLabel}
-          >
-            All categories
-          </p>
+      <div className={classes.panes}>
+        <div
+          ref={leftRef}
+          className={classes.paneLeft}
+        >
           <div
-            role="group"
-            aria-labelledby={ids.rest}
-            className={classes.tiles}
+            role="tablist"
+            aria-label="Categories"
+            aria-orientation="vertical"
+            onKeyDown={onTabKey}
           >
-            {cells}
+            {nodes.map((n) => {
+              const on = !namingTop && n.id === shown?.id;
+              return (
+                <button
+                  key={n.id}
+                  id={`${ids.tab}-${n.id}`}
+                  type="button"
+                  role="tab"
+                  className={classes.sideRow}
+                  aria-selected={on}
+                  aria-controls={on ? ids.panel : undefined}
+                  tabIndex={on || (namingTop && n.id === shown?.id) ? 0 : -1}
+                  onClick={() => show(n.id)}
+                >
+                  {dot(n.id)}
+                  <span className={classes.sideName}>{n.name}</span>
+                </button>
+              );
+            })}
           </div>
+          {newButton(
+            'New category',
+            whyNoNew(null),
+            `${classes.sideRow} ${classes.sideNew}`,
+            () => startNaming('top'),
+            namingTop,
+          )}
+        </div>
+        <div
+          ref={rightRef}
+          id={ids.panel}
+          role="tabpanel"
+          className={classes.paneRight}
+          aria-labelledby={!namingTop && shown != null ? `${ids.tab}-${shown.id}` : undefined}
+          aria-label={namingTop ? `New ${kindWord} category` : undefined}
+        >
+          {namingTop
+            ? nameForm(undefined)
+            : shown != null && (
+                <>
+                  <button
+                    type="button"
+                    className={classes.paneRow}
+                    {...marked(shown.id)}
+                    onClick={() => onPick(shown.id)}
+                  >
+                    {dot(shown.id)}
+                    <span className={classes.optionText}>Use {shown.name}</span>
+                    {shown.id === current && check}
+                  </button>
+                  {shown.subcategories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={classes.paneRow}
+                      {...marked(c.id)}
+                      onClick={() => onPick(c.id)}
+                    >
+                      <span className={classes.optionText}>{c.name}</span>
+                      {c.id === current && check}
+                    </button>
+                  ))}
+                  {naming === 'sub'
+                    ? nameForm(shown)
+                    : newButton(
+                        'New subcategory',
+                        whyNoNew(shown.id),
+                        `${classes.paneRow} ${classes.paneNew}`,
+                        () => startNaming('sub'),
+                      )}
+                </>
+              )}
         </div>
       </div>
     );
@@ -531,7 +504,12 @@ export default function CategoryPicker({
         )}
         {/* A phone's search shows what's found first, then ways to make it, then Recent */}
         {phone && found.length > 0 && (
-          <div className={classes.pickCard}>{found.map((c) => pickButton(c))}</div>
+          <section
+            aria-label="Found"
+            className={classes.pickCard}
+          >
+            {found.map((c) => pickButton(c))}
+          </section>
         )}
         {creating && (
           <section className={classes.pickSection}>
@@ -633,6 +611,7 @@ export default function CategoryPicker({
       onChange={(e) => {
         setTyped(e.currentTarget.value);
         setChoosingParent(false);
+        startNaming(null);
       }}
       onKeyDown={onKeyDown}
     />
@@ -647,9 +626,39 @@ export default function CategoryPicker({
     );
   }
 
+  // A phone's Recent: one short row of the categories picked lately, over the two lists
+  const recentRow = phone && name === '' && lately.length > 0 && (
+    <div className={classes.recentBar}>
+      <span
+        id={ids.recent}
+        className={classes.recentLabel}
+      >
+        Recent
+      </span>
+      <div
+        role="group"
+        aria-labelledby={ids.recent}
+        className={classes.recentRow}
+      >
+        {lately.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={classes.chip}
+            {...marked(c.id)}
+            onClick={() => onPick(c.id)}
+          >
+            {dot(c.id)}
+            {c.fullName}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div
-      className={classes.pickSheet}
+      className={phone ? `${classes.pickSheet} ${classes.pickSheetPanes}` : classes.pickSheet}
       role="dialog"
       aria-labelledby={phone ? undefined : ids.heading}
       aria-label={phone ? 'Category' : undefined}
@@ -669,7 +678,9 @@ export default function CategoryPicker({
           {search}
         </label>
       </div>
-      {body}
+      {recentRow}
+      {/* A phone's lists, or what's found, fill the rest of the sheet and scroll on their own */}
+      {phone ? name === '' ? body : <div className={classes.found}>{body}</div> : body}
     </div>
   );
 }

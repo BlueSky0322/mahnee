@@ -1075,7 +1075,7 @@ describe('a new category from Add', () => {
     await typeAmount(user, form, '2');
     await user.click(form.getByRole('button', { name: /^For Food/ }));
     expect(await screen.findByRole('heading', { name: 'Category' })).toBeTruthy();
-    expect(screen.getByText('All categories')).toBeTruthy();
+    expect(screen.getByRole('tablist', { name: 'Categories' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Entry' }));
     expect(await screen.findByRole('form', { name: 'Add a transaction' })).toBeTruthy();
     await user.click(form.getByRole('button', { name: /^For Food/ }));
@@ -1139,7 +1139,7 @@ describe('start with (D9)', () => {
       // A computer types into it at once; a phone shows every category, its keyboard down
       if (size === 'desktop') await waitFor(() => expect(document.activeElement).toBe(search));
       else expect(document.activeElement).not.toBe(search);
-      await user.click(await screen.findByRole('button', { name: 'Transport' }));
+      await pickCategory('Transport');
       const form = within(await screen.findByRole('form', { name: 'Add a transaction' }));
       expect(form.getByRole('button', { name: /^For Transport/ })).toBeTruthy();
       await typeAmount(user, form, '3');
@@ -1195,8 +1195,11 @@ describe('saving', () => {
       // The category goes from what's offered too
       const again = await openAdd(user);
       await user.click(again.getByRole('button', { name: /^For / }));
-      expect(await screen.findByText('All categories')).toBeTruthy();
+      if (size === 'phone') {
+        expect(await screen.findByRole('tablist', { name: 'Categories' })).toBeTruthy();
+      } else expect(await screen.findByText('All categories')).toBeTruthy();
       expect(screen.queryByRole('button', { name: /Tea leaves/ })).toBeNull();
+      expect(screen.queryByRole('tab', { name: /Tea leaves/ })).toBeNull();
       expect(changePosts()).toHaveLength(1);
       expect(sentChanges().map((c) => c.op)).toEqual(['addCategory', 'addTransaction']);
     },
@@ -1276,7 +1279,7 @@ describe('the draft, everything in it', () => {
     await user.click(form.getByRole('button', { name: /^From Wallet/ }));
     await user.click(await screen.findByRole('radio', { name: /^Bank/ }));
     await user.click(form.getByRole('button', { name: /^For Food/ }));
-    await user.click(await screen.findByRole('button', { name: 'Fun' }));
+    await pickCategory('Fun');
     await pickDay(form, YESTERDAY);
     await pickRepeat(form, 'Monthly');
     await typePayee(form, 'Cinema');
@@ -1349,7 +1352,7 @@ describe('the draft, everything in it', () => {
     await user.click(form.getByRole('button', { name: /^From Wallet/ }));
     await user.click(await screen.findByRole('radio', { name: /^Bank/ }));
     await user.click(form.getByRole('button', { name: /^For Food/ }));
-    await user.click(await screen.findByRole('button', { name: 'Fun' }));
+    await pickCategory('Fun');
     await typePayee(form, 'Arcade');
     await typeAmount(user, form, '11');
     await user.click(form.getByRole('button', { name: 'Keep draft and close' }));

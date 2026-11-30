@@ -97,30 +97,22 @@ async function openAdd(server: FakeServer, size: (typeof SIZES)[number]) {
 }
 
 /**
- * The payees Add suggests, or null for none: listed under Used before in a phone's Payee
- * sheet (open it first with showPayees), else in the list its field names
+ * The payees Add suggests, or null for none: listed under Used before in its Payee picker
+ * (a phone's or tablet's sheet, a computer's panel; open it first with showPayees)
  */
-function suggested(form: Within) {
-  const sheet = screen.queryByRole('dialog', { name: 'Payee' });
-  if (sheet != null) {
-    const used = within(sheet).queryByRole('group', { name: 'Used before' });
-    return used == null
-      ? null
-      : within(used)
-          .getAllByRole('button')
-          .map((b) => b.textContent);
-  }
-  const field = form.getByLabelText<HTMLInputElement>('Payee');
-  const listId = field.getAttribute('list');
-  if (listId == null) return null;
-  const list = document.getElementById(listId);
-  return [...(list?.querySelectorAll('option') ?? [])].map((o) => o.value);
+function suggested() {
+  const picker = screen.getByRole('dialog', { name: 'Payee' });
+  const used = within(picker).queryByRole('group', { name: 'Used before' });
+  return used == null
+    ? null
+    : within(used)
+        .getAllByRole('button')
+        .map((b) => b.textContent);
 }
 
-/** Opens a phone's Payee sheet, where the payees used before are listed; elsewhere nothing */
+/** Opens Add's Payee picker, where the payees used before are listed */
 async function showPayees(form: Within) {
-  const row = form.queryByRole('button', { name: /^Payee / });
-  if (row != null) await userEvent.setup().click(row);
+  await userEvent.setup().click(form.getByRole('button', { name: /^Payee( |$)/ }));
 }
 
 /** How many times the app asked for the payees used before */
@@ -287,7 +279,7 @@ describe('suggestions as you type', () => {
     await userEvent.setup().click(await addButton());
     const form = await addForm();
     await showPayees(form);
-    await waitFor(() => expect(suggested(form)).toEqual(['Kedai Runcit', 'Kopi Corner']));
+    await waitFor(() => expect(suggested()).toEqual(['Kedai Runcit', 'Kopi Corner']));
   });
 
   test.each(SIZES)(
@@ -302,7 +294,7 @@ describe('suggestions as you type', () => {
       const form = await addForm();
       await showPayees(form);
       // The latest writing of it, once
-      await waitFor(() => expect(suggested(form)).toEqual(['KOPI CORNER', 'Kedai Runcit']));
+      await waitFor(() => expect(suggested()).toEqual(['KOPI CORNER', 'Kedai Runcit']));
     },
   );
 
@@ -314,7 +306,7 @@ describe('suggestions as you type', () => {
     const form = await openAdd(server, size);
     await showPayees(form);
     await settle();
-    expect(suggested(form)).toBeNull();
+    expect(suggested()).toBeNull();
     expect(payeeReads()).toBe(0);
   });
 });

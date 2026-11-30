@@ -2011,40 +2011,34 @@ export async function addEntry(amount: string, choose?: (form: Within) => Promis
 // is typed in the card and the others open under Today, Repeat and Note.
 
 /** A phone's row for one of Date, Repeat or Payee, if this is a phone's Add */
-const phoneRow = (form: Within, name: 'Date' | 'Repeat' | 'Payee') =>
+const phoneRow = (form: Within, name: 'Date' | 'Repeat') =>
   form.queryByRole('button', { name: new RegExp(`^${name} `) });
 
-/** A phone's sheet for Date, Repeat or Payee, as it's open now */
+/** A phone's sheet for Date, Repeat or Payee, as it's open now; a computer's Payee panel */
 const phoneSheet = (name: 'Date' | 'Repeat' | 'Payee') =>
   within(screen.getByRole('dialog', { name }));
 
-/** Types into Add's payee: its field, or a phone's Payee sheet, closed again with Done */
+/** Add's Payee: a phone's cell ("Payee Optional"), or a tablet's or computer's button */
+const payeeButton = (form: Within) => form.getByRole('button', { name: /^Payee( |$)/ });
+
+/** Types into Add's payee, in the picker Payee opens, taken back to the entry with Enter */
 export async function typePayee(form: Within, text: string) {
   const user = userEvent.setup();
-  const row = phoneRow(form, 'Payee');
-  if (row == null) {
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), text);
-    return;
-  }
-  await user.click(row);
+  await user.click(payeeButton(form));
   await user.type(phoneSheet('Payee').getByRole('textbox', { name: 'Payee' }), `${text}{Enter}`);
 }
 
-/** Add's payee as it shows: in its field, or on a phone's row ('' for none) */
+/** Add's payee as its Payee button says it ('' for none) */
 export function payeeShown(form: Within): string {
-  const row = phoneRow(form, 'Payee');
-  if (row == null) return form.getByLabelText<HTMLInputElement>('Payee').value;
-  const shown = row.getAttribute('aria-label')!.slice('Payee '.length);
+  const shown = payeeButton(form)
+    .getAttribute('aria-label')!
+    .replace(/^Payee ?/, '');
   return shown === 'Optional' ? '' : shown;
 }
 
-/** Types into Add's note: in a phone's card, or under Note elsewhere */
+/** Types into Add's note, in the card under From and For */
 export async function typeNote(form: Within, text: string) {
-  const user = userEvent.setup();
-  if (form.queryByRole('textbox', { name: 'Note' }) == null) {
-    await user.click(form.getByRole('button', { name: 'Note' }));
-  }
-  await user.type(form.getByRole('textbox', { name: 'Note' }), text);
+  await userEvent.setup().type(form.getByRole('textbox', { name: 'Note' }), text);
 }
 
 /** The day's button on tablets and computers: Today, Yesterday, a day, or Day for none */

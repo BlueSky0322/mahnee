@@ -11,7 +11,8 @@ import { addButton, fakeServer, pickCategory, renderApp, setupAppTests } from '.
 // Repeat and the payee are a row of their own under the recent categories, each opening a
 // sheet that Back closes first, each saying what it holds. A short phone shows the same
 // rows without the recent categories, so the keypad and Save show with them. Tablets and
-// computers keep their own layout. The figures and names are made up.
+// computers keep their own row of Today, Repeat and Payee (desk-entry.test.tsx). The figures
+// and names are made up.
 
 setupAppTests();
 
@@ -378,23 +379,23 @@ describe('a short phone’s New entry', () => {
 
 describe('tablets and computers keep their own New entry', () => {
   test.each(['tablet', 'desktop'] as const)(
-    'the payee is typed in the card, with Today, Repeat and Note beside each other (%s)',
+    'the note is typed in the card, with Today, Repeat and Payee beside each other (%s)',
     async (size) => {
       renderApp(withWallet(), '/?accounts', { size });
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const form = await openAdd(user);
-      const payee = form.getByRole('combobox', { name: 'Payee' });
-      expect(payee.closest('label')?.parentElement).toBe(
+      const note = form.getByRole('textbox', { name: 'Note' });
+      expect(note.closest('label')?.parentElement).toBe(
         form.getByRole('button', { name: /^From Wallet/ }).parentElement,
       );
       expect(form.getByRole('button', { name: 'Today' })).toBeTruthy();
       expect(form.getByRole('button', { name: 'Repeat' })).toBeTruthy();
-      expect(form.getByRole('button', { name: 'Note' }).getAttribute('aria-expanded')).toBe(
+      expect(form.getByRole('button', { name: 'Payee' }).getAttribute('aria-expanded')).toBe(
         'false',
       );
-      expect(form.queryByRole('textbox', { name: 'Note' })).toBeNull();
+      expect(form.queryByRole('button', { name: 'Note' })).toBeNull();
       expect(form.queryByRole('button', { name: /^Date / })).toBeNull();
-      expect(form.queryByRole('button', { name: /^Payee / })).toBeNull();
+      expect(form.queryByRole('button', { name: 'Payee Optional' })).toBeNull();
       expect(form.getByRole('radiogroup', { name: 'Recent categories' })).toBeTruthy();
       await user.click(form.getByRole('button', { name: 'Repeat' }));
       expect(screen.queryByRole('dialog', { name: 'Repeat' })).toBeNull();

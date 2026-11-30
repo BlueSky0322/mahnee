@@ -679,11 +679,18 @@ set to use (`defaultAccountId`) while it's running, else the one used last on th
 ("last used"), else the first; the category picked, else the kind's used last, else its
 first. For a transfer From and To with their balances (To is the account moved to last,
 never the one it comes from). The five recent categories of the kind are chips, newest
-first, topped up with its top-level ones in order. On tablets and computers the Payee
-field fills the payee, in the card under From and For; Note, beside Today and Repeat, opens
-a field for the note (and with one typed, goes back to it rather than hiding it). On a
-phone (under 768px wide, `useIsMobile`, decided as Add opens) the card's third row is the
-Note, typed in place, and under the chips Date, Repeat and Payee are one card of three,
+first, topped up with its top-level ones in order. At every size the card's third row,
+under From and For, is the Note, typed in place ("Optional"). On tablets and computers,
+under the chips, Today, Repeat and Payee are a row of text buttons; Payee reads the payee
+chosen, else "Payee", and opens the payee picker: its search (the cursor in it at once on a
+computer; on a tablet only when there's nothing to pick from) over the payees used before
+that hold what's typed, the latest first. Enter takes what's typed, a payee clicked fills
+it, and Esc (or Back, on a tablet) closes it first, focus going back to Payee. On a tablet
+it is the phone's Payee sheet; on a computer a small panel over the row from Payee's edge,
+which keeps Tab inside it while open. Closed, Tab goes amount, From, For, Note, the chips,
+Today, Repeat, Payee, Cancel (Keep draft), Save. On a
+phone (under 768px wide, `useIsMobile`, decided as Add opens) under the chips Date,
+Repeat and Payee are one card of three,
 each saying what it holds ("Today, 8:12 PM" or "Pick a day", "Never", "Optional") and
 opening its own sheet over Add, which Back, Esc or the scrim closes first: Date (the
 phone's own day and time fields, and why a day can't be saved), Repeat (Never, Monthly,
@@ -733,8 +740,8 @@ closes Add with nothing kept ("Draft discarded", with Undo); the close icon read
 draft and close" (else "Close"), a computer's Cancel "Keep draft". A transfer with one
 account says "Add another account to move money to" with Add account, which opens Add
 account over Add; the account made becomes To, the rest as typed. With "start with the category" (D9, `startWith`), Add opens on the category list.
-With Suggest as you type on, the payee field (a phone's Payee sheet) lists the payees used
-before (Settings › Adding entries). A payee picked after the category still gives For's
+With Suggest as you type on, the payee picker (a phone's or tablet's Payee sheet, a
+computer's panel) lists the payees used before (Settings › Adding entries). A payee picked after the category still gives For's
 list its hint, when For is opened again to make a new category. With Ask for a time on (owner decision D20, `askForTime`), the day reads
 "Today, 8:12 PM": the time Add opened, changeable under it ("Time"), saved as it's shown.
 An entry's time (`time`, "08:12" on the person's clock, or none) shows after its line
@@ -858,9 +865,15 @@ dialog so N and / do nothing more),
 [phone-entry.test.tsx](../web/src/components/entry/phone-entry.test.tsx) (a phone's note
 in the card; Date, Repeat and Payee rows, their sheets and values, Back closing each first,
 the payee's suggestions and hint after the category, a day refused, the whole draft, the
-vibration on Save; a short phone without chips; tablets and computers as before; the
+vibration on Save; a short phone without chips; tablets and computers on their own row; the
 keyboard: no focus from opening or scrolling a sheet, a drag putting it away, Add's screen
 put back as it closes or a field is left),
+[desk-entry.test.tsx](../web/src/components/entry/desk-entry.test.tsx) (a tablet's and a
+computer's note in the card and Today, Repeat and Payee under the chips; the payee picker,
+its payees used before narrowed as typed, Enter taking what's typed, one picked shown on
+Payee and sent with the note; the payee's hint after the category; Esc closing the picker
+first, then Add; both kept in the draft; a computer's search focused at once and its Tab
+order; a phone's row of three unchanged),
 [category-picker.test.tsx](../web/src/components/entry/category-picker.test.tsx) (a
 phone's two lists for each kind, a tap on the left showing its category and picking nothing
 with every row kept in place, Use and a subcategory picked, opening on the chosen subcategory

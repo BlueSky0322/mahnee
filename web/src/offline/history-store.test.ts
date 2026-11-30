@@ -86,4 +86,6 @@ test('a cached correction is visible in the account while Activity waits for its
   expect(await accountEntries(email, CASH, '2026-09-01__2_j0000000000000002', 1)).toEqual([
     transfer,
   ]);
+  await changeEntries(email, new Map([[transfer.id, null]]), mine);
+  expect(await holdsAny(email)).toBe(false);
 });

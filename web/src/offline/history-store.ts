@@ -405,7 +405,11 @@ export const readEntries = (email: string, narrowed: Narrowed): Promise<Transact
   });
 
 /** Up to `count` rows from one index, newest first, below `high`, skipping deleted ones */
-function newestRows(index: IDBIndex, range: IDBKeyRange, count: number): Promise<Row[]> {
+function newestRows(
+  index: IDBIndex | IDBObjectStore,
+  range: IDBKeyRange,
+  count: number,
+): Promise<Row[]> {
   return new Promise((resolve, reject) => {
     const rows: Row[] = [];
     const req = index.openCursor(range, 'prev');
@@ -445,13 +449,10 @@ export const accountEntries = (
 
 /** Whether Activity has any transaction here. Journal IDs begin with j, above the hex IDs. */
 export const holdsAny = (email: string) =>
-  inTransaction(
-    'readonly',
-    async (entries) =>
-      (await done(
-        entries.openKeyCursor(IDBKeyRange.bound([email, ''], [email, 'j'], false, true)),
-      )) != null,
-  );
+  inTransaction('readonly', async (entries) => {
+    const ordinaryIds = IDBKeyRange.bound([email, ''], [email, 'j'], false, true);
+    return (await newestRows(entries, ordinaryIds, 1)).length > 0;
+  });
 
 /** How many entries are held, whoever's: for checking that signing out leaves none */
 export const heldEntries = () =>

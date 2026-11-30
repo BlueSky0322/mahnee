@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-11-30
 
+- Changed: connecting Claude or Codex now offers three choices for viewing finances, adding expenses and managing the ledger.
 - Changed: on a phone, For lists the categories on the left and what the one tapped holds on the right, so nothing moves and a tap on the left never picks [#91]
 - Changed: on a phone, New entry takes the note in the card, and Date, Repeat and Payee are one row of three that each open a sheet, with nothing folded on short phones [#90]
 - Changed: on a phone, For shows every category as a tile and opens its subcategories in place under it, where a new one is named in a full-width field [#90]

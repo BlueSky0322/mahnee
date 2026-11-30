@@ -6,18 +6,13 @@ Add this remote Streamable HTTP URL to your MCP client.
 https://mahnee-mcp.shitty-app.workers.dev/api/mcp
 ```
 
-Sign in with your usual Mahnee account. Only **Read ledger** starts selected. Choose **More permissions** to grant additional tools. An existing client keeps the permissions you approved. Reconnect it when you want to grant more.
+Sign in with your usual Mahnee account. Choose any combination of the three permissions. Only **View finances** starts selected.
 
-| Permission                     | What the assistant can do                                               |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| Read ledger                    | See account balances, categories, transactions and spending history.    |
-| Add expenses                   | Record individual expenses.                                             |
-| Manage transactions            | Record income or transfers, edit entries, and delete them.              |
-| Manage accounts and categories | Create, edit and archive accounts, categories and subcategories.        |
-| Adjust balances                | Add a visible balance adjustment or reset an account's balance to zero. |
-| Import statements              | With Read ledger, compare statement rows and save them in a batch.      |
-| Read budgets                   | See spending limits, spending against them and the amounts left.        |
-| Set budgets                    | Set or clear overall and category limits.                               |
+| Permission    | What the assistant can do                                                                                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| View finances | See balances, categories, transactions, spending history and budgets.                                                                                                               |
+| Add expenses  | Record individual expenses.                                                                                                                                                         |
+| Manage ledger | Record income and transfers, edit or delete entries, manage accounts and categories, adjust or reset balances, and set budgets. Also select **View finances** to import statements. |
 
 ### Claude on the web
 
@@ -33,15 +28,15 @@ For a managed workspace, an authorized admin first adds Mahnee under **Organizat
 codex mcp add mahnee --url https://mahnee-mcp.shitty-app.workers.dev/api/mcp
 ```
 
-Follow the browser prompt. If you need to start sign-in manually, run `codex mcp login mahnee`. In a new session, try “How much have I spent this month?” with read access. With Read ledger and Add expenses, try “Record RM 8 spent today on coffee from my wallet under Food.” [Codex MCP configuration](https://developers.openai.com/codex/mcp).
+Follow the browser prompt. If you need to start sign-in manually, run `codex mcp login mahnee`. In a new session, try “How much have I spent this month?” with **View finances**. With **View finances** and **Add expenses**, try “Record RM 8 spent today on coffee from my wallet under Food.” [Codex MCP configuration](https://developers.openai.com/codex/mcp).
 
 ### Change or revoke access
 
-Open **Settings → My account → Connected apps** in the hosted Mahnee app. Each connection shows its permissions. Choose **Disconnect** beside the client you want to revoke. To give it different permissions, connect it again and make a new selection. [Connected apps](https://mahnee-mcp.shitty-app.workers.dev/oauth/authorize/connections).
+Existing OAuth connections keep exactly the permissions you approved. For example, a client that could only read the ledger still needs your approval to read budgets. Open **Settings → My account → Connected apps** to see or disconnect a grant. To change a client’s permissions, disconnect it and reconnect with your new selection. [Connected apps](https://mahnee-mcp.shitty-app.workers.dev/oauth/authorize/connections).
 
-### Reconnect an existing client
+### Migrate a client that used a Cloudflare Access token
 
-The dedicated reader URL stays the same and needs a fresh OAuth login. The former writer URL ending in `/api/mcp/write` returns HTTP 410. The browser app's former MCP URLs also return 410 to signed-in users.
+The dedicated reader URL accepts OAuth connections. The former writer URL ending in `/api/mcp/write` returns HTTP 410. The browser app's former MCP URLs also return 410 to signed-in users.
 
 Remove the old writer entry and any custom `cf-access-token` or bearer-token settings. Point one connection at the URL above and sign in again to choose its permissions. In Codex, use `codex mcp remove <old-name>` for obsolete entries. An existing entry with the correct URL and standard OAuth can use `codex mcp logout mahnee` followed by `codex mcp login mahnee`.
 

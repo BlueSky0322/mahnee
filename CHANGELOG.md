@@ -12,6 +12,10 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-11-30
+
+- Fixed: each day's total lines up with the amounts under it, and every amount in Activity, an account's page, Scheduled and Home says its currency, the main one too [#87]
+
 ## 2026-11-27
 
 - Changed: **Breaking:** reconnect MCP clients at `/api/mcp` and choose read or expense-writing permission during sign-in [#85]
@@ -147,6 +151,7 @@ For agents:
 
 - Added: working rules for branches, commits and pull requests, checked by hooks and CI [#1]
 
+[#87]: https://github.com/BlueSky0322/mahnee/pull/87
 [#86]: https://github.com/BlueSky0322/mahnee/pull/86
 [#1]: https://github.com/BlueSky0322/mahnee/pull/1
 [#2]: https://github.com/BlueSky0322/mahnee/pull/2

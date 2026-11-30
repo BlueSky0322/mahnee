@@ -116,11 +116,11 @@ const byNote = (server: FakeServer, note: string) =>
  * row is its title, subtitle (with its day, while selecting) and amount
  */
 const PHONE_NAMES: Record<string, RegExp> = {
-  'first other': /^Stall, Other · Wallet · Nov 7, −1\.00$/,
-  'second other': /^Stall, Other · Wallet · Nov 6, −2\.00$/,
-  'third other': /^Stall, Other · Wallet · Oct 23, −3\.00$/,
-  'bus fare': /^bus fare, Transport · Wallet · Nov 5, −4\.00$/,
-  'lunch': /^lunch, Food · Wallet · Nov 4, −10\.00$/,
+  'first other': /^Stall, Other · Wallet · Nov 7, −RM 1\.00$/,
+  'second other': /^Stall, Other · Wallet · Nov 6, −RM 2\.00$/,
+  'third other': /^Stall, Other · Wallet · Oct 23, −RM 3\.00$/,
+  'bus fare': /^bus fare, Transport · Wallet · Nov 5, −RM 4\.00$/,
+  'lunch': /^lunch, Food · Wallet · Nov 4, −RM 10\.00$/,
 };
 
 /** A row's tick box, if it's shown */
@@ -451,10 +451,10 @@ describe('deleting several', () => {
         // A phone stops selecting once what was ticked is gone; the rest still show, and
         // selecting again starts with none of them ticked
         expect(
-          screen.queryByRole('button', { name: /^Stall, Other · Wallet, −1\.00$/ }),
+          screen.queryByRole('button', { name: /^Stall, Other · Wallet, −RM 1\.00$/ }),
         ).toBeNull();
         expect(
-          screen.getByRole('button', { name: /^Stall, Other · Wallet, −2\.00$/ }),
+          screen.getByRole('button', { name: /^Stall, Other · Wallet, −RM 2\.00$/ }),
         ).toBeTruthy();
         await user.click(screen.getByRole('button', { name: 'Select' }));
         expect(tick('second other')).toHaveProperty('checked', false);
@@ -580,7 +580,7 @@ describe('selecting', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    const row = screen.getByRole('button', { name: 'Stall, Other · Wallet, −2.00' });
+    const row = screen.getByRole('button', { name: 'Stall, Other · Wallet, −RM 2.00' });
     fireEvent.pointerDown(row);
     await act(() => new Promise((r) => setTimeout(r, 800)));
     fireEvent.pointerUp(row);
@@ -663,7 +663,7 @@ describe('offline', () => {
     await user.click(sheet.getByRole('button', { name: 'Move 2 to Food' }));
     await waitFor(() =>
       expect(
-        screen.getByRole('checkbox', { name: /^Stall, Food · Wallet · Nov 7, −1\.00$/ }),
+        screen.getByRole('checkbox', { name: /^Stall, Food · Wallet · Nov 7, −RM 1\.00$/ }),
       ).toBeTruthy(),
     );
     expect(byNote(server, 'first other').categoryId).toBe(OTHER);

@@ -58,7 +58,7 @@ export function rateLine(t: Pick<Transaction, 'original'>, home: string) {
 }
 
 /**
- * An amount as a list reads it out: `shown` ("−15.30") alone, or for one typed in another
+ * An amount as a list reads it out: `shown` ("−RM 15.30") alone, or for one typed in another
  * currency, what was typed and then what it came to ("−THB 120.00, RM 15.30")
  */
 export function amountWords(

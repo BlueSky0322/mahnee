@@ -140,9 +140,9 @@ describe('where entries are listed', () => {
     renderApp(withAdded().server, '/?activity', { size: 'phone' });
     await waitFor(() =>
       expect(listRows()).toEqual([
-        'Kiosk, Food · Maybank, −9.00',
-        'Water, Bills · Maybank · amount to check, −30.15',
-        'Rent, Bills · Maybank · from Scheduled, −1,350.00',
+        'Kiosk, Food · Maybank, −RM 9.00',
+        'Water, Bills · Maybank · amount to check, −RM 30.15',
+        'Rent, Bills · Maybank · from Scheduled, −RM 1,350.00',
       ]),
     );
   });
@@ -152,9 +152,9 @@ describe('where entries are listed', () => {
     renderApp(withAdded().server, '/?activity', { size: 'desktop' });
     await waitFor(() =>
       expect(registerRows()).toEqual([
-        ['Nov 7', 'Kiosk', 'Food', 'Maybank', '−9.00'],
-        ['Nov 5', 'Water', 'Bills · amount to check', 'Maybank', '−30.15'],
-        ['Nov 1', 'Rent', 'Bills · from Scheduled', 'Maybank', '−1,350.00'],
+        ['Nov 7', 'Kiosk', 'Food', 'Maybank', '−RM 9.00'],
+        ['Nov 5', 'Water', 'Bills · amount to check', 'Maybank', '−RM 30.15'],
+        ['Nov 1', 'Rent', 'Bills · from Scheduled', 'Maybank', '−RM 1,350.00'],
       ]),
     );
   });
@@ -163,10 +163,10 @@ describe('where entries are listed', () => {
     tenthJustAfterMidnight();
     renderApp(withAdded().server, `/?account=${BANK}`, { size: 'phone' });
     expect(
-      await screen.findByRole('button', { name: 'Rent, Bills · from Scheduled, −1,350.00' }),
+      await screen.findByRole('button', { name: 'Rent, Bills · from Scheduled, −RM 1,350.00' }),
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Water, Bills · amount to check, −30.15' }),
+      screen.getByRole('button', { name: 'Water, Bills · amount to check, −RM 30.15' }),
     ).toBeTruthy();
   });
 
@@ -183,8 +183,8 @@ describe('where entries are listed', () => {
         expect(size === 'phone' ? listRows() : registerRows().map((cells) => cells[1])).toEqual(
           size === 'phone'
             ? [
-                'Water, Bills · Maybank · amount to check, −30.15',
-                'Rent, Bills · Maybank · from Scheduled, −1,350.00',
+                'Water, Bills · Maybank · amount to check, −RM 30.15',
+                'Rent, Bills · Maybank · from Scheduled, −RM 1,350.00',
               ]
             : ['Water', 'Rent'],
         ),
@@ -231,7 +231,7 @@ describe('confirming an amount to check', () => {
     );
     if (size === 'phone') {
       await waitFor(() =>
-        expect(listRows()).toContain('Water, Bills · Maybank · from Scheduled, −30.15'),
+        expect(listRows()).toContain('Water, Bills · Maybank · from Scheduled, −RM 30.15'),
       );
     } else {
       await waitFor(() =>
@@ -240,7 +240,7 @@ describe('confirming an amount to check', () => {
           'Water',
           'Bills · from Scheduled',
           'Maybank',
-          '−30.15',
+          '−RM 30.15',
         ]),
       );
     }

@@ -7,12 +7,21 @@ import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer, Within } from '../../testing/app';
 import {
   addButton,
+  closeDay,
+  dayShown,
   fakeServer,
   holdNext,
+  openDay,
+  payeeShown,
+  pickCategory,
+  pickDay,
+  pickRepeat,
   reloadApp,
   renderApp,
+  repeatShown,
   settle,
   setupAppTests,
+  typePayee,
 } from '../../testing/app';
 
 // Add, redesigned (R-Add, R-Desk-Add, R-Add-Pick, R-Desk-Add-Pick; digest 3.5, 4.7, 4.8;
@@ -198,12 +207,14 @@ describe('the form', () => {
     expect(amount(form)).toBe('Amount, RM 0.00');
     expect(form.getByRole('button', { name: /^From Wallet/ })).toBeTruthy();
     expect(form.getByRole('button', { name: /^For Food/ })).toBeTruthy();
-    const payee = form.getByLabelText<HTMLInputElement>('Payee');
-    expect(payee.getAttribute('placeholder')).toBe('Optional');
+    expect(form.getByRole('textbox', { name: 'Note' }).getAttribute('placeholder')).toBe(
+      'Optional',
+    );
     expect(form.queryByRole('button', { name: /^Details/ })).toBeNull();
     expect(form.getByRole('radiogroup', { name: 'Recent categories' })).toBeTruthy();
-    expect(form.getByRole('button', { name: 'Today' })).toBeTruthy();
-    expect(form.getByRole('button', { name: 'Repeat' })).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Date Today' })).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Repeat Never' })).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Payee Optional' })).toBeTruthy();
 
     // The keys as drawn, 1-2-3 on top (D9: digits stay as drawn)
     const keypad = form.getByRole('group', { name: 'Keypad' });
@@ -348,7 +359,7 @@ describe('the amount', () => {
     await user.keyboard('3');
     await user.click(form.getByLabelText<HTMLInputElement>('Payee'));
     await user.keyboard('7-Eleven');
-    expect(form.getByLabelText<HTMLInputElement>('Payee')).toHaveProperty('value', '7-Eleven');
+    expect(payeeShown(form)).toBe('7-Eleven');
     expect(amount(form)).toBe('Amount, RM 3.00');
   });
 
@@ -440,7 +451,7 @@ describe('From and For', () => {
     expect(form.getByRole('button', { name: /^From Bank/ })).toBeTruthy();
 
     await user.click(form.getByRole('button', { name: /^For Food/ }));
-    await user.click(await screen.findByRole('button', { name: 'Food › Coffee' }));
+    await pickCategory('Food › Coffee');
     expect(form.getByRole('button', { name: /^For Food › Coffee/ })).toBeTruthy();
 
     await typeAmount(user, form, '9.9');
@@ -656,7 +667,7 @@ describe('recent categories', () => {
     ] as const) {
       const form = await openAdd(user);
       await user.click(form.getByRole('button', { name: /^For / }));
-      await user.click(await screen.findByRole('button', { name: pick }));
+      await pickCategory(pick);
       await typeAmount(user, form, typed);
       await user.click(saveButton(form));
       await waitFor(() =>
@@ -705,7 +716,7 @@ describe('Payee (D10, revised by the 2026-11-20 audit: the note has its own fiel
     const user = userEvent.setup();
     const form = await openAdd(user);
     await typeAmount(user, form, '12');
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), '  Kedai Mesra ');
+    await typePayee(form, '  Kedai Mesra ');
     await user.click(saveButton(form));
     await waitFor(() =>
       expect(server.transactions).toEqual([
@@ -718,7 +729,9 @@ describe('Payee (D10, revised by the 2026-11-20 audit: the note has its own fiel
     renderApp(withAccounts(), '/?accounts', { size: 'phone' });
     const user = userEvent.setup();
     const form = await openAdd(user);
-    expect(form.getByLabelText<HTMLInputElement>('Payee').getAttribute('maxlength')).toBe('80');
+    await user.click(form.getByRole('button', { name: 'Payee Optional' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Payee' }));
+    expect(sheet.getByRole('textbox', { name: 'Payee' }).getAttribute('maxlength')).toBe('80');
   });
 
   test('editing an entry keeps the payee and the note apart', async () => {
@@ -739,15 +752,15 @@ describe('Today and Repeat', () => {
     renderApp(server, '/?accounts', { size });
     const user = userEvent.setup();
     const form = await openAdd(user);
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = await screen.findByLabelText('Date');
+    const day = await openDay(form);
     expect(day).toHaveProperty('value', TODAY);
     expect(day.getAttribute('max')).toBe(TODAY);
     expect(day.getAttribute('min')).toBe('2000-01-01');
     await user.clear(day);
     await user.type(day, YESTERDAY);
+    await closeDay();
     await settle();
-    expect(form.getByRole('button', { name: 'Yesterday' })).toBeTruthy();
+    expect(dayShown(form)).toBe('Yesterday');
     await typeAmount(user, form, '8');
     await user.click(saveButton(form));
     await waitFor(() =>
@@ -761,10 +774,9 @@ describe('Today and Repeat', () => {
     const user = userEvent.setup();
     const form = await openAdd(user);
     await typeAmount(user, form, '89');
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Gym');
-    await user.click(form.getByRole('button', { name: 'Repeat' }));
-    await user.click(await screen.findByRole('radio', { name: 'Monthly' }));
-    expect(form.getByRole('button', { name: 'Monthly' })).toBeTruthy();
+    await typePayee(form, 'Gym');
+    await pickRepeat(form, 'Monthly');
+    expect(repeatShown(form)).toBe('Monthly');
     await user.click(saveButton(form));
     await waitFor(() => expect(server.recurring).toHaveLength(1));
     expect(server.recurring[0]).toEqual(
@@ -873,7 +885,7 @@ describe('the draft', () => {
     let form = await openAdd(user);
     await user.click(form.getByRole('radio', { name: 'Income' }));
     await typeAmount(user, form, '3+4');
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Refund');
+    await typePayee(form, 'Refund');
     await user.click(form.getByRole('button', { name: 'Keep draft and close' }));
     await waitFor(() =>
       expect(screen.queryByRole('form', { name: 'Add a transaction' })).toBeNull(),
@@ -884,7 +896,7 @@ describe('the draft', () => {
     expect(checked(form.getByRole('radiogroup', { name: 'Which way' }))).toEqual(['Income']);
     expect(amount(form)).toBe('Amount, RM 7.00');
     expect(form.getByText('3 + 4 =')).toBeTruthy();
-    expect(form.getByLabelText<HTMLInputElement>('Payee')).toHaveProperty('value', 'Refund');
+    expect(payeeShown(form)).toBe('Refund');
   });
 
   test('Back on a phone closes Add, keeping the draft, before leaving the page', async () => {
@@ -927,13 +939,13 @@ describe('the draft', () => {
     const user = userEvent.setup();
     let form = await openAdd(user);
     await typeAmount(user, form, '6.5');
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Kopi');
+    await typePayee(form, 'Kopi');
     await user.click(form.getByRole('button', { name: 'Keep draft and close' }));
 
     await reloadApp(server, '/?accounts', { size: 'phone' });
     form = await openAdd(user);
     expect(amount(form)).toBe('Amount, RM 6.50');
-    expect(form.getByLabelText<HTMLInputElement>('Payee')).toHaveProperty('value', 'Kopi');
+    expect(payeeShown(form)).toBe('Kopi');
   });
 
   test.each(SIZES)('goes once saved: the next one starts fresh (%s)', async (size) => {
@@ -942,13 +954,13 @@ describe('the draft', () => {
     const user = userEvent.setup();
     let form = await openAdd(user);
     await typeAmount(user, form, '6');
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Kopi');
+    await typePayee(form, 'Kopi');
     await user.click(saveButton(form));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
 
     form = await openAdd(user);
     expect(amount(form)).toBe('Amount, RM 0.00');
-    expect(form.getByLabelText<HTMLInputElement>('Payee')).toHaveProperty('value', '');
+    expect(payeeShown(form)).toBe('');
   });
 });
 
@@ -962,7 +974,7 @@ describe('a new category from Add', () => {
       const user = userEvent.setup();
       const form = await openAdd(user);
       await typeAmount(user, form, '14');
-      await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'kedai mesra');
+      await typePayee(form, 'kedai mesra');
       await user.click(form.getByRole('button', { name: /^For Food/ }));
       await user.type(await screen.findByLabelText('Find or create a category'), 'Tea leaves');
 
@@ -996,7 +1008,7 @@ describe('a new category from Add', () => {
     renderApp(server, '/?accounts', { size: 'phone' });
     const user = userEvent.setup();
     const form = await openAdd(user);
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Tealeaf Co');
+    await typePayee(form, 'Tealeaf Co');
     await user.click(form.getByRole('button', { name: /^For / }));
     await user.type(await screen.findByLabelText('Find or create a category'), 'Bubble cups');
     const under = await screen.findByRole('option', { name: /^Under Food/ });
@@ -1063,7 +1075,7 @@ describe('a new category from Add', () => {
     await typeAmount(user, form, '2');
     await user.click(form.getByRole('button', { name: /^For Food/ }));
     expect(await screen.findByRole('heading', { name: 'Category' })).toBeTruthy();
-    expect(screen.getByText('Recent')).toBeTruthy();
+    expect(screen.getByText('All categories')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Entry' }));
     expect(await screen.findByRole('form', { name: 'Add a transaction' })).toBeTruthy();
     await user.click(form.getByRole('button', { name: /^For Food/ }));
@@ -1124,7 +1136,9 @@ describe('start with (D9)', () => {
       const user = userEvent.setup();
       await user.click(await addButton());
       const search = await screen.findByLabelText('Find or create a category');
-      await waitFor(() => expect(document.activeElement).toBe(search));
+      // A computer types into it at once; a phone shows every category, its keyboard down
+      if (size === 'desktop') await waitFor(() => expect(document.activeElement).toBe(search));
+      else expect(document.activeElement).not.toBe(search);
       await user.click(await screen.findByRole('button', { name: 'Transport' }));
       const form = within(await screen.findByRole('form', { name: 'Add a transaction' }));
       expect(form.getByRole('button', { name: /^For Transport/ })).toBeTruthy();
@@ -1181,8 +1195,8 @@ describe('saving', () => {
       // The category goes from what's offered too
       const again = await openAdd(user);
       await user.click(again.getByRole('button', { name: /^For / }));
-      expect(await screen.findByRole('region', { name: 'Recent' })).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Tea leaves' })).toBeNull();
+      expect(await screen.findByText('All categories')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Tea leaves/ })).toBeNull();
       expect(changePosts()).toHaveLength(1);
       expect(sentChanges().map((c) => c.op)).toEqual(['addCategory', 'addTransaction']);
     },
@@ -1206,10 +1220,11 @@ describe('the day, by the person’s own clock', () => {
     renderApp(server, '/?accounts', { size: 'phone' });
     const user = userEvent.setup();
     const form = await openAdd(user);
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = await screen.findByLabelText('Date');
+    expect(dayShown(form)).toBe('Today');
+    const day = await openDay(form);
     expect(day).toHaveProperty('value', TODAY);
     expect(day.getAttribute('max')).toBe(TODAY);
+    await closeDay();
     await typeAmount(user, form, '3');
     await user.click(saveButton(form));
     await waitFor(() =>
@@ -1226,7 +1241,7 @@ describe('the day, by the person’s own clock', () => {
     await typeAmount(user, form, '4');
     vi.setSystemTime(new Date(2026, 7, 20, 0, 1));
     await typeAmount(user, form, '2');
-    expect(form.getByRole('button', { name: 'Today' })).toBeTruthy();
+    expect(dayShown(form)).toBe('Today');
     await user.click(saveButton(form));
     await waitFor(() =>
       expect(server.transactions).toEqual([
@@ -1240,11 +1255,11 @@ describe('the day, by the person’s own clock', () => {
     const user = userEvent.setup();
     const form = await openAdd(user);
     await typeAmount(user, form, '8');
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = await screen.findByLabelText('Date');
     for (const bad of ['1999-12-31', '2026-08-20']) {
+      const day = await openDay(form);
       await user.clear(day);
       await user.type(day, bad);
+      await closeDay();
       await settle();
       expect(saveButton(form).textContent).toMatch(/^Pick a day from 2000 up to today/);
       await refusesToSave(user, form);
@@ -1262,13 +1277,10 @@ describe('the draft, everything in it', () => {
     await user.click(await screen.findByRole('radio', { name: /^Bank/ }));
     await user.click(form.getByRole('button', { name: /^For Food/ }));
     await user.click(await screen.findByRole('button', { name: 'Fun' }));
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = await screen.findByLabelText('Date');
-    await user.clear(day);
-    await user.type(day, YESTERDAY);
-    await user.click(form.getByRole('button', { name: 'Repeat' }));
-    await user.click(await screen.findByRole('radio', { name: 'Monthly' }));
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Cinema');
+    await pickDay(form, YESTERDAY);
+    await pickRepeat(form, 'Monthly');
+    await typePayee(form, 'Cinema');
+    await user.type(form.getByRole('textbox', { name: 'Note' }), 'with Mei');
     await typeAmount(user, form, '28');
     await user.click(form.getByRole('button', { name: 'Keep draft and close' }));
 
@@ -1276,9 +1288,10 @@ describe('the draft, everything in it', () => {
     form = await openAdd(user);
     expect(form.getByRole('button', { name: /^From Bank/ })).toBeTruthy();
     expect(form.getByRole('button', { name: /^For Fun/ })).toBeTruthy();
-    expect(form.getByRole('button', { name: 'Yesterday' })).toBeTruthy();
-    expect(form.getByRole('button', { name: 'Monthly' })).toBeTruthy();
-    expect(form.getByLabelText<HTMLInputElement>('Payee')).toHaveProperty('value', 'Cinema');
+    expect(dayShown(form)).toBe('Yesterday');
+    expect(repeatShown(form)).toBe('Monthly');
+    expect(payeeShown(form)).toBe('Cinema');
+    expect(form.getByRole('textbox', { name: 'Note' })).toHaveProperty('value', 'with Mei');
     expect(amount(form)).toBe('Amount, RM 28.00');
   });
 
@@ -1293,7 +1306,7 @@ describe('the draft, everything in it', () => {
     vi.setSystemTime(new Date(2026, 7, 20, 9, 0));
     await reloadApp(server, '/?accounts', { size: 'phone' });
     form = await openAdd(user);
-    expect(form.getByRole('button', { name: 'Today' })).toBeTruthy();
+    expect(dayShown(form)).toBe('Today');
     await user.click(saveButton(form));
     await waitFor(() =>
       expect(server.transactions).toEqual([expect.objectContaining({ date: '2026-08-20' })]),
@@ -1337,7 +1350,7 @@ describe('the draft, everything in it', () => {
     await user.click(await screen.findByRole('radio', { name: /^Bank/ }));
     await user.click(form.getByRole('button', { name: /^For Food/ }));
     await user.click(await screen.findByRole('button', { name: 'Fun' }));
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Arcade');
+    await typePayee(form, 'Arcade');
     await typeAmount(user, form, '11');
     await user.click(form.getByRole('button', { name: 'Keep draft and close' }));
 
@@ -1348,7 +1361,7 @@ describe('the draft, everything in it', () => {
     expect(form.getByRole('button', { name: /^From Wallet/ })).toBeTruthy();
     expect(form.getByRole('button', { name: /^For Food/ })).toBeTruthy();
     expect(amount(form)).toBe('Amount, RM 11.00');
-    expect(form.getByLabelText<HTMLInputElement>('Payee')).toHaveProperty('value', 'Arcade');
+    expect(payeeShown(form)).toBe('Arcade');
   });
 
   test('another person signing in on this device never sees it', async () => {
@@ -1465,7 +1478,7 @@ describe('which account Add opens on', () => {
     const user = userEvent.setup();
     let form = await openAdd(user);
     await user.click(form.getByRole('button', { name: /^For Food/ }));
-    await user.click(await screen.findByRole('button', { name: 'Food › Coffee' }));
+    await pickCategory('Food › Coffee');
     await typeAmount(user, form, '6');
     await user.click(saveButton(form));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
@@ -1574,7 +1587,7 @@ describe('a new category, within the limits', () => {
     renderApp(server, '/?accounts', { size: 'phone' });
     const user = userEvent.setup();
     const form = await openAdd(user);
-    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Kedai Mesra');
+    await typePayee(form, 'Kedai Mesra');
     await user.click(form.getByRole('button', { name: /^For Food/ }));
     await user.type(await screen.findByLabelText('Find or create a category'), 'Tea leaves');
     await screen.findByRole('option', { name: 'As its own expense category' });
@@ -1640,7 +1653,7 @@ describe('a new category, within the limits', () => {
         act(() => void window.dispatchEvent(new Event('offline')));
       }
       const form = await openAdd(user);
-      await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Kedai Mesra');
+      await typePayee(form, 'Kedai Mesra');
       await user.click(form.getByRole('button', { name: /^For Food/ }));
       await user.type(await screen.findByLabelText('Find or create a category'), 'Tea leaves');
       await user.click(await screen.findByRole('option', { name: 'As its own expense category' }));
@@ -1715,16 +1728,17 @@ describe('picking the category, as drawn', () => {
 });
 
 describe('the category list', () => {
-  test('lists Recent, newest first, then the rest, each once and none archived', async () => {
+  // A phone's sheet browses by tiles instead (category-picker.test.tsx)
+  test('lists Recent, newest first, then the rest, each once and none archived (tablet)', async () => {
     const server = withAccounts();
     withCoffee(server);
     server.categories = server.categories.map((c) => ({ ...c, archived: c.name === 'Health' }));
-    renderApp(server, '/?accounts', { size: 'phone' });
+    renderApp(server, '/?accounts', { size: 'tablet' });
     const user = userEvent.setup();
     for (const pick of ['Fun', 'Food › Coffee']) {
       const form = await openAdd(user);
       await user.click(form.getByRole('button', { name: /^For / }));
-      await user.click(await screen.findByRole('button', { name: pick }));
+      await pickCategory(pick);
       await typeAmount(user, form, '1');
       await user.click(saveButton(form));
       await waitFor(() =>
@@ -1751,14 +1765,10 @@ describe('Repeat, each way', () => {
     const user = userEvent.setup();
     const form = await openAdd(user);
     await typeAmount(user, form, '15');
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = await screen.findByLabelText('Date');
-    await user.clear(day);
     // A Monday
-    await user.type(day, '2026-08-17');
-    await user.click(form.getByRole('button', { name: 'Repeat' }));
-    await user.click(await screen.findByRole('radio', { name: 'Weekly' }));
-    expect(form.getByRole('button', { name: 'Weekly' })).toBeTruthy();
+    await pickDay(form, '2026-08-17');
+    await pickRepeat(form, 'Weekly');
+    expect(repeatShown(form)).toBe('Weekly');
     await user.click(saveButton(form));
     await waitFor(() => expect(server.recurring).toHaveLength(1));
     expect(server.recurring[0]).toEqual(
@@ -1772,12 +1782,8 @@ describe('Repeat, each way', () => {
     const user = userEvent.setup();
     const form = await openAdd(user);
     await typeAmount(user, form, '15');
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = await screen.findByLabelText('Date');
-    await user.clear(day);
-    await user.type(day, '2026-07-10');
-    await user.click(form.getByRole('button', { name: 'Repeat' }));
-    await user.click(await screen.findByRole('radio', { name: 'Monthly' }));
+    await pickDay(form, '2026-07-10');
+    await pickRepeat(form, 'Monthly');
     await user.click(saveButton(form));
     await waitFor(() => expect(server.recurring).toHaveLength(1));
     expect(server.recurring[0]).toEqual(
@@ -1785,17 +1791,15 @@ describe('Repeat, each way', () => {
     );
   });
 
-  test("Doesn't repeat, chosen after Monthly, sets nothing up", async () => {
+  test('Never, chosen after Monthly, sets nothing up', async () => {
     const server = withAccounts();
     renderApp(server, '/?accounts', { size: 'phone' });
     const user = userEvent.setup();
     const form = await openAdd(user);
     await typeAmount(user, form, '15');
-    await user.click(form.getByRole('button', { name: 'Repeat' }));
-    await user.click(await screen.findByRole('radio', { name: 'Monthly' }));
-    await user.click(form.getByRole('button', { name: 'Monthly' }));
-    await user.click(await screen.findByRole('radio', { name: "Doesn't repeat" }));
-    expect(form.getByRole('button', { name: 'Repeat' })).toBeTruthy();
+    await pickRepeat(form, 'Monthly');
+    await pickRepeat(form, 'Never');
+    expect(repeatShown(form)).toBe('Never');
     await user.click(saveButton(form));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
     expect(sentChanges().map((c) => c.op)).toEqual(['addTransaction']);

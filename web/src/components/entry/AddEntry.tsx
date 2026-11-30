@@ -1,5 +1,15 @@
 import { Modal } from '@mantine/core';
-import { CalendarIcon, CloseIcon, DownIcon, ForwardIcon, NoteIcon, RepeatIcon } from '../ui/icons';
+import {
+  CalendarIcon,
+  CheckIcon,
+  CloseIcon,
+  DownIcon,
+  ForwardIcon,
+  NoteIcon,
+  PersonIcon,
+  RepeatIcon,
+  SearchIcon,
+} from '../ui/icons';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { LedgerChange, Original } from '@shared/api';
@@ -27,6 +37,7 @@ import { ENTRY_CURRENCIES, MAX_TYPED_CENTS, convertCents } from '@shared/rates';
 import type { Schedule } from '@shared/recurring';
 import { dayFor, nextAfter } from '@shared/recurring';
 import { useBackDismiss } from '../../hooks/useBackDismiss';
+import { blurOnDrag, useKeyboardSettle } from '../../hooks/useKeyboardSettle';
 import { useIsDesktop, useIsMobile, useIsShort } from '../../hooks/useBreakpoints';
 import { useRate } from '../../hooks/useRate';
 import { change, changeTyped } from '../../ledger/ledger';
@@ -74,9 +85,11 @@ import classes from './AddEntry.module.css';
 // the account it's From (Into, for income) and the category it's For (From), or for a
 // transfer the two accounts with their balances; the five recent categories as chips; the
 // Payee; Today (the day), Repeat and a Note, folded until wanted. Save says what it will do,
-// or why it can't yet (on a computer, the hint by the amount says it). On a short phone the
-// payee, the chips, the day, Repeat and the note fold under Details, which says what they
-// hold, so the amount, From and For, the keypad and Save show together. What's typed is kept as a draft on this device when Add is closed any way but
+// or why it can't yet (on a computer, the hint by the amount says it). On a phone the note
+// is typed in the card under From and For, and the day, Repeat and the payee are a row of
+// three under the chips, each saying what it holds and opening its own sheet; a short phone
+// leaves the chips to For's list, so the amount, From and For, the keypad and Save show
+// together. What's typed is kept as a draft on this device when Add is closed any way but
 // Save, and Add says so, with Discard draft to throw it away. It opens on the amount, or on the categories when the person chose to start with
 // the category (D9). Saving is one change() through the ledger and its outbox, a new
 // category first. The figure's currency is a pill before it, with an arrow: a tap opens every
@@ -194,9 +207,27 @@ const REPEATS: { value: Schedule | ''; label: string }[] = [
   { value: 'monthly', label: 'Monthly' },
   { value: 'weekly', label: 'Weekly' },
 ];
+/** A phone's Repeat, as its row and sheet say it */
+const PHONE_REPEATS: { value: Schedule | ''; label: string }[] = [
+  { value: '', label: 'Never' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'weekly', label: 'Weekly' },
+];
 
-/** What's open over or under the entry; `today` is the day's currency, from travel sense */
-type Picking = 'from' | 'to' | 'category' | 'currency' | 'today' | null;
+/**
+ * What's open over or under the entry; `today` is the day's currency, from travel sense;
+ * `day`, `repeat` and `payee` are a phone's sheets for its row of three
+ */
+type Picking =
+  | 'from'
+  | 'to'
+  | 'category'
+  | 'currency'
+  | 'today'
+  | 'day'
+  | 'repeat'
+  | 'payee'
+  | null;
 
 function AddForm({
   request,
@@ -232,15 +263,19 @@ function AddForm({
   const [payee, setPayee] = useState(draft?.payee ?? '');
   const [note, setNote] = useState(draft?.note ?? '');
   const [showNote, setShowNote] = useState(note !== '');
-  // A short phone's optional details, folded until opened. Whether it folds is decided as
-  // Add opens, so the browser's bars or the keyboard changing the height never take away a
-  // field being typed in; tablets never fold.
+  // A phone's layout (the note in the card, the day, Repeat and payee as a row of three),
+  // and a short phone's, without the chips. Both are decided as Add opens, so the browser's
+  // bars or the keyboard changing the height never take away a field being typed in;
+  // tablets keep their own.
   const mobile = useIsMobile() === true;
   const shortScreen = useIsShort() === true;
-  const shortNow = mobile && shortScreen && !desktop;
-  const [short] = useState(shortNow);
-  const [showDetails, setShowDetails] = useState(false);
+  const [phone] = useState(mobile && !desktop);
+  const [short] = useState(mobile && shortScreen && !desktop);
   const noteField = useRef<HTMLInputElement>(null);
+  // A phone's Payee sheet opens with the keyboard up when there's nothing to pick from
+  const payeeField = useRef<HTMLInputElement>(null);
+  // A phone's Add, put back in place under its sheets once the keyboard goes
+  const phoneRoot = useRef<HTMLDivElement>(null);
   const focusNote = useRef(false);
   useEffect(() => {
     if (!focusNote.current) return;
@@ -274,7 +309,7 @@ function AddForm({
   // Add account, over a transfer with nowhere to go; the one made is where it goes
   const [addingAccount, setAddingAccount] = useState(false);
   const [showRepeat, setShowRepeat] = useState(false);
-  const ids = { hint: useId(), way: useId(), day: useId() };
+  const ids = { hint: useId(), way: useId(), day: useId(), used: useId() };
   // A computer's For row, where the category is typed while its list is open
   const [forSlot, setForSlot] = useState<HTMLElement | null>(null);
   // A phone's entry under a list's sheet takes no focus or taps until the sheet closes
@@ -285,6 +320,7 @@ function AddForm({
 
   // Back closes a phone's list first, then Add
   useBackDismiss(!desktop && picking != null, () => setPicking(null), { tablets: true });
+  useKeyboardSettle(phoneRoot, phone);
 
   // Accounts: the page's own, else the one set to use, else the one used last, else the first
   const running = (accounts ?? []).filter((a) => !a.archived);
@@ -331,8 +367,6 @@ function AddForm({
   const today = toDateInput(new Date());
   const day = date ?? today;
   const dayOk = isPastDay(day);
-  // A day that can't be saved is never folded away: Details opens, and the day says why
-  const folded = short && !showDetails && dayOk;
   const dateShown = showDate || !dayOk;
   const total = totalCents(keypad.expr);
   // In another currency: what it comes to in the home one, at the rate this device has
@@ -518,6 +552,8 @@ function AddForm({
     }
     saved.current = true;
     dropDraft(email);
+    // A phone gives a short tap to say it's saved, as selecting entries does
+    if (phone && typeof navigator.vibrate === 'function') navigator.vibrate(10);
     onDone();
   };
 
@@ -613,7 +649,9 @@ function AddForm({
         recent={recent}
         payee={payee}
         accountId={account?.id ?? null}
+        current={newCategory?.id ?? category?.id ?? null}
         page={!desktop}
+        phone={phone}
         inputSlot={forSlot}
         onPick={pickCategory}
         onCreate={(next) => {
@@ -661,9 +699,9 @@ function AddForm({
       ? categoryPicker
       : picking === 'currency' || picking === 'today'
         ? currencyPicker
-        : picking == null
-          ? null
-          : accountPicker(picking);
+        : picking === 'from' || picking === 'to'
+          ? accountPicker(picking)
+          : null;
 
   const rows = transfer ? (
     <>
@@ -1057,33 +1095,258 @@ function AddForm({
     </label>
   );
 
-  // A short phone's: what's folded, said on the row that opens it
-  const held = [
-    payee.trim(),
-    date != null ? dayHeading(day) : '',
-    REPEATS.find((r) => r.value === repeat && r.value !== '')?.label ?? '',
-    note.trim() !== '' ? 'Note' : '',
-  ].filter((part) => part !== '');
-  const detailsRow = (
-    <button
-      type="button"
-      className={classes.row}
-      aria-expanded={!folded}
-      onClick={() => setShowDetails((shown) => !shown)}
-    >
-      <span className={classes.k}>Details</span>
-      <span className={`${classes.v} ${held.length === 0 ? classes.vQuiet : ''}`}>
-        <span className={classes.vText}>
-          {held.length === 0 ? 'Payee, day, repeat, note' : held.join(' · ')}
-        </span>
-      </span>
-      <DownIcon
-        size={16}
-        aria-hidden
-        className={`${classes.caret} ${folded ? '' : classes.caretUp}`}
+  // A phone's note: typed in the card, under From and For
+  const noteRow = (
+    <label className={classes.row}>
+      <span className={classes.k}>Note</span>
+      <input
+        className={classes.note}
+        aria-label="Note"
+        placeholder="Optional"
+        value={note}
+        maxLength={MAX_NOTE}
+        autoComplete="off"
+        autoCapitalize="sentences"
+        enterKeyHint="done"
+        onChange={(e) => setNote(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          // Enter saves, as in any form, but only what can be saved; else it puts the
+          // keyboard away
+          if (e.key === 'Enter' && !savable) {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
       />
-    </button>
+    </label>
   );
+
+  // A phone's day, Repeat and payee: a row of three, each saying what it holds
+  const repeatText = PHONE_REPEATS.find((r) => r.value === repeat)?.label ?? 'Never';
+  const dayText = dayOk
+    ? `${dayHeading(day)}${askForTime ? `, ${clockText(time)}` : ''}`
+    : 'Pick a day';
+  const moreRow = (
+    <div className={classes.more}>
+      <Cell
+        k="Date"
+        value={dayText}
+        tone={dayOk ? undefined : 'neg'}
+        icon={
+          <CalendarIcon
+            size={16}
+            aria-hidden
+          />
+        }
+        onClick={() => setPicking('day')}
+      />
+      <Cell
+        k="Repeat"
+        value={repeatText}
+        tone={repeat === '' ? 'quiet' : undefined}
+        icon={
+          <RepeatIcon
+            size={16}
+            aria-hidden
+          />
+        }
+        onClick={() => setPicking('repeat')}
+      />
+      <Cell
+        k="Payee"
+        value={payee.trim() === '' ? 'Optional' : payee.trim()}
+        tone={payee.trim() === '' ? 'quiet' : undefined}
+        icon={
+          <PersonIcon
+            size={16}
+            aria-hidden
+          />
+        }
+        onClick={() => setPicking('payee')}
+      />
+    </div>
+  );
+
+  // The payees used before that hold what's typed, the latest first
+  const typedPayee = payee.trim().toLowerCase();
+  const usedBefore = (suggestions ?? []).filter((name) => name.toLowerCase().includes(typedPayee));
+  // With nothing to pick from, typing is all there is to do: the keyboard comes up at once.
+  // Otherwise it waits for a tap on the field, so the payees used before stay in sight.
+  const typeAtOnce = picking === 'payee' && usedBefore.length === 0;
+  useEffect(() => {
+    if (typeAtOnce) payeeField.current?.focus();
+    // Only as the sheet opens, not as what's typed narrows the list to nothing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picking]);
+  const daySheet = (
+    <Picker
+      page
+      fit
+      title="Date"
+      onBack={() => setPicking(null)}
+    >
+      <div className={classes.pickCard}>
+        <label className={classes.sheetRow}>
+          <span>Date</span>
+          <input
+            type="date"
+            className={classes.sheetInput}
+            aria-label="Date"
+            aria-invalid={!dayOk || undefined}
+            aria-describedby={dayOk ? undefined : ids.day}
+            value={day}
+            min="2000-01-01"
+            max={today}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              setDate(value === today ? null : value);
+            }}
+          />
+        </label>
+        {askForTime && (
+          <label className={classes.sheetRow}>
+            <span>Time</span>
+            <input
+              type="time"
+              className={classes.sheetInput}
+              aria-label="Time"
+              value={timeTyped}
+              onChange={(e) => {
+                // Cleared part way while typing: the time stays as it was until it's whole
+                const typed = e.currentTarget.value;
+                setTimeTyped(typed);
+                if (/^\d{2}:\d{2}$/.test(typed)) setTime(typed);
+              }}
+            />
+          </label>
+        )}
+      </div>
+      {!dayOk && (
+        <p
+          id={ids.day}
+          role="alert"
+          className={classes.fieldError}
+        >
+          {BAD_DAY}
+        </p>
+      )}
+    </Picker>
+  );
+  const repeatSheet = (
+    <Picker
+      page
+      fit
+      title="Repeat"
+      onBack={() => setPicking(null)}
+    >
+      <div
+        role="radiogroup"
+        aria-label="Repeat"
+        className={classes.pickCard}
+      >
+        {PHONE_REPEATS.map((r) => (
+          <button
+            key={r.value}
+            type="button"
+            role="radio"
+            aria-checked={r.value === repeat}
+            className={classes.option}
+            onClick={() => {
+              setRepeat(r.value);
+              setPicking(null);
+            }}
+          >
+            <span className={classes.optionText}>{r.label}</span>
+            {r.value === repeat && (
+              <CheckIcon
+                size={18}
+                aria-hidden
+                className={classes.check}
+              />
+            )}
+          </button>
+        ))}
+      </div>
+    </Picker>
+  );
+  const payeeSheet = (
+    <Picker
+      page
+      phone
+      title="Payee"
+      onBack={() => setPicking(null)}
+      top={
+        <label className={classes.searchBox}>
+          <SearchIcon
+            size={18}
+            aria-hidden
+          />
+          <input
+            ref={payeeField}
+            className={classes.sheetSearch}
+            aria-label="Payee"
+            placeholder="Who was paid"
+            value={payee}
+            maxLength={MAX_PAYEE}
+            autoComplete="off"
+            autoCapitalize="words"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            onChange={(e) => setPayee(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              // Done (Enter) takes what's typed back to the entry
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                setPicking(null);
+              }
+            }}
+          />
+        </label>
+      }
+    >
+      {usedBefore.length > 0 && (
+        <section className={classes.pickSection}>
+          <p
+            id={ids.used}
+            className={classes.pickLabel}
+          >
+            Used before
+          </p>
+          <div
+            role="group"
+            aria-labelledby={ids.used}
+            className={classes.pickCard}
+          >
+            {usedBefore.map((name) => (
+              <button
+                key={name}
+                type="button"
+                className={`${classes.option} ${
+                  name.toLowerCase() === typedPayee ? classes.optionOn : ''
+                }`}
+                onClick={() => {
+                  setPayee(name);
+                  setPicking(null);
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </Picker>
+  );
+  // A phone's sheets for its row of three, else the lists every layout has
+  const sheetShown =
+    picking === 'day'
+      ? daySheet
+      : picking === 'repeat'
+        ? repeatSheet
+        : picking === 'payee'
+          ? payeeSheet
+          : pickerShown;
 
   // Drawn outside the entry's form, so its own Save sends nothing of the entry's
   const accountForm = (
@@ -1177,12 +1440,15 @@ function AddForm({
 
   return (
     <div
+      ref={phoneRoot}
       className={classes.phone}
+      data-phone={phone || undefined}
       onKeyDown={onKeyDown}
     >
       <form
         aria-label="Add a transaction"
         className={classes.phoneForm}
+        data-phone={phone || undefined}
         data-short={short || undefined}
         onSubmit={submit}
         // Under a list's sheet, it's out of reach until the sheet closes
@@ -1203,24 +1469,32 @@ function AddForm({
         {lines}
         <div className={classes.fields}>
           {rows}
-          {short && detailsRow}
-          {!folded && payeeRow}
+          {phone ? noteRow : payeeRow}
         </div>
-        {!folded && chips}
-        {!folded && options}
+        {phone ? (
+          <>
+            {!short && chips}
+            {moreRow}
+          </>
+        ) : (
+          <>
+            {chips}
+            {options}
+          </>
+        )}
         <div className={classes.bottom}>
           <KeypadKeys onPress={(key) => setKeypad((state) => press(state, key, typedLimit))} />
           {save}
         </div>
       </form>
-      {pickerShown != null && (
+      {sheetShown != null && (
         <>
           <div
             className={classes.scrim}
             aria-hidden
             onClick={() => setPicking(null)}
           />
-          {pickerShown}
+          {sheetShown}
         </>
       )}
       {accountForm}
@@ -1307,15 +1581,60 @@ function Row({
   );
 }
 
+/** One of a phone's Date, Repeat and Payee: its name over what it holds, tapped to change it */
+function Cell({
+  k,
+  value,
+  tone,
+  icon,
+  onClick,
+}: {
+  k: string;
+  value: string;
+  tone?: 'quiet' | 'neg';
+  icon: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={classes.cell}
+      aria-label={`${k} ${value}`}
+      aria-haspopup="dialog"
+      onClick={onClick}
+    >
+      <span className={classes.cellK}>
+        {icon}
+        {k}
+      </span>
+      <span
+        className={classes.cellV}
+        data-tone={tone}
+      >
+        {value}
+      </span>
+    </button>
+  );
+}
+
 /** A list to pick from: a sheet over the entry on phones, open under its row on computers */
 function Picker({
   page,
+  phone = false,
+  fit = false,
   title,
+  top,
   onBack,
   children,
 }: {
   page: boolean;
+  /** A phone's: its header and `top` stay put as the list scrolls; a drag puts the keyboard away */
+  phone?: boolean;
+  /** A sheet only as tall as what's in it, from the foot of the screen */
+  fit?: boolean;
   title: string;
+  /** What stays at the top under the header, a search field say */
+  top?: ReactNode;
   onBack: () => void;
   children: ReactNode;
 }) {
@@ -1323,14 +1642,18 @@ function Picker({
   if (!page) return <div className={classes.pickInline}>{children}</div>;
   return (
     <div
-      className={classes.pickSheet}
+      className={fit ? `${classes.pickSheet} ${classes.pickSheetFit}` : classes.pickSheet}
       role="dialog"
       aria-labelledby={heading}
+      onTouchMove={phone ? blurOnDrag : undefined}
     >
-      <div className={classes.pickHeader}>
-        <BackButton onClick={onBack}>Entry</BackButton>
-        <h2 id={heading}>{title}</h2>
-        <span className={classes.headerSpace} />
+      <div className={phone ? classes.pickTop : classes.pickTopPlain}>
+        <div className={classes.pickHeader}>
+          <BackButton onClick={onBack}>Entry</BackButton>
+          <h2 id={heading}>{title}</h2>
+          <span className={classes.headerSpace} />
+        </div>
+        {top}
       </div>
       {children}
     </div>

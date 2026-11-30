@@ -109,6 +109,17 @@
   background: var(--surface);
 }
 
+/* A phone (not a tablet): a little tighter round the amount and at the foot, to make room
+   for the row of Date, Repeat and Payee */
+.phoneForm[data-phone] {
+  padding-bottom: calc(20px + var(--sf-safe-bottom));
+}
+
+.phoneForm[data-phone] .amount {
+  min-height: 134px;
+  padding: 12px 0 16px;
+}
+
 /* A short phone: tighter above the amount and round the keys, so the keypad and Save show */
 .phoneForm[data-short] {
   padding-top: 4px;
@@ -151,7 +162,16 @@
 }
 
 .phoneForm[data-short] .key {
-  height: clamp(44px, calc((100dvh - 410px) / 4), 64px);
+  height: clamp(44px, calc((100dvh - 470px) / 4), 64px);
+}
+
+.phoneForm[data-short] .more {
+  margin-top: 8px;
+}
+
+.phoneForm[data-short] .cell {
+  min-height: 48px;
+  padding-block: 6px;
 }
 
 .phoneForm[data-short] .save {
@@ -380,16 +400,6 @@
   min-width: 0;
 }
 
-/* Details, with nothing folded under it that's been typed */
-.vQuiet {
-  color: var(--ink-3);
-  font-weight: 400;
-}
-
-.caretUp {
-  transform: rotate(180deg);
-}
-
 .dot {
   flex: none;
   width: 8px;
@@ -481,6 +491,69 @@
   font: inherit;
   font-size: 0.8125rem;
   cursor: pointer;
+}
+
+/* A phone's Date, Repeat and Payee: one card of three, each its name over what it holds */
+.more {
+  display: grid;
+  /* The day with its time is the longest, so it's a little wider */
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cell + .cell {
+  border-left: 1px solid var(--line);
+}
+
+.cell:active {
+  background: var(--sunk);
+}
+
+.cellK {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+
+.cellV {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cellV[data-tone='quiet'] {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.cellV[data-tone='neg'] {
+  color: var(--neg);
 }
 
 /* A day that can't be saved, said under it */
@@ -740,6 +813,95 @@
   border-radius: 26px 26px 0 0;
   background: var(--surface);
   box-shadow: 0 -10px 40px rgba(15, 16, 18, 0.18);
+}
+
+/* A sheet's header and search: on a tablet they scroll with the list, as before */
+.pickTopPlain {
+  display: contents;
+}
+
+/* On a phone they stay at the top as the list scrolls, so the search never goes out of
+   sight with the keyboard up */
+.pickTop {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 -16px;
+  padding: 0 16px 10px;
+  background: var(--surface);
+}
+
+/* A phone's sheets and their scrim hold to the screen, not to Add's own screen under them,
+   so a keyboard coming or going, or Add's screen scrolled under them, never moves them: a
+   sheet always reaches the foot of what shows. A drag past a list's end stays in the list. */
+.phone[data-phone] .scrim,
+.phone[data-phone] .pickSheet {
+  position: fixed;
+}
+
+.phone[data-phone] .pickSheet {
+  overscroll-behavior: contain;
+}
+
+/* A sheet as tall as what's in it: the day, or Repeat */
+.pickSheetFit {
+  top: auto;
+  max-height: calc(100% - 40px);
+}
+
+/* A field in a phone's sheet: its name, then the phone's own picker, in type a phone
+   won't zoom into */
+.sheetRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px 8px 4px 16px;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.sheetRow + .sheetRow {
+  border-top: 1px solid var(--line);
+}
+
+.sheetInput {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sunk);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  color-scheme: inherit;
+}
+
+.sheetInput[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px var(--neg);
+  color: var(--neg);
+}
+
+.searchBox .sheetSearch {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.check {
+  flex: none;
+  color: var(--accent);
 }
 
 /* The grab handle */
@@ -1051,4 +1213,293 @@ button.rateHint {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* A phone's category sheet: every top-level category as a tile, three across, each name
+   whole (wrapped, never cut off), with how many subcategories it holds */
+.browse {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 66px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tile[aria-current='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-tint);
+}
+
+.tile:active {
+  background: var(--sunk);
+}
+
+.tileName,
+.pickSheet .optionText,
+.recentRow .chip {
+  overflow-wrap: anywhere;
+}
+
+.tileName {
+  line-height: 1.25;
+}
+
+.tileMore {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: auto;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* New category: a quieter tile, dashed, as a place to add */
+.tileNew {
+  border-style: dashed;
+  color: var(--accent);
+}
+
+.tileNew .optionText {
+  gap: 4px;
+}
+
+.tile[aria-disabled='true'],
+.tile[aria-disabled='true'] .why {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+/* The subcategories used lately: one short row that scrolls sideways */
+.recentRow {
+  display: flex;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.recentRow .chip {
+  white-space: normal;
+}
+
+.recentRow .chip[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+/* A category's subcategories, open in place: a panel across the grid under its tile's row,
+   pointing up at the tile (--caret: its column), the tiles above and below where they were */
+.panel {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 2px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--ground);
+  animation: panel-open 160ms ease-out;
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: calc(var(--caret) * (100% + 8px) / 3 + (100% - 16px) / 6 - 7px);
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: var(--ground);
+  transform: rotate(45deg);
+}
+
+@keyframes panel-open {
+  from {
+    opacity: 0;
+    clip-path: inset(-8px 0 100% 0);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(-8px 0 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+.panelChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.panel .chip {
+  height: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.panel .chip[aria-current='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-tint);
+  font-weight: 500;
+}
+
+/* New subcategory: a quieter chip, dashed, as a place to add; one that can't be had says why */
+.chipNew {
+  border-style: dashed;
+  color: var(--accent);
+}
+
+.chipNew .optionText {
+  gap: 2px;
+}
+
+.chipNew[aria-disabled='true'],
+.chipNew[aria-disabled='true'] .why {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+/* The tile whose panel is open, its arrow turned up */
+.tile[aria-expanded='true'] {
+  border-color: var(--ink-3);
+}
+
+.tileOpen {
+  transform: rotate(180deg);
+}
+
+/* The name field, inside the panel: no card of its own */
+.panel .newForm {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Naming a new category or subcategory: a full-width field in type a phone won't zoom
+   into, what's typed shown whole, and any refusal said in full */
+.newForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.newTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.newName {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  resize: none;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  outline: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+
+.newName:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+.newCount {
+  margin: -4px 2px 0 0;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.newWhy {
+  margin: 0;
+  color: var(--neg);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.newActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.newCancel,
+.newAdd {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.newCancel {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.newAdd {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.newAdd[aria-disabled='true'] {
+  background: var(--sunk);
+  color: var(--ink-3);
+  cursor: default;
 }

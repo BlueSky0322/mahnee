@@ -11,9 +11,11 @@ import {
   fakeServer,
   goToPlace,
   holdNext,
+  pickRepeat,
   reloadApp,
   renderApp,
   setupAppTests,
+  typePayee,
 } from '../../testing/app';
 import { outboxKey } from '../../offline/outbox';
 import { pick } from '../../testing/pick';
@@ -995,9 +997,8 @@ describe('repeating items: edges, refusals and the order of answers', () => {
     await addEntry('80', async (form) => {
       await user.click(form.getByRole('button', { name: /^From / }));
       await user.click(await screen.findByRole('radio', { name: /^Maybank/ }));
-      await user.type(form.getByLabelText<HTMLInputElement>('Payee'), 'Phone');
-      await user.click(form.getByRole('button', { name: 'Repeat' }));
-      await user.click(await screen.findByRole('radio', { name: 'Monthly' }));
+      await typePayee(form, 'Phone');
+      await pickRepeat(form, 'Monthly');
     });
     await waitFor(() => expect(server.transactions).toHaveLength(1));
     expect(server.transactions[0]).toMatchObject({

@@ -1943,6 +1943,139 @@ export async function addEntry(amount: string, choose?: (form: Within) => Promis
   await waitFor(() => expect(screen.queryByRole('form', { name: 'Add a transaction' })).toBeNull());
 }
 
+// Add's payee, note, day and Repeat at any size: on a phone the note is typed in the card
+// and the others are rows that open their own sheets; on tablets and computers the payee
+// is typed in the card and the others open under Today, Repeat and Note.
+
+/** A phone's row for one of Date, Repeat or Payee, if this is a phone's Add */
+const phoneRow = (form: Within, name: 'Date' | 'Repeat' | 'Payee') =>
+  form.queryByRole('button', { name: new RegExp(`^${name} `) });
+
+/** A phone's sheet for Date, Repeat or Payee, as it's open now */
+const phoneSheet = (name: 'Date' | 'Repeat' | 'Payee') =>
+  within(screen.getByRole('dialog', { name }));
+
+/** Types into Add's payee: its field, or a phone's Payee sheet, closed again with Done */
+export async function typePayee(form: Within, text: string) {
+  const user = userEvent.setup();
+  const row = phoneRow(form, 'Payee');
+  if (row == null) {
+    await user.type(form.getByLabelText<HTMLInputElement>('Payee'), text);
+    return;
+  }
+  await user.click(row);
+  await user.type(phoneSheet('Payee').getByRole('textbox', { name: 'Payee' }), `${text}{Enter}`);
+}
+
+/** Add's payee as it shows: in its field, or on a phone's row ('' for none) */
+export function payeeShown(form: Within): string {
+  const row = phoneRow(form, 'Payee');
+  if (row == null) return form.getByLabelText<HTMLInputElement>('Payee').value;
+  const shown = row.getAttribute('aria-label')!.slice('Payee '.length);
+  return shown === 'Optional' ? '' : shown;
+}
+
+/** Types into Add's note: in a phone's card, or under Note elsewhere */
+export async function typeNote(form: Within, text: string) {
+  const user = userEvent.setup();
+  if (form.queryByRole('textbox', { name: 'Note' }) == null) {
+    await user.click(form.getByRole('button', { name: 'Note' }));
+  }
+  await user.type(form.getByRole('textbox', { name: 'Note' }), text);
+}
+
+/** The day's button on tablets and computers: Today, Yesterday, a day, or Day for none */
+const dayButton = (form: Within) =>
+  form.getByRole('button', {
+    name: /^(Today|Yesterday|Day|[A-Z][a-z]{2}, [^,]+)(, \d{1,2}:\d{2} [AP]M)?$/,
+  });
+
+/** Opens Add's day (a phone's Date sheet, or the field under Today) and gives its field */
+export async function openDay(form: Within): Promise<HTMLInputElement> {
+  const user = userEvent.setup();
+  const row = phoneRow(form, 'Date');
+  if (row != null) {
+    await user.click(row);
+    return phoneSheet('Date').getByLabelText<HTMLInputElement>('Date');
+  }
+  const shown = form.queryByLabelText<HTMLInputElement>('Date');
+  if (shown != null) return shown;
+  await user.click(dayButton(form));
+  return screen.findByLabelText<HTMLInputElement>('Date');
+}
+
+/** Picks Add's day as typed (2026-08-17), and goes back to the entry from a phone's sheet */
+export async function pickDay(form: Within, day: string) {
+  const user = userEvent.setup();
+  const field = await openDay(form);
+  await user.clear(field);
+  await user.type(field, day);
+  await closeDay();
+}
+
+/** Goes back to the entry from a phone's Date sheet; elsewhere the day stays open under Today */
+export async function closeDay() {
+  const sheet = screen.queryByRole('dialog', { name: 'Date' });
+  if (sheet == null) return;
+  await userEvent.setup().click(within(sheet).getByRole('button', { name: 'Entry' }));
+}
+
+/** The day as Add shows it: "Today", "Yesterday", "Mon, 17 Aug" ("Pick a day" on a phone) */
+export function dayShown(form: Within): string {
+  const row = phoneRow(form, 'Date');
+  if (row != null) return row.getAttribute('aria-label')!.slice('Date '.length);
+  return dayButton(form).textContent ?? '';
+}
+
+/** Sets Add's Repeat: on a phone's sheet, or the choices under Repeat */
+export async function pickRepeat(form: Within, choice: 'Never' | 'Monthly' | 'Weekly') {
+  const user = userEvent.setup();
+  const row = phoneRow(form, 'Repeat');
+  if (row != null) {
+    await user.click(row);
+    await user.click(phoneSheet('Repeat').getByRole('radio', { name: choice }));
+    return;
+  }
+  await user.click(form.getByRole('button', { name: /^(Repeat|Monthly|Weekly)$/ }));
+  await user.click(
+    await screen.findByRole('radio', { name: choice === 'Never' ? "Doesn't repeat" : choice }),
+  );
+}
+
+/** Add's Repeat as it shows: Never, Monthly or Weekly */
+export function repeatShown(form: Within): string {
+  const row = phoneRow(form, 'Repeat');
+  if (row != null) return row.getAttribute('aria-label')!.slice('Repeat '.length);
+  const shown = form.getByRole('button', { name: /^(Repeat|Monthly|Weekly)$/ }).textContent;
+  return shown === 'Repeat' ? 'Never' : shown ?? '';
+}
+
+/** A category's tile on a phone's For sheet, which opens its subcategories */
+const parentTile = (name: string) =>
+  screen.queryByRole('button', { name: new RegExp(`^${name}, \\d+ subcategor(y|ies)$`) });
+
+/**
+ * Picks a category from For's list by its full name ("Food › Coffee"): straight from the list
+ * on tablets and computers (or a phone's own tile or recent row), through its parent's tile
+ * on a phone
+ */
+export async function pickCategory(fullName: string) {
+  const user = userEvent.setup();
+  const [parent, child] = fullName.split(' › ');
+  await waitFor(() =>
+    expect(
+      screen.queryAllByRole('button', { name: fullName }).length > 0 || parentTile(parent) != null,
+    ).toBe(true),
+  );
+  const listed = screen.queryAllByRole('button', { name: fullName });
+  if (listed.length > 0) {
+    await user.click(listed[0]);
+    return;
+  }
+  await user.click(parentTile(parent)!);
+  await user.click(screen.getByRole('button', { name: child ?? `Use ${parent}` }));
+}
+
 /** The button that opens a new entry, if it's there now */
 export const queryAddButton = () =>
   screen.queryByRole('button', { name: onComputer() ? 'New entry' : 'Add' });

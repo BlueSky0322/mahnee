@@ -9,7 +9,11 @@ import {
   addButton,
   addForm,
   addSaveButton,
+  closeDay,
+  dayShown,
   fakeServer,
+  openDay,
+  pickDay,
   renderApp,
   settle,
   setupAppTests,
@@ -85,9 +89,10 @@ describe.each(SIZES)('Add (%s)', (size) => {
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();
-    expect(form.getByRole('button', { name: 'Today' })).toBeTruthy();
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    expect(form.queryByLabelText('Time')).toBeNull();
+    expect(dayShown(form)).toBe('Today');
+    await openDay(form);
+    expect(screen.queryByLabelText('Time')).toBeNull();
+    await closeDay();
     await typeAmount(form, '4');
     await user.click(addSaveButton(form));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
@@ -100,7 +105,7 @@ describe.each(SIZES)('Add (%s)', (size) => {
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();
-    expect(form.getByRole('button', { name: 'Today, 8:12 PM' })).toBeTruthy();
+    expect(dayShown(form)).toBe('Today, 8:12 PM');
     await typeAmount(form, '4');
     // Three minutes pass before Save: what the day said is what's saved
     vi.setSystemTime(new Date(2026, 10, 10, 20, 15));
@@ -115,11 +120,8 @@ describe.each(SIZES)('Add (%s)', (size) => {
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();
-    await user.click(form.getByRole('button', { name: 'Today, 8:12 PM' }));
-    const date = form.getByLabelText<HTMLInputElement>('Date');
-    await user.clear(date);
-    await user.type(date, '2026-11-09');
-    expect(form.getByRole('button', { name: 'Yesterday, 8:12 PM' })).toBeTruthy();
+    await pickDay(form, '2026-11-09');
+    expect(dayShown(form)).toBe('Yesterday, 8:12 PM');
     await typeAmount(form, '4');
     await user.click(addSaveButton(form));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
@@ -132,12 +134,13 @@ describe.each(SIZES)('Add (%s)', (size) => {
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();
-    await user.click(form.getByRole('button', { name: 'Today, 8:12 PM' }));
-    const time = form.getByLabelText<HTMLInputElement>('Time');
+    await openDay(form);
+    const time = screen.getByLabelText<HTMLInputElement>('Time');
     expect(time.value).toBe('20:12');
     await user.clear(time);
     await user.type(time, '07:05');
-    expect(form.getByRole('button', { name: 'Today, 7:05 AM' })).toBeTruthy();
+    await closeDay();
+    expect(dayShown(form)).toBe('Today, 7:05 AM');
     await typeAmount(form, '4');
     await user.click(addSaveButton(form));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
@@ -167,10 +170,12 @@ describe('offline', () => {
     const back = goOffline(server);
     await user.click(await addButton());
     const form = await addForm();
-    await user.click(form.getByRole('button', { name: 'Today, 8:12 PM' }));
-    const time = form.getByLabelText<HTMLInputElement>('Time');
+    expect(dayShown(form)).toBe('Today, 8:12 PM');
+    await openDay(form);
+    const time = screen.getByLabelText<HTMLInputElement>('Time');
     await user.clear(time);
     await user.type(time, '07:05');
+    await closeDay();
     await typeAmount(form, '4');
     await user.click(addSaveButton(form));
     expect(

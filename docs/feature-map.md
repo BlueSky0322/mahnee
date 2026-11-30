@@ -698,19 +698,24 @@ is below zero", "Up to 10,000,000", "Pick a day from 2000 up to today"), and doe
 until it can. For opens the category list (a sheet over Add on phones and tablets, which
 keeps Recent under what's typed; on computers the For row takes the typing and the list
 opens under the fields, what Enter takes marked with its key): Recent, then the rest. A
-phone's sheet browses instead: every top-level category of the kind as a tile, three across
-(its colour, its whole name, how many subcategories it holds; the one chosen, or holding
-it, marked), the subcategories used lately in a short row above, and New category. A tile
-with subcategories opens them in place, in a panel across the tiles under its row, pointing
-at it (the category itself, each subcategory, New subcategory, as chips that wrap), the
-other tiles staying where they are; another tile moves it, the same one closes it, and the
-sheet opens with the chosen subcategory's category open. Back closes the panel before the
-sheet. New category and New subcategory name it in a full-width field in the panel (no
-zoom, wrapping, 40 characters, "12 of 40", Add and Cancel, Done adds), saying in full why a
-name or a place can't be had (already a category, archived, a parent's 50, the 200 in all);
-the one added is chosen. The phone's search waits for a tap (no keyboard until asked), stays at the
-top as the list scrolls, and narrows the sheet in place, what's found first; dragging the
-list puts the keyboard away. Every list, typed into, shows what's typed found
+phone's sheet browses instead, in two lists side by side under the search, each as tall as
+the sheet and scrolling on its own (a drag past its end stays in it): on the left every
+top-level category of the kind (its colour and its whole name, wrapping, never cut off), the
+one shown tinted with a bar on its edge, and New category at its foot; on the right what that
+one holds: "Use Food" (the category itself), each subcategory, and New subcategory, the one
+chosen checked. A tap on the left only shows that category on the right: nothing is picked,
+and no row on the left moves. The sheet opens on the category chosen (or holding the
+subcategory chosen), in sight, else the one picked last, else the first. Over the lists, one
+short row of the categories actually picked lately (at most five, none until one is), kept
+because a short phone's form has no chips. Back closes a name being typed before the sheet;
+the lists are no step of their own. New subcategory and New category name it in a full-width
+field on the right, in New subcategory's place or as "New expense category" (no zoom,
+wrapping, 40 characters, "12 of 40", Add and Cancel, Done adds), saying in full why a name or
+a place can't be had (already a category, archived, a parent's 50, the 200 in all); the
+one added is chosen. The phone's search waits for a tap (no keyboard until asked), stays at
+the top, and swaps the two lists for one list of what's found in the same space, what's
+found first; cleared, the lists come back as they were left; dragging either list puts the
+keyboard away. Every list, typed into, shows what's typed found
 by name, or made new: under the category the
 payee was last filed in ("Tealive was in Food", from `GET /api/payee-categories`), as its
 own category, or under another picked; one with no room under it, a name an archived one
@@ -768,7 +773,7 @@ Add could have made, and its ids checked against the accounts and categories as 
 
 - UI: [components/entry/AddEntry.tsx](../web/src/components/entry/AddEntry.tsx) (Add,
   its keypad and pickers), [CategoryPicker.tsx](../web/src/components/entry/CategoryPicker.tsx)
-  (finding or making the category; a phone's tiles, panels and naming),
+  (finding or making the category; a phone's two lists and naming),
   [hooks/useKeyboardSettle.ts](../web/src/hooks/useKeyboardSettle.ts) (a phone's Add put
   back in place under its sheets once the keyboard goes, and a drag putting it away),
   [add-text.ts](../web/src/components/entry/add-text.ts)
@@ -852,10 +857,11 @@ vibration on Save; a short phone without chips; tablets and computers as before;
 keyboard: no focus from opening or scrolling a sheet, a drag putting it away, Add's screen
 put back as it closes or a field is left),
 [category-picker.test.tsx](../web/src/components/entry/category-picker.test.tsx) (a
-phone's tiles for each kind, a panel opened in place under its row, moved and closed, Back
-closing it first, opening on the chosen subcategory, a parent or a subcategory picked,
-recent subcategories, search in place, a new subcategory named in the panel and saved with
-the entry in one request, a new category and Cancel, every refusal in full, long names
+phone's two lists for each kind, a tap on the left showing its category and picking nothing
+with every row kept in place, Use and a subcategory picked, opening on the chosen subcategory
+checked under its category, Back closing a name being typed first, recent picks, search in
+place and cleared back, a new subcategory named on the right and saved with the entry in one
+request, a new category and Cancel, every refusal in full, long names
 whole, the keyboard, the payee's hint; a tablet's list as before),
 [add-layout.test.tsx](../web/src/components/entry/add-layout.test.tsx) (the payee and note
 apart at each size, a short phone, the note kept through a resize),

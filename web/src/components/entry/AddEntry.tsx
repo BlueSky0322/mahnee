@@ -360,8 +360,10 @@ function AddForm({
   const madeParent = made == null ? null : nodes.find((n) => n.id === made.parentId);
   const newCategory = made != null && (made.parentId == null || madeParent != null) ? made : null;
   const categoryId = newCategory?.id ?? category?.id;
-  const recent =
-    categoryKind == null ? [] : recentCategories(recentCategoryIds(email, categoryKind), nodes);
+  const recentIds = categoryKind == null ? [] : recentCategoryIds(email, categoryKind);
+  const recent = categoryKind == null ? [] : recentCategories(recentIds, nodes);
+  // Only the ones actually picked, for a phone's Recent row over the category lists
+  const lately = recent.filter((c) => recentIds.includes(c.id));
 
   // The day: Today unless another was picked, read afresh each time it's drawn
   const today = toDateInput(new Date());
@@ -647,6 +649,7 @@ function AddForm({
         categories={categories ?? []}
         nodes={nodes}
         recent={recent}
+        lately={lately}
         payee={payee}
         accountId={account?.id ?? null}
         current={newCategory?.id ?? category?.id ?? null}

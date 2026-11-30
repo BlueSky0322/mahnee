@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import type { ChangesBody, LedgerChange, Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer, Within } from '../../testing/app';
-import { addButton, fakeServer, renderApp, setupAppTests } from '../../testing/app';
+import { addButton, fakeServer, pickCategory, renderApp, setupAppTests } from '../../testing/app';
 
 // A phone's New entry: the note is typed in the card under From and For, and the day,
 // Repeat and the payee are a row of their own under the recent categories, each opening a
@@ -195,7 +195,7 @@ describe('a phone’s New entry', () => {
     const form = await openAdd(user);
     // For first, then the payee, then back to For to make a new category
     await user.click(form.getByRole('button', { name: /^For / }));
-    await user.click(await screen.findByRole('button', { name: /Transport/ }));
+    await pickCategory('Transport');
     await user.click(form.getByRole('button', { name: 'Payee Optional' }));
     await user.click(await within(sheet('Payee')).findByRole('button', { name: 'Kedai Runcit' }));
     await user.click(form.getByRole('button', { name: /^For Transport/ }));
@@ -367,10 +367,12 @@ describe('a short phone’s New entry', () => {
     // Nothing folded under Details any more; the recent ones are in For's list
     expect(form.queryByRole('button', { name: /^Details/ })).toBeNull();
     expect(form.queryByRole('radiogroup', { name: 'Recent categories' })).toBeNull();
-    // For's sheet shows every top-level category at once
+    // For's sheet shows the top-level categories beside what the one shown holds, with the
+    // recent picks over them once there are any
     await user.click(form.getByRole('button', { name: /^For / }));
-    const categories = await screen.findByRole('dialog', { name: 'Category' });
-    expect(within(categories).getByRole('group', { name: 'All categories' })).toBeTruthy();
+    const categories = within(await screen.findByRole('dialog', { name: 'Category' }));
+    expect(categories.getByRole('tablist', { name: 'Categories' })).toBeTruthy();
+    expect(categories.getByRole('tabpanel', { name: 'Food' })).toBeTruthy();
   });
 });
 

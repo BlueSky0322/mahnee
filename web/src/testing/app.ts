@@ -2050,21 +2050,20 @@ export function repeatShown(form: Within): string {
   return shown === 'Repeat' ? 'Never' : shown ?? '';
 }
 
-/** A category's tile on a phone's For sheet, which opens its subcategories */
-const parentTile = (name: string) =>
-  screen.queryByRole('button', { name: new RegExp(`^${name}, \\d+ subcategor(y|ies)$`) });
+/** A top-level category on the left of a phone's For sheet, which shows what it holds */
+const parentTab = (name: string) => screen.queryByRole('tab', { name });
 
 /**
  * Picks a category from For's list by its full name ("Food › Coffee"): straight from the list
- * on tablets and computers (or a phone's own tile or recent row), through its parent's tile
- * on a phone
+ * on tablets and computers (or a phone's recent row), on a phone through its category on the
+ * left, then its row on the right (Use Food for the category itself)
  */
 export async function pickCategory(fullName: string) {
   const user = userEvent.setup();
   const [parent, child] = fullName.split(' › ');
   await waitFor(() =>
     expect(
-      screen.queryAllByRole('button', { name: fullName }).length > 0 || parentTile(parent) != null,
+      screen.queryAllByRole('button', { name: fullName }).length > 0 || parentTab(parent) != null,
     ).toBe(true),
   );
   const listed = screen.queryAllByRole('button', { name: fullName });
@@ -2072,8 +2071,12 @@ export async function pickCategory(fullName: string) {
     await user.click(listed[0]);
     return;
   }
-  await user.click(parentTile(parent)!);
-  await user.click(screen.getByRole('button', { name: child ?? `Use ${parent}` }));
+  await user.click(parentTab(parent)!);
+  await user.click(
+    within(screen.getByRole('tabpanel', { name: parent })).getByRole('button', {
+      name: child ?? `Use ${parent}`,
+    }),
+  );
 }
 
 /** The button that opens a new entry, if it's there now */

@@ -2,6 +2,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { MARK_PATH } from '@shared/mahnee-mark';
 import { navigate } from '../../hooks/useRoute';
 import { APPEARANCE_KEY } from '../../profile/ProfileContext';
 import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
@@ -14,7 +15,6 @@ import {
   readBeside,
   tokensCss,
 } from '../../testing/css';
-import { MARK_PATH } from './AppLogo';
 import logoCss from './AppLogo.module.css';
 
 // Mahnee's logo, the hand holding a coin, on a tile of the accent chosen in Look and start

@@ -23,6 +23,10 @@ import { newId } from '../../utils/id';
 // opening balances it differs on and the repeating items it would set up again. The changes are made from it only once the person
 // says Import (importChanges), all through the ledger's change().
 
+type PlannedTransaction =
+  | (NewTransaction & { kind: TransactionKind })
+  | (Omit<NewTransaction, 'kind'> & { kind: 'adjustment'; currency: string });
+
 /** A row of the file as it would be imported */
 export interface PlannedRow {
   row: number;
@@ -33,7 +37,7 @@ export interface PlannedRow {
   /** What was cut to fit */
   shortened: Shortened[];
   /** What it would add; null when it can't be, or when it's a repeating item */
-  transaction: NewTransaction | null;
+  transaction: PlannedTransaction | null;
   /** From an export's Repeating line: the repeating item it would set up, first due on nextDue */
   recurring?: NewRecurring & { nextDue: string };
   /** From an export: the names the file gives ("Food › Coffee"), for showing */
@@ -181,6 +185,7 @@ export function planExport(
    * has. It adds no account, changes no opening balance and sets nothing up to repeat.
    */
   ranged = false,
+  homeCurrency = accounts[0]?.currency ?? 'MYR',
 ): Plan {
   const newAccounts: NewAccount[] = [];
   const openings: OpeningChange[] = [];
@@ -249,13 +254,15 @@ export function planExport(
     number,
     ExportRow & { row: number; kind: TransactionKind; repeat: NonNullable<ExportRow['repeat']> },
   ][] = [];
+  const journalIds = new Set<string>();
+  let foreignJournal: string | null = null;
   for (const r of rows) {
     if (r.problem !== undefined) {
       planned.push(skipped(r.row, r.problem));
       continue;
     }
     if (r.kind === 'opening') continue;
-    if (r.repeat != null) {
+    if (r.repeat != null && r.kind !== 'adjustment') {
       if (ranged) {
         planned.push({
           ...skipped(r.row, 'A file of some dates sets nothing up to repeat'),
@@ -297,6 +304,42 @@ export function planExport(
     const between = to == null ? null : whyNotBetween(from.id, to.id);
     if (between != null) {
       planned.push({ ...skipped(r.row, between), names });
+      continue;
+    }
+    if (r.kind === 'adjustment') {
+      const adjustment = r.adjustment;
+      if (adjustment == null || journalIds.has(adjustment.id)) {
+        planned.push({ ...skipped(r.row, 'Repeated or invalid balance adjustment'), names });
+        continue;
+      }
+      journalIds.add(adjustment.id);
+      if (adjustment.currency !== homeCurrency) {
+        foreignJournal = adjustment.currency;
+        planned.push({
+          ...skipped(r.row, 'This balance adjustment is in a different currency'),
+          names,
+        });
+        continue;
+      }
+      planned.push({
+        row: r.row,
+        problem: null,
+        looksSaved: false,
+        shortened: [],
+        names,
+        transaction: {
+          id: adjustment.id,
+          kind: 'adjustment',
+          accountId: from.id,
+          toAccountId: null,
+          amountCents: r.cents,
+          currency: adjustment.currency,
+          categoryId: null,
+          payee: null,
+          note: null,
+          date: r.date,
+        },
+      });
       continue;
     }
     const categoryId =
@@ -417,7 +460,10 @@ export function planExport(
     newAccounts,
     openings,
     newCategories,
-    problem: tooMany,
+    problem:
+      foreignJournal == null
+        ? tooMany
+        : `This file has balance adjustments in ${foreignJournal}. Use that home currency before importing it.`,
   };
 }
 
@@ -459,9 +505,16 @@ export const earliestDay = (plan: Plan) =>
 
 /** The plan with each row that looks already saved (against `saved`, by account) marked */
 export function markSaved(plan: Plan, saved: Map<string, Transaction[]>): Plan {
-  const importable = plan.rows.filter((r) => r.transaction != null);
+  const importable = plan.rows.filter(
+    (r) => r.transaction != null && r.transaction.kind !== 'adjustment',
+  );
   const existing = [...saved].flatMap(([accountId, list]) =>
-    list.map((t) => comparable(t, accountId)),
+    list.filter((t) => t.kind !== 'adjustment').map((t) => comparable(t, accountId)),
+  );
+  const journal = new Set(
+    [...saved.values()].flatMap((list) =>
+      list.filter((t) => t.kind === 'adjustment').map((t) => t.id),
+    ),
   );
   const marks = looksSaved(
     importable.map((r) => comparable(r.transaction!)),
@@ -471,7 +524,13 @@ export function markSaved(plan: Plan, saved: Map<string, Transaction[]>): Plan {
   // A repeating item's row was marked as it was planned
   return {
     ...plan,
-    rows: plan.rows.map((r) => ({ ...r, looksSaved: marked.get(r) ?? r.looksSaved })),
+    rows: plan.rows.map((r) => ({
+      ...r,
+      looksSaved:
+        r.transaction?.kind === 'adjustment'
+          ? journal.has(r.transaction.id)
+          : marked.get(r) ?? r.looksSaved,
+    })),
   };
 }
 
@@ -497,7 +556,9 @@ export function importChanges(
   const rows = plan.rows.filter((r) => r.transaction != null && ticked.has(r.row));
   const transactions = rows.map((r) => {
     const t = r.transaction!;
-    return { ...t, categoryId: categoryOf.get(r.row) ?? t.categoryId };
+    return t.kind === 'adjustment'
+      ? t
+      : { ...t, categoryId: categoryOf.get(r.row) ?? t.categoryId };
   });
   const repeating = plan.rows.flatMap((r) =>
     r.recurring != null && ticked.has(r.row) ? [r.recurring] : [],
@@ -519,7 +580,19 @@ export function importChanges(
     ...plan.newCategories
       .filter((c) => used.has(c.id))
       .map((category): LedgerChange => ({ op: 'addCategory', category })),
-    ...transactions.map((transaction): LedgerChange => ({ op: 'addTransaction', transaction })),
+    ...transactions.map(
+      (transaction): LedgerChange =>
+        transaction.kind === 'adjustment'
+          ? {
+              op: 'adjustBalance',
+              id: transaction.id.slice(1),
+              accountId: transaction.accountId,
+              currency: transaction.currency,
+              deltaCents: transaction.amountCents,
+              date: transaction.date,
+            }
+          : { op: 'addTransaction', transaction },
+    ),
     ...repeating.map((recurring): LedgerChange => ({ op: 'addRecurring', recurring })),
   ];
 }

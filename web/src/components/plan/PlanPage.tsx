@@ -4,6 +4,7 @@ import { PlanIcon, PlusIcon } from '../ui/icons';
 import type { CSSProperties, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import type { Category, Ledger, MonthSummary } from '@shared/api';
+import { OVERALL_BUDGET_ID } from '@shared/budgets';
 import { categoriesOrDefaults } from '@shared/categories';
 import { useIsDesktop } from '../../hooks/useBreakpoints';
 import { isAll, navigate } from '../../hooks/useRoute';
@@ -476,7 +477,11 @@ function PhoneBudgets({ data, shown }: { data: Month; shown: PlanMonth }) {
               />
               <div className={`${classes.budgetMeta} ${tone || classes.muted}`}>
                 <span>{words.meta}</span>
-                {carried != null && <span>{carried}</span>}
+                {line.oneMonth ? (
+                  <span>This month only</span>
+                ) : (
+                  carried != null && <span>{carried}</span>
+                )}
               </div>
             </li>
           );
@@ -735,6 +740,7 @@ function ExpensesTable({
 }) {
   const { money, amount, currency } = useMoney();
   const titleId = useId();
+  const overall = data.lines.find((line) => line.id === OVERALL_BUDGET_ID);
   return (
     <section
       aria-labelledby={titleId}
@@ -793,7 +799,12 @@ function ExpensesTable({
               line == null ? null : budgetWords(line, shown.at, { short: true, currency });
             const tone =
               words?.pace === 'over' ? classes.neg : words?.pace === 'faster' ? classes.due : '';
-            const subtitle = deskSubtitle(row.spending, { carriesOver });
+            const subtitle = [
+              deskSubtitle(row.spending, { carriesOver }),
+              line?.oneMonth && 'This month only',
+            ]
+              .filter(Boolean)
+              .join(' · ');
             return (
               <tr
                 key={row.id}
@@ -813,7 +824,7 @@ function ExpensesTable({
                     />
                     {row.name}
                   </button>
-                  {subtitle != null && <span className={classes.rowSubDesk}>{subtitle}</span>}
+                  {subtitle && <span className={classes.rowSubDesk}>{subtitle}</span>}
                 </td>
                 <td className={`${classes.end} ${classes.num}`}>
                   {amount(row.spending?.cents ?? 0)}
@@ -843,6 +854,26 @@ function ExpensesTable({
             );
           })}
         </tbody>
+        {overall && (
+          <tfoot>
+            <tr>
+              <th scope="row">
+                {overall.name}
+                {overall.oneMonth && <span className={classes.rowSubDesk}>This month only</span>}
+              </th>
+              <td className={`${classes.end} ${classes.num}`}>{amount(overall.spentCents)}</td>
+              <td>
+                <BudgetBar
+                  line={overall}
+                  shown={shown}
+                />
+              </td>
+              <td className={`${classes.end} ${classes.num}`}>
+                {budgetWords(overall, shown.at, { short: true, currency }).left}
+              </td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </section>
   );

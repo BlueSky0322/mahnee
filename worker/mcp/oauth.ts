@@ -15,7 +15,7 @@ import {
 } from './consent-account';
 import { handleConnections } from './connections';
 import { consentPage, problem } from './consent-page';
-import { SCOPES } from './scopes';
+import { IMPORT_SCOPE, READ_SCOPE, SCOPES } from './scopes';
 import { mcpHandler } from './server';
 
 export interface GrantProps {
@@ -80,7 +80,13 @@ async function answerConsent(req: Request, env: OAuthEnv, oauth: OAuthHelpers, e
   if (decision !== 'approve') return problem(400, 'Choose Allow or Deny.');
   const scope = [...new Set(form.getAll('scope'))];
   if (!scope.length || !scope.every((s) => SCOPES.includes(s))) {
-    return problem(400, 'Select one or both permissions to continue.');
+    return problem(400, 'Select at least one permission to continue.');
+  }
+  if (scope.includes(IMPORT_SCOPE) && !scope.includes(READ_SCOPE)) {
+    return problem(
+      400,
+      'Statement import needs Read ledger to compare entries. Go back and select both permissions.',
+    );
   }
   const approved = await oauth.approveConsent(req, handle, { scope });
   await env.OAUTH_KV.delete(key);

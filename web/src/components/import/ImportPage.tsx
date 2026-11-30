@@ -16,6 +16,7 @@ import {
   readExportRows,
   suggestMapping,
 } from '@shared/csv-import';
+import { ADJUSTMENT_KIND } from '@shared/export';
 import type { AccountKind } from '@shared/ledger';
 import { ACCOUNT_KINDS, MAX_NOTE, MAX_PAYEE, fitsOpeningCents } from '@shared/ledger';
 import { dayIn } from '@shared/scheduled';
@@ -25,7 +26,7 @@ import { useIsDesktop } from '../../hooks/useBreakpoints';
 import { change, loadedLedger, transactionsSince } from '../../ledger/ledger';
 import { isOfflineFailure } from '../../offline/network';
 import { useAccounts, useCategories } from '../../ledger/useLedger';
-import { useProfile } from '../../profile/ProfileContext';
+import { useCurrency, useProfile } from '../../profile/ProfileContext';
 import { dayText, toDateInput } from '../../utils/date-input';
 import { formatAmount, formatMoney } from '../../utils/money';
 import { showError } from '../../utils/notify';
@@ -122,6 +123,7 @@ export default function ImportPage() {
   const importBar = useBottomBar<HTMLDivElement>();
   const { profile } = useProfile();
   const email = profile?.email ?? null;
+  const homeCurrency = useCurrency();
   const { accounts, failed: accountsFailed } = useAccounts();
   const { categories } = useCategories();
   const listed = accounts?.filter((a) => !a.archived) ?? [];
@@ -280,6 +282,7 @@ export default function ImportPage() {
           ledger.recurring ?? [],
           toDateInput(new Date()),
           loaded.range != null,
+          homeCurrency,
         );
       } else {
         if (account == null || categories == null || mapping == null) return;
@@ -385,7 +388,9 @@ export default function ImportPage() {
    */
   function recorded(changes: LedgerChange[]): LedgerChange[] {
     if (plan == null || file == null) return changes;
-    const added = changes.filter((c) => c.op === 'addTransaction').length;
+    const added = changes.filter(
+      (c) => c.op === 'addTransaction' || c.op === 'adjustBalance',
+    ).length;
     if (added === 0) return changes;
     const lines = plan.rows.filter((r) => r.repeats == null).length;
     const id = newId();
@@ -408,7 +413,10 @@ export default function ImportPage() {
           skippedCount: Math.max(0, lines - added),
         },
       },
-      ...changes.map((c): LedgerChange => (c.op === 'addTransaction' ? { ...c, importId: id } : c)),
+      ...changes.map(
+        (c): LedgerChange =>
+          c.op === 'addTransaction' || c.op === 'adjustBalance' ? { ...c, importId: id } : c,
+      ),
       ...opening,
     ];
   }
@@ -1387,7 +1395,11 @@ function PreviewRow({
   const amount =
     t == null ? null : (
       <span className={classes.amount}>
-        {t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : ''}
+        {t.kind === 'income' || (t.kind === 'adjustment' && t.amountCents > 0)
+          ? '+'
+          : t.kind === 'expense' || (t.kind === 'adjustment' && t.amountCents < 0)
+            ? '−'
+            : ''}
         {/* In the account's own currency, so said without its symbol, as the boards do */}
         {formatAmount(t.amountCents, currency)}
       </span>
@@ -1404,7 +1416,12 @@ function PreviewRow({
     </>
   );
   const flag = planned.looksSaved && <span className={classes.flag}>Looks already saved</span>;
-  const payee = t == null ? `Row ${planned.row}: ${cells.join(', ')}` : t.payee ?? 'No payee';
+  const payee =
+    t == null
+      ? `Row ${planned.row}: ${cells.join(', ')}`
+      : t.kind === 'adjustment'
+        ? ADJUSTMENT_KIND
+        : t.payee ?? 'No payee';
 
   if (desktop) {
     return (

@@ -391,6 +391,41 @@ describe('Plan: budgets and where it went', () => {
     expect(screen.queryByRole('region', { name: /^Where it went/ })).toBeNull();
   });
 
+  test('shows the overall limit and keeps a one-month cap when its monthly budget is edited', async () => {
+    tenthJustAfterMidnight();
+    const server = aPlannedMonth();
+    server.budgets.push(
+      { categoryId: 'overall', fromMonth: '2026-11', amountCents: 200_000, carryOver: false },
+      {
+        categoryId: FOOD,
+        fromMonth: '2026-11',
+        period: 'one_month',
+        amountCents: 10_000,
+        carryOver: false,
+      },
+    );
+    renderApp(server, `/?plan&category=${FOOD}`, { size: 'desktop' });
+    const table = within(await expensesTable());
+    expect(text(await table.findByRole('row', { name: /Overall budget/ }))).toContain('349.50');
+    const food = within(await pane('Food'));
+    expect(food.getByText('Budget this month only')).toBeTruthy();
+    expect(food.getByText('RM 16.00 left of 100.00')).toBeTruthy();
+    const input = food.getByLabelText<HTMLInputElement>('Monthly budget');
+    expect(input.value).toBe('300.00');
+    const user = userEvent.setup();
+    await user.clear(input);
+    await user.type(input, '420{Enter}');
+    await waitFor(() =>
+      expect(server.budgets).toContainEqual({
+        categoryId: FOOD,
+        fromMonth: '2026-11',
+        amountCents: 42_000,
+        carryOver: true,
+      }),
+    );
+    expect(food.getByText('RM 16.00 left of 100.00')).toBeTruthy();
+  });
+
   test('on a computer, the largest category opens beside the table, and a row opens its own', async () => {
     tenthJustAfterMidnight();
     renderApp(aPlannedMonth(), '/?plan', { size: 'desktop' });

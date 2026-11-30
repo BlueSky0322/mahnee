@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-11-30
 
+- Added: choose which MCP clients can edit entries, import statements, manage accounts and categories, adjust balances, or read and set budgets.
 - Changed: on a phone, New entry takes the note in the card, and Date, Repeat and Payee are one row of three that each open a sheet, with nothing folded on short phones [#90]
 - Changed: on a phone, For shows every category as a tile and opens its subcategories in place under it, where a new one is named in a full-width field [#90]
 - Fixed: on a phone, scrolling the category list no longer brings up the keyboard, and Add's sheets stay whole once the keyboard closes [#90]

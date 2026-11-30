@@ -8,6 +8,9 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_CATEGORIES, OTHER_EXPENSE_ID } from '../../shared/categories';
+import { periodMonthOf, shiftMonth } from '../../shared/period';
+import { dayIn } from '../../shared/scheduled';
+import { LAST_DAY_OF_MONTH, MAX_MONTH_START_DAY } from '../../shared/settings';
 import type { LocalWorker } from './local-worker';
 import { startLocalWorker } from './local-worker';
 
@@ -443,6 +446,35 @@ describe('budgets', () => {
       ids: [rowId()],
     });
     expect(refused.status).toBe(400);
+  });
+
+  it('uses the stored time zone to admit a budget at the local month boundary', async () => {
+    const { me } = await withEdges();
+    const ahead = 'Pacific/Kiritimati';
+    const behind = 'Etc/GMT+12';
+    const now = Date.now();
+    const localDay = dayIn(ahead, now)!;
+    const dayOfMonth = Number(localDay.slice(8));
+    const monthStartDay = dayOfMonth <= MAX_MONTH_START_DAY ? dayOfMonth : LAST_DAY_OF_MONTH;
+    const aheadMonth = periodMonthOf(localDay, monthStartDay);
+    const behindMonth = periodMonthOf(dayIn(behind, now)!, monthStartDay);
+    const nextBehind = shiftMonth(behindMonth, 1);
+    await save(me, { monthStartDay, timeZone: behind });
+    expect(
+      (
+        await api.call(me, 'POST', '/api/changes', {
+          changes: [budget(nextBehind, 10_000, false)],
+          ids: [rowId()],
+        })
+      ).status,
+    ).toBe(400);
+    await save(me, { timeZone: ahead });
+    await send(me, [budget(aheadMonth, 10_000, false)]);
+    expect((await summary(me, aheadMonth)).budgets).toMatchObject([{ amountCents: 10_000 }]);
+    await save(me, { timeZone: behind });
+    const result = await summary(me, aheadMonth);
+    if (aheadMonth > behindMonth) expect(result).not.toHaveProperty('budgets');
+    else expect(result.budgets).toMatchObject([{ amountCents: 10_000 }]);
   });
 });
 

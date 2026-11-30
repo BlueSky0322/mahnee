@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import type { LedgerChange, MonthSummary, MonthTotals, MonthTrend, Transaction } from '@shared/api';
+import type {
+  LedgerChange,
+  MonthSummary,
+  MonthTotals,
+  MonthTrend,
+  OrdinaryTransaction,
+} from '@shared/api';
 import { applyToSummary, applyToTrend } from './summary';
 
 // Changes not yet saved count in a month's totals by the days the server summed them for
@@ -23,7 +29,7 @@ const november: MonthSummary = {
 };
 
 let made = 0;
-const add = (date: string, more: Partial<Transaction> = {}): LedgerChange => ({
+const add = (date: string, more: Partial<OrdinaryTransaction> = {}): LedgerChange => ({
   op: 'addTransaction',
   transaction: {
     id: `t${++made}`,
@@ -35,7 +41,6 @@ const add = (date: string, more: Partial<Transaction> = {}): LedgerChange => ({
     payee: null,
     note: null,
     date,
-    createdAt: made,
     ...more,
   },
 });
@@ -76,7 +81,7 @@ describe('applyToSummary, with the month starting on the 25th', () => {
   });
 
   test('an entry moved from November 24 to the 25th leaves the month', () => {
-    const was: Transaction = {
+    const was: OrdinaryTransaction = {
       id: 'kept',
       kind: 'expense',
       accountId: 'wallet',

@@ -363,6 +363,11 @@ browser refusing, blocked, the server refusing, no notifications, an iPhone, sig
 
 ## Accounts
 
+Balance corrections appear as signed rows in the account register. They change the running
+balance and preserve the opening balance. A journal row is read-only. The account register
+also shows it from the device copy after it has been loaded. [Balance calculation](../worker/ledger/account-balance.ts)
+· [Account journal migration](../migrations/0017_balance_adjustments.sql).
+
 **What it is.** The places a person's money is: cash, bank accounts, cards and
 e-wallets, each with its balance, listed on Accounts (`?accounts`, R-Accounts). Until the first one is
 added, the first run asks where the money is kept (see Home at a glance). Accounts opens with "All together" (every running account's
@@ -1332,6 +1337,11 @@ coming up).
 
 ## Budgets
 
+A connector can set an overall or category limit for one financial month. The override
+takes precedence for that month and the regular plan resumes afterward. The app uses
+these same limits on Home and Plan. [Effective budgets](../shared/budgets.ts)
+· [Budget extensions](../migrations/0018_budget_extensions.sql).
+
 **What it is.** An optional monthly amount on a top-level spending category, its
 subcategories counting toward it. Set, changed or taken away (amount emptied) from the
 category's own sheet, opened from its row on the Categories page ("Monthly budget", and a
@@ -1818,13 +1828,15 @@ Mahnee's OAuth grant binds the resulting client connection to that ledger and to
 permissions the person selected. Each request registers only the granted tools.
 [Worker entry point](../worker/mcp/index.ts) · [Tool registration](../worker/mcp/server.ts).
 
-- `ledger:read` lists accounts and categories, pages through saved transactions, and
-  summarizes a personal financial month. Device changes appear after the outbox syncs.
-  [Read tools](../worker/mcp/tools.ts).
-- `ledger:write` records one expense against existing account and category IDs. It
-  checks the expected owner and uses the app's expense validation, exchange rates and
-  durable receipt. Retrying the same inputs and request ID returns the original
-  transaction ID. [Expense tool](../worker/mcp/record-expense.ts).
+- Ledger reads include financial months, inclusive date ranges, category names and
+  zero-spend months. Budget reads have a separate permission. [Reports](../worker/mcp/reports.ts)
+  and [budget tools](../worker/mcp/budget-tools.ts).
+- Each new write permission is opt-in. Expense recording keeps its original receipt format.
+  Edits can check a revision at commit time. Statement import compares rows before saving
+  the batch, and balance adjustments are shown separately in account history.
+  [Tool permissions](../worker/mcp/scopes.ts) · [Shared write path](../worker/mcp/write.ts)
+  · [Statement import](../worker/mcp/import-transactions.ts).
+
 - Connected apps at `/oauth/authorize/connections` lets the signed-in person inspect
   each grant's permissions and disconnect it. On the hosted app, Settings → My account
   opens Connected apps. [Connection and deployment guide](mcp.md).
@@ -1832,6 +1844,10 @@ permissions the person selected. Each request registers only the granted tools.
 The Worker integration tests exercise the SDK and local D1. [MCP tests](../worker/test/mcp.test.ts).
 
 ## Export
+
+A CSV backup includes balance adjustments with their journal IDs and signed booked amounts.
+Importing that backup restores them to the register. Undo removes the adjustments
+created by the import. [CSV format](../shared/export.ts).
 
 **What it is.** Taking everything out, so leaving the app never means leaving part of
 the history behind. Export is the second half of Settings › Import and export

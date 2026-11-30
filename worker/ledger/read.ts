@@ -17,9 +17,11 @@ import { categoriesOrDefaults } from '../../shared/categories';
 import { categoriesIn, foldCase, readSearch, searchAmount } from '../../shared/search';
 import { isRowId } from '../../shared/api';
 import type { CategoryKind } from '../../shared/categories';
-import type { AccountKind } from '../../shared/ledger';
+import type { AccountKind, TransactionKind } from '../../shared/ledger';
 import { fail, json, notFound } from '../http';
+import { accountBalanceSql } from './account-balance';
 import { savedIdsStatement } from './receipts';
+import { transactionRevision, transactionSnapshot } from './transaction-revision';
 
 interface AccountRow {
   id: string;
@@ -54,15 +56,7 @@ const accountsStatement = (db: D1Database, email: string) =>
     .prepare(
       `SELECT a.id, a.name, a.kind, a.currency,
               a.opening_cents AS openingCents,
-              a.opening_cents
-                + COALESCE((
-                    SELECT SUM(CASE t.kind WHEN 'income' THEN t.amount_cents ELSE -t.amount_cents END)
-                    FROM transactions t WHERE t.email = a.email AND t.account_id = a.id
-                  ), 0)
-                + COALESCE((
-                    SELECT SUM(t.amount_cents) FROM transactions t
-                    WHERE t.email = a.email AND t.to_account_id = a.id AND t.kind = 'transfer'
-                  ), 0) AS balanceCents,
+              ${accountBalanceSql} AS balanceCents,
               a.position, a.archived, a.archived_at AS archivedAt,
               a.created_at AS createdAt
        FROM accounts a
@@ -226,7 +220,7 @@ const cursorOf = (t: Pick<Transaction, 'date' | 'time' | 'createdAt' | 'id'>) =>
 
 /** A place to carry on from; one written before times (day, saved, id) isn't one */
 const CURSOR_PATTERN =
-  /^(\d{4}-\d{2}-\d{2})_((?:[01]\d|2[0-3]):[0-5]\d|)_(\d{1,15})_([0-9a-f]{16})$/;
+  /^(\d{4}-\d{2}-\d{2})_((?:[01]\d|2[0-3]):[0-5]\d|)_(\d{1,15})_(j?[0-9a-f]{16})$/;
 
 /**
  * The order lists are in: newest day first, then the latest time, those with none after
@@ -293,11 +287,8 @@ export async function listTransactions(
 }
 
 /**
- * A page of one account's transactions: those on it, and the transfers into it, each read
- * in order down its own index (transactions_account, transactions_to_account) and merged,
- * so a page reads about as many rows as it holds rather than every one the person has. A
- * transfer never goes into the account it left; one that did is listed by the first side
- * alone.
+ * Limit each indexed stream before merging it. Ordering the account ledger view
+ * instead would read and sort the account's entire remaining history before limiting.
  */
 function accountPage(
   db: D1Database,
@@ -323,12 +314,24 @@ function accountPage(
   const values = [email, account, ...(cursor ?? [])];
   return pageOf(
     db.prepare(
-      `${side('account_id')} UNION ALL ${side('to_account_id')}
+      `${side('account_id')} UNION ALL ${side('to_account_id')} UNION ALL
+       SELECT * FROM (
+         SELECT id, 'adjustment' AS kind, account_id AS accountId, NULL AS toAccountId,
+                amount_cents AS amountCents, NULL AS categoryId, NULL AS payee, NULL AS note,
+                date, NULL AS time, created_at AS createdAt, NULL AS recurringId,
+                NULL AS recurringDue, 0 AS toCheck, original_currency AS originalCurrency,
+                original_cents AS originalCents, rate, rate_source AS rateSource,
+                rate_at AS rateAt, rate_day AS rateDay
+         FROM balance_adjustments
+         WHERE email = ? AND account_id = ?
+           ${cursor == null ? '' : "AND (date, '', created_at, id) < (?, ?, ?, ?)"}
+         ORDER BY date DESC, created_at DESC, id DESC
+         LIMIT ?)
        ORDER BY date DESC, time DESC, createdAt DESC, id DESC
        LIMIT ?`,
     ),
     // Each side reads one more than asked, as the page does, to say whether there's more
-    [...values, limit + 1, ...values, limit + 1],
+    [...values, limit + 1, ...values, limit + 1, ...values, limit + 1],
     limit,
   );
 }
@@ -449,7 +452,7 @@ async function prepareSearch(db: D1Database, email: string, params: URLSearchPar
   // The booked currency changes atomically with the amounts when the home currency changes.
   const page = (withCurrency = false) =>
     db.prepare(
-      `SELECT ${transactionColumns('t')}${withCurrency ? ', a.currency' : ''} FROM transactions t
+      `SELECT ${transactionColumns('t')}${withCurrency ? `, a.currency, ${transactionSnapshot('t')} AS revisionSource` : ''} FROM transactions t
        ${withCurrency ? 'JOIN accounts a ON a.email = t.email AND a.id = t.account_id' : ''}
        WHERE ${pageWhere.join(' AND ')}
        ORDER BY ${NEWEST_FIRST('t.')}
@@ -466,13 +469,18 @@ export async function searchBookedTransactions(
 ) {
   const search = await prepareSearch(db, email, params);
   if (search instanceof Response) return search;
-  const { rows, nextBefore } = await readPage<TransactionRow & { currency: string }>(
-    search.page(true),
-    search.pageValues,
-    search.limit,
-  );
+  const { rows, nextBefore } = await readPage<
+    TransactionRow & { kind: TransactionKind; currency: string; revisionSource: string }
+  >(search.page(true), search.pageValues, search.limit);
   return {
-    transactions: rows.map(({ currency, ...row }) => ({ ...toTransaction(row), currency })),
+    transactions: await Promise.all(
+      rows.map(async ({ currency, revisionSource, ...row }) => ({
+        ...toTransaction(row),
+        kind: row.kind,
+        currency,
+        revision: await transactionRevision(revisionSource),
+      })),
+    ),
     nextBefore,
   };
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
-import type { ChangesBody, LedgerChange, Transaction } from '@shared/api';
+import type { ChangesBody, LedgerChange, OrdinaryTransaction } from '@shared/api';
 import { MAX_CHANGES, isRowId } from '@shared/api';
 import { ApiError, NetworkError } from '../api';
 import { clearCache, setCacheUser } from '../offline/cache';
@@ -757,7 +757,8 @@ describe('the save queue, with an import that changes the opening balance', () =
   /** An import as Import sends it: recorded first, its entries, the opening change last */
   function importOf(count: number, bad: number): LedgerChange[] {
     const id = 'i'.repeat(16);
-    const entry = (expense('0', ACCOUNT_A) as unknown as { transaction: Transaction }).transaction;
+    const entry = (expense('0', ACCOUNT_A) as unknown as { transaction: OrdinaryTransaction })
+      .transaction;
     return [
       {
         op: 'addImport',

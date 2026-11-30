@@ -372,13 +372,17 @@ function Table({
                   {shortDay(t.date, today)}
                 </td>
                 <td role="cell">
-                  <button
-                    type="button"
-                    className={classes.payeeButton}
-                    onClick={() => onOpen(t)}
-                  >
-                    {title}
-                  </button>
+                  {t.kind === 'adjustment' ? (
+                    title
+                  ) : (
+                    <button
+                      type="button"
+                      className={classes.payeeButton}
+                      onClick={() => onOpen(t)}
+                    >
+                      {title}
+                    </button>
+                  )}
                 </td>
                 <td
                   role="cell"

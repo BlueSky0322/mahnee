@@ -6,6 +6,7 @@ import type { MonthStartMode } from '../../shared/api';
 import { monthStartDayOf } from '../../shared/period';
 
 interface StartRow {
+  zone: string | null;
   mode: MonthStartMode;
   day: number;
   payId: string | null;
@@ -21,10 +22,10 @@ interface StartRow {
  * while it's a running monthly income, otherwise the day chosen; the 1st before they
  * choose anything
  */
-export async function readMonthStart(db: D1Database, email: string): Promise<number> {
+export async function readMonthSettings(db: D1Database, email: string) {
   const row = await db
     .prepare(
-      `SELECT s.month_start_mode AS mode, s.month_start_day AS day,
+      `SELECT s.time_zone AS zone, s.month_start_mode AS mode, s.month_start_day AS day,
               s.month_start_pay_id AS payId, r.day AS payDay, r.kind AS payKind,
               r.schedule AS paySchedule, r.archived AS payArchived
        FROM user_settings s
@@ -33,8 +34,8 @@ export async function readMonthStart(db: D1Database, email: string): Promise<num
     )
     .bind(email)
     .first<StartRow>();
-  if (row == null) return monthStartDayOf(DEFAULT_SETTINGS, []);
-  return monthStartDayOf(
+  if (row == null) return { start: monthStartDayOf(DEFAULT_SETTINGS, []), zone: null };
+  const start = monthStartDayOf(
     { monthStartMode: row.mode, monthStartDay: row.day, monthStartPayId: row.payId },
     row.payId == null || row.payDay == null
       ? []
@@ -48,4 +49,9 @@ export async function readMonthStart(db: D1Database, email: string): Promise<num
           },
         ],
   );
+  return { start, zone: row.zone };
+}
+
+export async function readMonthStart(db: D1Database, email: string): Promise<number> {
+  return (await readMonthSettings(db, email)).start;
 }

@@ -650,6 +650,26 @@ describe('an archived account', () => {
   });
 });
 
+test.each(SIZES)(
+  'a signed balance correction appears as a read-only register entry (%s)',
+  async (size) => {
+    const server = withAccounts();
+    seed(server, {
+      id: 'j00000000000001ff',
+      kind: 'adjustment',
+      categoryId: null,
+      amountCents: -1200,
+      date: '2026-11-10',
+    });
+    renderApp(server, `/?account=${SAVER}`, { size });
+    const label = await screen.findByText('Balance adjustment');
+    expect(label.closest('button')).toBeNull();
+    expect(screen.getByLabelText('Balance RM 4,172.55')).toBeTruthy();
+    const row = label.closest(size === 'desktop' ? 'tr' : 'li');
+    expect(row?.textContent).toContain('12.00');
+  },
+);
+
 describe('the register on a computer', () => {
   test('beside the list: the name, what it started at, the balance, its actions and the register', async () => {
     renderApp(withAccounts(), `/?account=${SAVER}`);

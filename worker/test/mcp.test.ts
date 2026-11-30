@@ -1,8 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InvalidGrantError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { afterAll, beforeAll, expect, it, onTestFinished } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { DEFAULT_CATEGORIES } from '../../shared/categories';
+import { ledgerToolCases } from './mcp-ledger-cases';
 import { startLocalWorker, type LocalWorker } from './local-worker';
 import {
   grant,
@@ -82,7 +83,7 @@ const entry = (
 async function seed(email: string, changes: unknown[]) {
   const reply = await api.call(email, 'POST', '/api/changes', {
     changes,
-    ids: changes.map((_, i) => rowId(100 + i)),
+    ids: changes.map(() => crypto.randomUUID().replaceAll('-', '').slice(0, 16)),
   });
   expect(reply.status).toBe(200);
 }
@@ -110,6 +111,7 @@ it('discovers the read tools and reports balances, month totals and paged entrie
   const { tools } = await client.listTools();
   expect(tools.map((tool) => tool.name).sort()).toEqual([
     'get_month_summary',
+    'get_spending_history',
     'list_accounts',
     'list_categories',
     'search_transactions',
@@ -370,6 +372,13 @@ it('enforces independently granted read and write scopes on the same MCP endpoin
   expect(consent.form.querySelector<HTMLInputElement>(`input[value="${write}"]`)?.checked).toBe(
     false,
   );
+  expect(
+    Array.from(
+      consent.form.querySelectorAll<HTMLInputElement>('input[name=scope]:checked'),
+      (input) => input.value,
+    ),
+  ).toEqual([read]);
+  expect((await consent.approve(owner, ['statements:import'])).status).toBe(400);
   const writeGrant = await consent.exchange(await consent.approve(owner, [write]));
   expect(writeGrant.scope).toBe(write);
   const writer = await clientFor(writeGrant.access_token);
@@ -386,6 +395,19 @@ it('enforces independently granted read and write scopes on the same MCP endpoin
     expect(reply.status).toBe(403);
     expect(reply.headers.get('www-authenticate')).toContain('insufficient_scope');
     expect(reply.headers.get('www-authenticate')).toContain(`scope="${required}"`);
+  }
+  const legacyGrant = await grant(writerApp, owner, [read, write]);
+  for (const [name, required] of [
+    ['delete_transaction', 'transactions:manage'],
+    ['create_account', 'accounts:manage'],
+    ['reset_account', 'balances:adjust'],
+    ['import_transactions', 'statements:import'],
+    ['list_budgets', 'budgets:read'],
+    ['set_budget', 'budgets:write'],
+  ]) {
+    const refused = await rpc(legacyGrant.access_token, { name });
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get('www-authenticate')).toContain(`scope="${required}"`);
   }
   expect((await api.call(owner, 'GET', '/api/search?rowsOnly=1')).data.transactions).toEqual([]);
   expect((await rpc('invalid-local-token', { name: 'list_accounts' })).status).toBe(401);
@@ -462,3 +484,5 @@ it('keeps read-only access on refresh, lists connections by owner, and revokes t
     InvalidGrantError,
   );
 });
+
+describe('Ledger tools', () => ledgerToolCases(() => api, connect, seed));

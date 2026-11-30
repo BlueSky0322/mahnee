@@ -66,7 +66,16 @@ export async function registerApp(
     resourceMetadata,
   } = await discoverOAuthServerInfo(resource);
   expect(resourceMetadata?.resource).toBe(resource.href);
-  expect([...(resourceMetadata?.scopes_supported ?? [])].sort()).toEqual([read, write]);
+  expect([...(resourceMetadata?.scopes_supported ?? [])].sort()).toEqual([
+    'accounts:manage',
+    'balances:adjust',
+    'budgets:read',
+    'budgets:write',
+    read,
+    write,
+    'statements:import',
+    'transactions:manage',
+  ]);
   const clientInformation = await registerClient(authorizationServerUrl, {
     metadata,
     clientMetadata: {
@@ -76,7 +85,7 @@ export async function registerApp(
       response_types: ['code'],
       token_endpoint_auth_method: tokenEndpointAuthMethod,
     },
-    scope: [read, write].join(' '),
+    scope: resourceMetadata!.scopes_supported!.join(' '),
   });
   return { resource, authorizationServerUrl, metadata, clientInformation, redirectUri };
 }
@@ -127,7 +136,7 @@ export async function startConsent(app: RegisteredApp, email: string, requested 
 }
 
 export async function grant(app: RegisteredApp, email: string, scopes: string[]) {
-  const consent = await startConsent(app, email);
+  const consent = await startConsent(app, email, scopes);
   const response = await consent.approve(email, scopes);
   return consent.exchange(response);
 }

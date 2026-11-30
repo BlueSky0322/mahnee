@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import type { LedgerChange, MonthSummary, MonthTotals, MonthTrend, Transaction } from '@shared/api';
+import type {
+  LedgerChange,
+  MonthSummary,
+  MonthTotals,
+  MonthTrend,
+  OrdinaryTransaction,
+} from '@shared/api';
 import { addMonths } from '../utils/date-input';
 import { applyToSummary, applyToTrend } from './summary';
 
@@ -26,7 +32,7 @@ const empty = (month: string): MonthSummary => ({
   tidyUp: { from: `${addMonths(month, -1)}-01`, entries: 0, categoryIds: [OTHER] },
 });
 
-const coffee: Transaction = {
+const coffee: OrdinaryTransaction = {
   id: 't1',
   kind: 'expense',
   accountId: 'wallet',
@@ -66,7 +72,7 @@ const saved = (id: string) => (id === coffee.id ? coffee : undefined);
 
 describe('applyToSummary', () => {
   test('counts spending and income added in the month, largest first, and never a transfer', () => {
-    const add = (t: Partial<Transaction>): LedgerChange => ({
+    const add = (t: Partial<OrdinaryTransaction>): LedgerChange => ({
       op: 'addTransaction',
       transaction: { ...coffee, ...t },
     });
@@ -203,7 +209,7 @@ describe('applyToSummary', () => {
   });
 
   test("counts each category's entries, and names a lone entry's payee only while it's alone", () => {
-    const add = (t: Partial<Transaction>): LedgerChange => ({
+    const add = (t: Partial<OrdinaryTransaction>): LedgerChange => ({
       op: 'addTransaction',
       transaction: { ...coffee, ...t },
     });
@@ -235,7 +241,12 @@ describe('applyToSummary', () => {
     ).toContainEqual({ categoryId: 'coffee', cents: 300, entries: 1, payee: 'Kopi' });
     // One of two Food entries moved out: which one is left isn't known here, so no payee
     // is named until the totals are fetched again
-    const foodEntry: Transaction = { ...coffee, id: 'f1', categoryId: 'food', amountCents: 500 };
+    const foodEntry: OrdinaryTransaction = {
+      ...coffee,
+      id: 'f1',
+      categoryId: 'food',
+      amountCents: 500,
+    };
     const known = (id: string) => (id === foodEntry.id ? foodEntry : saved(id));
     expect(
       applyToSummary(
@@ -249,7 +260,7 @@ describe('applyToSummary', () => {
       { categoryId: 'food', cents: 300, entries: 1 },
     ]);
     // Deleting the salary takes its row away, payee and all
-    const salary: Transaction = {
+    const salary: OrdinaryTransaction = {
       ...coffee,
       id: 's1',
       kind: 'income',
@@ -265,7 +276,7 @@ describe('applyToSummary', () => {
   });
 
   test('counts spending in Other or under it since the first of the month before, for Tidy up', () => {
-    const add = (t: Partial<Transaction>): LedgerChange => ({
+    const add = (t: Partial<OrdinaryTransaction>): LedgerChange => ({
       op: 'addTransaction',
       transaction: { ...coffee, ...t },
     });
@@ -293,7 +304,7 @@ describe('applyToSummary', () => {
     expect(after.spentCents).toBe(2_000);
 
     // Sorted out of Other (moved to Food), the coffee filed in Other no longer counts
-    const inOther: Transaction = { ...coffee, categoryId: OTHER };
+    const inOther: OrdinaryTransaction = { ...coffee, categoryId: OTHER };
     const sorted = applyToSummary(
       { ...october, tidyUp: { ...october.tidyUp, entries: 1 } },
       [{ op: 'recategoriseTransactions', ids: [inOther.id], categoryId: 'food' }],

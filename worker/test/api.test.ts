@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { jpeg } from './picture-fixture';
 // The API end to end, against the real Worker and a fresh local database: who's signed
 // in, their profile and settings, exchange rates, their accounts and categories and the
@@ -7,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { LocalWorker } from './local-worker';
 import { startLocalWorker } from './local-worker';
 import { DEFAULT_CATEGORIES } from '../../shared/categories';
+import { parseCsv, readExportRows } from '../../shared/csv-import';
 import { rateDay } from '../../shared/rates';
 
 let api: LocalWorker;
@@ -1191,6 +1193,27 @@ describe('accounts', () => {
     expect(await list(me)).toHaveLength(1);
   });
 
+  it('asks the outbox to retry a busy ledger and applies its original receipt exactly once', async () => {
+    const me = person('contention');
+    const changes = [add(rowId(), 'Wallet')];
+    const ids = [rowId()];
+    const databases = (await api.sql('PRAGMA database_list')) as { name: string; file: string }[];
+    const local = new DatabaseSync(databases.find((db) => db.name === 'main')!.file);
+    try {
+      local.exec('BEGIN IMMEDIATE');
+      expect(await send(me, changes, ids)).toMatchObject({
+        status: 503,
+        data: { code: 'ledger_busy' },
+      });
+    } finally {
+      local.close();
+    }
+    expect(await list(me)).toEqual([]);
+    expect((await send(me, changes, ids)).status).toBe(200);
+    expect((await send(me, changes, ids)).status).toBe(200);
+    expect(await list(me)).toEqual([expect.objectContaining({ name: 'Wallet' })]);
+  });
+
   it("keeps each person's receipts apart", async () => {
     const [me, other] = [person('me'), person('other')];
     const changeId = rowId();
@@ -2155,7 +2178,7 @@ describe('transactions', () => {
     expect((await page(me, `account=${wallet}`)).data).toMatchObject({ nextBefore: null });
   });
 
-  it('pages an account with the transfers into it, each once and in order', async () => {
+  it('pages an account with incoming transfers and adjustments, each once and in order', async () => {
     const { me, wallet } = await withWallet();
     const bank = rowId();
     const theirs = rowId();
@@ -2179,11 +2202,24 @@ describe('transactions', () => {
       expected.push(own, into, out);
     });
     await send(me, changes);
+    const adjustment = `j${rowId()}`;
+    await api.sql(
+      `INSERT INTO balance_adjustments (email, id, account_id, amount_cents, date, created_at)
+       SELECT email, ?, account_id, -200, date, created_at FROM transactions WHERE email = ? AND id = ?`,
+      adjustment,
+      me,
+      expected[3],
+    );
+    expected.push(adjustment);
     const whole = (await page(me, `account=${wallet}&limit=200`)).data.transactions as {
       id: string;
+      kind: string;
     }[];
     expect(new Set(whole.map((t) => t.id))).toEqual(new Set(expected));
     expect(whole).toHaveLength(expected.length);
+    const adjustmentIndex = whole.findIndex((entry) => entry.id === adjustment);
+    expect(whole[adjustmentIndex].kind).toBe('adjustment');
+    expect(adjustmentIndex).toBeLessThan(whole.findIndex((entry) => entry.id === expected[3]));
     // A page at a time gives the same, in the same order, whatever the page size
     for (const size of [1, 2, 4]) {
       const seen: string[] = [];
@@ -2884,9 +2920,21 @@ describe('transactions', () => {
       // RM 30 on Fun in October
       await send(me, [add(rowId(), wallet, 3_000, { date: '2025-10-12', categoryId: fun })]);
       await send(me, [budget(fun, '2025-10', 8_000)]);
+      const temporary = {
+        ...line(fun, 6_000, 0),
+        period: 'one_month',
+        recurring: {
+          amountCents: 8_000,
+          lastMonthLeftCents: 0,
+          carryOver: false,
+        },
+      };
+      expect(
+        (await send(me, [{ ...budget(fun, '2025-10', 6_000), period: 'one_month' }])).status,
+      ).toBe(200);
       expect((await summary(me, '2025-10')).budgets).toEqual([
         line(food, 30_000, 0),
-        line(fun, 8_000, 0),
+        temporary,
         line(other, 5_000, 0),
       ]);
       expect((await summary(me, '2025-11')).budgets).toEqual([
@@ -2902,6 +2950,9 @@ describe('transactions', () => {
         line(food, 30_000, 0),
         line(other, 5_000, 0),
       ]);
+      expect(
+        (await send(me, [{ ...budget(fun, '2025-10', 7_000), period: 'one_month' }])).status,
+      ).toBe(409);
       // Fun's RM 30 in October is now Food's: Food left RM 270 of RM 300
       expect((await summary(me, '2025-11')).budgets).toEqual([
         line(food, 30_000, 27_000),
@@ -2914,7 +2965,7 @@ describe('transactions', () => {
       expect((await summary(me, '2025-10')).budgets).toEqual([
         line(food, 30_000, 0),
         line(other, 5_000, 0),
-        line(fun, 8_000, 0),
+        temporary,
       ]);
       expect((await summary(me, '2025-11')).budgets).toEqual([
         line(food, 30_000, 30_000),
@@ -3115,6 +3166,92 @@ describe('transactions', () => {
       return { status: res.status, headers: res.headers, text };
     }
     const summary = async (who: string) => (await api.call(who, 'GET', '/api/export/summary')).data;
+
+    it('exports signed balance adjustments and restores them as journal rows that Undo removes', async () => {
+      const { me, wallet } = await withWallet();
+      const [positive, negative] = [rowId(), rowId()];
+      expect(
+        (
+          await send(me, [
+            {
+              op: 'adjustBalance',
+              id: positive,
+              accountId: wallet,
+              currency: 'MYR',
+              date: '2025-10-04',
+              deltaCents: 1250,
+            },
+            {
+              op: 'adjustBalance',
+              id: negative,
+              accountId: wallet,
+              currency: 'MYR',
+              date: '2025-10-05',
+              deltaCents: -750,
+            },
+          ])
+        ).status,
+      ).toBe(200);
+      const original = await download(me);
+      expect(original.text).toContain(
+        `2025-10-04,,Balance adjustment,Wallet,,12.50,MYR,,,,,j${positive}\r\n`,
+      );
+      expect(original.text).toContain(
+        `2025-10-05,,Balance adjustment,Wallet,,-7.50,MYR,,,,,j${negative}\r\n`,
+      );
+      expect(await summary(me)).toMatchObject({
+        transactions: 2,
+        firstDate: '2025-10-04',
+        lastDate: '2025-10-05',
+      });
+      const ranged = await api.raw(me, 'GET', '/api/export?from=2025-10-05&to=2025-10-05');
+      const oneDay = await ranged.text();
+      expect(oneDay).toContain(`j${negative}`);
+      expect(oneDay).not.toContain(`j${positive}`);
+
+      const rows = readExportRows(parseCsv(original.text)).flatMap((row) =>
+        row.problem === undefined && row.adjustment != null
+          ? [{ ...row, adjustment: row.adjustment }]
+          : [],
+      );
+      const restored = await withWallet();
+      const importId = rowId();
+      expect(
+        (
+          await send(restored.me, [
+            {
+              op: 'addImport',
+              import: {
+                id: importId,
+                fileName: 'backup.csv',
+                accountId: null,
+                addedCount: rows.length,
+                skippedCount: 0,
+              },
+            },
+            ...rows.map(({ adjustment, date, cents }) => ({
+              op: 'adjustBalance',
+              id: adjustment.id.slice(1),
+              accountId: restored.wallet,
+              currency: adjustment.currency,
+              date,
+              deltaCents: cents,
+              importId,
+            })),
+          ])
+        ).status,
+      ).toBe(200);
+      expect(await balances(restored.me)).toEqual({ [restored.wallet]: 10_500 });
+      const totals = await api.call(restored.me, 'GET', '/api/summary?month=2025-10');
+      expect(totals.data).toMatchObject({ incomeCents: 0, spentCents: 0 });
+      expect((await download(restored.me)).text.split('\r\n').slice(2)).toEqual(
+        original.text.split('\r\n').slice(2),
+      );
+
+      expect((await send(restored.me, [{ op: 'undoImport', id: importId }])).status).toBe(200);
+      expect(await balances(restored.me)).toEqual({ [restored.wallet]: 10_000 });
+      expect(await summary(restored.me)).toMatchObject({ transactions: 0 });
+    });
 
     it('holds every opening balance and transaction of the person’s, names as they are now', async () => {
       const { me, wallet } = await withWallet();

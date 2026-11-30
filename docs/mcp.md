@@ -6,13 +6,18 @@ Add this remote Streamable HTTP URL to your MCP client.
 https://mahnee-mcp.shitty-app.workers.dev/api/mcp
 ```
 
-Sign in with your usual Mahnee account. The consent page shows the client name and lets you choose what it can do with your ledger. Read access starts checked. Adding expenses requires an explicit selection.
+Sign in with your usual Mahnee account. Only **Read ledger** starts selected. Choose **More permissions** to grant additional tools. An existing client keeps the permissions you approved. Reconnect it when you want to grant more.
 
-| Choose on the consent page    | What the client can do                                                                          |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| Read ledger (`ledger:read`)   | See saved balances, categories, transactions including payees and notes, and monthly summaries. |
-| Add expenses (`ledger:write`) | Record expenses using account and category IDs you provide.                                     |
-| Both                          | Look up accounts and categories, read the ledger and record expenses.                           |
+| Permission                     | What the assistant can do                                               |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| Read ledger                    | See account balances, categories, transactions and spending history.    |
+| Add expenses                   | Record individual expenses.                                             |
+| Manage transactions            | Record income or transfers, edit entries, and delete them.              |
+| Manage accounts and categories | Create, edit and archive accounts, categories and subcategories.        |
+| Adjust balances                | Add a visible balance adjustment or reset an account's balance to zero. |
+| Import statements              | With Read ledger, compare statement rows and save them in a batch.      |
+| Read budgets                   | See spending limits, spending against them and the amounts left.        |
+| Set budgets                    | Set or clear overall and category limits.                               |
 
 ### Claude on the web
 
@@ -28,7 +33,7 @@ For a managed workspace, an authorized admin first adds Mahnee under **Organizat
 codex mcp add mahnee --url https://mahnee-mcp.shitty-app.workers.dev/api/mcp
 ```
 
-Follow the browser prompt. If you need to start sign-in manually, run `codex mcp login mahnee`. In a new session, try “How much have I spent this month?” with read access. With both permissions, try “Record RM 8 spent today on coffee from my wallet under Food.” [Codex MCP configuration](https://developers.openai.com/codex/mcp).
+Follow the browser prompt. If you need to start sign-in manually, run `codex mcp login mahnee`. In a new session, try “How much have I spent this month?” with read access. With Read ledger and Add expenses, try “Record RM 8 spent today on coffee from my wallet under Food.” [Codex MCP configuration](https://developers.openai.com/codex/mcp).
 
 ### Change or revoke access
 
@@ -40,33 +45,32 @@ The dedicated reader URL stays the same and needs a fresh OAuth login. The forme
 
 Remove the old writer entry and any custom `cf-access-token` or bearer-token settings. Point one connection at the URL above and sign in again to choose its permissions. In Codex, use `codex mcp remove <old-name>` for obsolete entries. An existing entry with the correct URL and standard OAuth can use `codex mcp logout mahnee` followed by `codex mcp login mahnee`.
 
-## Read tools
+## Reports and budgets
 
-Only transactions already saved on the server are visible. Changes made offline appear after the device's outbox syncs.
+Reports use saved entries. Device changes appear after the outbox syncs. Amounts are whole cents in the stated currency.
 
-| Tool                  | Inputs and results                                                                                                                                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_accounts`       | Lists accounts, currencies, balances and archive status. A negative card balance is money owed.                                                                                                                        |
-| `list_categories`     | Lists category IDs, names, income or expense kind, parent IDs and archive status.                                                                                                                                      |
-| `search_transactions` | Finds the latest entries first. Filter by `q`, `account`, `category`, `kind`, or inclusive `from` and `to` dates. The default page is 20, the maximum is 50. Pass `nextBefore` back as `before` with the same filters. |
-| `get_month_summary`   | Takes `month` as `YYYY-MM`. Returns your financial month's start and end dates, spending, income, income less spending, and category totals. Transfers are excluded.                                                   |
+| Tool                               | What to ask for                                                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_accounts`, `list_categories` | Account balances, archive status, and IDs to use in other tools. Categories include parent IDs.                                                                                                         |
+| `search_transactions`              | Filter by payee or note, account, category, kind or inclusive dates. Pages hold up to 50 entries. For later pages, send the returned cursor with the same filters.                                      |
+| `get_month_summary`                | Give a financial month (`YYYY-MM`) or inclusive `from` and `to` dates. Results include income, spending, and category names alongside IDs. Use corresponding date ranges for month-to-date comparisons. |
+| `get_spending_history`             | Request up to 24 financial months at once. Zero-spend months are included. Set `groupByCategory` to calculate a median for a category.                                                                  |
+| `list_budgets`, `set_budget`       | Use a top-level expense category or omit it for the overall budget. Choose an ongoing limit or an override for one month. Clearing an override restores the ongoing limit.                              |
 
-Amounts are whole cents of the stated currency. Converted entries can also show the original amount and currency. Category totals are largest first and use the IDs from `list_categories`.
+## Recording and changing entries
 
-## Recording an expense
+Every write takes the signed-in email as `expectedAccount` and a random 16-character lowercase hexadecimal `requestId`. The client gets the email in its initialization instructions. Retry the same operation with the same ID and inputs if a reply is lost.
 
-`record_expense` adds one expense per request. A write-only client receives the signed-in email in the MCP server's initialization instructions and needs the account and category IDs supplied to it. A client with both permissions can get the email from `list_accounts.signedInAs` and look up the IDs with the read tools.
+- **Expenses, income and transfers.** Use `record_expense`, `record_income` or `record_transfer`. Send positive whole cents, an explicit currency, and the date. Transfers name both accounts. Expense and income entries name a matching category. For a receipt, put the merchant in `payee`, and use `note` for a breakdown. Ask which account to use if the receipt is ambiguous.
+- **Editing.** `update_transaction` preserves omitted fields. Pass `null` to clear payee, note or time. Supply the revision from search for an edit or `delete_transaction` to catch intervening changes.
+- **Accounts and categories.** `create_account` needs an explicit request from the person and uses the ledger's home currency. A statement mentioning an unfamiliar account is a reason to ask. `create_category` accepts a same-kind parent. `update_account` and `update_category` can rename or archive an existing item. Confirm an account archive after explaining that its balance leaves active totals.
+- **Balance corrections.** `adjust_account_balance` takes a signed change or a target balance. `reset_account` brings the balance to zero after confirmation. These adjustments stay in account history and are excluded from income and spending. Give the account’s current currency. Reset requires explicit confirmation. An account’s opening balance remains the starting point.
 
-| Input                     | Value                                                                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `expectedAccount`         | The signed-in email. Mahnee checks it against the owner of the connection.                                                                                   |
-| `requestId`               | A random ID of 16 lowercase hexadecimal characters, generated once per expense.                                                                              |
-| `accountId`, `categoryId` | The payment account and expense category. Both must be active.                                                                                               |
-| `amountCents`, `currency` | The amount paid in whole cents, from 1 to 1,000,000,000, and the currency it was paid in. Mahnee converts foreign expenses at the rate for the expense date. |
-| `date`, `time`            | Date as `YYYY-MM-DD` and optional local time as `HH:MM`.                                                                                                     |
-| `payee`, `note`           | Optional text.                                                                                                                                               |
+## Importing a statement
 
-A successful call returns `transactionId`, equal to the request ID. If the reply is lost, resend the same fields and ID. Mahnee returns the saved ID and records the expense once. Reusing a saved ID with different details returns an error.
+Use `import_transactions` with the account and up to 40 rows. Ask for a preview with `dryRun: true`. Review likely duplicates and resolve unknown accounts or categories, then send the reviewed rows to save. A successful batch returns the created transaction IDs. Mahnee also lists imports that added entries in Settings for undo.
+
+Enter the full statement amount unless the person explicitly asks to log their share. For example, if the bank debited RM80 and the person's share including service charge and tax was RM50, send `amountCents: 8000` and `personalShareCents: 5000`. The preview shows the RM30 difference. Only RM50 is booked, so the ledger balance can differ from the bank by RM30. The statement itself cannot identify a shared payment.
 
 ## Local development
 

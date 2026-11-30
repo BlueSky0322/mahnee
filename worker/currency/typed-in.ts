@@ -3,6 +3,8 @@
 // currency as it's saved, the way the conversion does (convert.ts), each keeping what was
 // typed. An entry's amount at the rate on its own day, anything else at today's.
 
+import { OVERALL_BUDGET_ID } from '../../shared/budgets';
+import type { BudgetPeriod } from '../../shared/api';
 import { MAX_TRANSACTION_CENTS } from '../../shared/ledger';
 import { MAX_AMOUNT, MAX_TYPED_CENTS, convertCents, convertSignedCents } from '../../shared/rates';
 import type { Rate } from './exchange-rates';
@@ -12,9 +14,9 @@ type FetchRate = (from: string, to: string, day: string) => Promise<Rate>;
 
 /** What an amount saved by a change was typed as, written once the change is */
 export interface Typed {
-  table: 'transactions' | 'accounts' | 'budgets' | 'recurring';
+  table: 'transactions' | 'accounts' | 'budgets' | 'budget_extensions' | 'recurring';
   /** The row: its id, or a budget's category and month */
-  row: { id: string } | { categoryId: string; fromMonth: string };
+  row: { id: string } | { categoryId: string; fromMonth: string; period?: BudgetPeriod };
   currency: string;
   cents: number;
   rate: Rate;
@@ -131,8 +133,23 @@ export async function typedIn(
       };
     }
     case 'setBudget': {
-      const row = { categoryId: id(change.categoryId), fromMonth: id(change.fromMonth) };
-      return { change: await convert(change, 'amountCents', 'budgets', row, today), typed };
+      const extension = change.categoryId === OVERALL_BUDGET_ID || change.period === 'one_month';
+      const period: BudgetPeriod = change.period === 'one_month' ? 'one_month' : 'every_month';
+      const row = {
+        categoryId: id(change.categoryId),
+        fromMonth: id(change.fromMonth),
+        ...(extension && { period }),
+      };
+      return {
+        change: await convert(
+          change,
+          'amountCents',
+          extension ? 'budget_extensions' : 'budgets',
+          row,
+          today,
+        ),
+        typed,
+      };
     }
     case 'addRecurring': {
       if (!isObject(change.recurring)) break;
@@ -157,7 +174,10 @@ export async function typedIn(
 /** Writes what each amount a change saved was typed as, once the change itself is saved */
 export function typedStatements(db: D1Database, email: string, typed: Typed[]) {
   return typed.map(({ table, row, currency, cents, rate }) => {
-    const where = 'id' in row ? 'id = ?8' : 'category_id = ?8 AND from_month = ?9';
+    const where =
+      'id' in row
+        ? 'id = ?8'
+        : 'category_id = ?8 AND from_month = ?9' + (row.period ? ' AND period = ?10' : '');
     // An entry keeps the calendar day its rate is from, to say it as that day everywhere
     const day = table === 'transactions' ? ', rate_day = ?7' : '';
     return db
@@ -174,7 +194,9 @@ export function typedStatements(db: D1Database, email: string, typed: Typed[]) {
         rate.source,
         rate.fetchedAt,
         rate.day ?? null,
-        ...('id' in row ? [row.id] : [row.categoryId, row.fromMonth]),
+        ...('id' in row
+          ? [row.id]
+          : [row.categoryId, row.fromMonth, ...(row.period ? [row.period] : [])]),
       );
   });
 }

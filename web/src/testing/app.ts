@@ -111,6 +111,7 @@ import {
 import type { BudgetRow } from '@shared/budgets';
 import {
   BUDGET_RANGE,
+  OVERALL_BUDGET_ID,
   fitsBudgetCents,
   isBudgetMonth,
   monthBudgets,
@@ -746,12 +747,15 @@ function summarize(server: FakeServer, month: string): MonthSummary {
   };
   const rows = server.budgets
     .filter((b) => {
+      if (b.categoryId === OVERALL_BUDGET_ID) return true;
       const c = byId.get(b.categoryId);
       return c != null && whyNoBudget(c) == null;
     })
     .sort((a, b) => {
-      const [ca, cb] = [byId.get(a.categoryId)!, byId.get(b.categoryId)!];
-      return ca.position - cb.position || (ca.id < cb.id ? -1 : ca.id > cb.id ? 1 : 0);
+      return (
+        (byId.get(a.categoryId)?.position ?? -1) - (byId.get(b.categoryId)?.position ?? -1) ||
+        a.categoryId.localeCompare(b.categoryId)
+      );
     });
   const spentIn = (m: string, categoryId: string) =>
     server.transactions
@@ -759,11 +763,13 @@ function summarize(server: FakeServer, month: string): MonthSummary {
         (t) =>
           t.kind === 'expense' &&
           periodMonthOf(t.date, start) === m &&
-          topOf(t.categoryId) === categoryId,
+          (categoryId === OVERALL_BUDGET_ID || topOf(t.categoryId) === categoryId),
       )
       .reduce((all, t) => all + t.amountCents, 0);
   // A month still to come has none, as the real one says
-  const budgets = isBudgetMonth(month, Date.now(), start) ? monthBudgets(month, rows, spentIn) : [];
+  const budgets = isBudgetMonth(month, Date.now(), start, server.me.settings.timeZone)
+    ? monthBudgets(month, rows, spentIn)
+    : [];
   // Entries from Scheduled by item, by the day of each item's first, then the order set up
   const position = (id: string) => server.recurring.findIndex((r) => r.id === id);
   const scheduledIn = server.transactions
@@ -953,7 +959,11 @@ function listTransactions(
     return [400, 'Unknown place to carry on from'];
   }
   const all = server.transactions
-    .filter((t) => (account != null ? isOnAccount(t, account) : t.date.startsWith(`${month}-`)))
+    .filter((t) =>
+      account != null
+        ? isOnAccount(t, account)
+        : t.kind !== 'adjustment' && t.date.startsWith(`${month}-`),
+    )
     .sort(newestFirst);
   const after = before == null ? all : all.filter((t) => isOlderThan(t, before));
   const transactions = after.slice(0, limit);
@@ -1084,6 +1094,35 @@ function saveChanges(server: FakeServer, body: Partial<ChangesBody>): [number, s
       if (refusal != null) return refusal;
       continue;
     }
+    if (change.op === 'adjustBalance') {
+      const account = accounts.find((a) => a.id === change.accountId);
+      if (account == null || account.archived) return [409, 'Account is unavailable'];
+      if (account.currency !== change.currency) return [409, 'The account currency changed'];
+      const current = transactions.reduce(
+        (sum, t) => sum + balanceEffect(t, account.id),
+        account.openingCents,
+      );
+      const amountCents = change.deltaCents ?? change.targetBalanceCents! - current;
+      if (amountCents !== 0) {
+        const id = 'j' + change.id;
+        if (transactions.some((t) => t.id === id)) return [409, 'Adjustment already exists'];
+        transactions.push({
+          id,
+          kind: 'adjustment',
+          accountId: account.id,
+          toAccountId: null,
+          categoryId: null,
+          amountCents,
+          date: change.date ?? today,
+          time: null,
+          payee: null,
+          note: null,
+          createdAt: Date.now(),
+        });
+        if (change.importId) importIds.set(id, change.importId);
+      }
+      continue;
+    }
     if (change.op === 'addImport') {
       const { id, fileName, accountId, addedCount, skippedCount } = change.import;
       if (!isRowId(id)) return [400, 'Invalid import id'];
@@ -1164,17 +1203,29 @@ function saveChanges(server: FakeServer, body: Partial<ChangesBody>): [number, s
       continue;
     }
     if (change.op === 'setBudget') {
-      const refusal = checkBudget(categories, change, monthStartOf(server));
+      const refusal = checkBudget(
+        categories,
+        change,
+        monthStartOf(server),
+        server.me.settings.timeZone,
+      );
       if (refusal != null) return refusal;
       const { categoryId, fromMonth, amountCents, carryOver } = change;
-      // From this month on: what was set for later months goes
-      budgets = budgets.filter((b) => b.categoryId !== categoryId || b.fromMonth < fromMonth);
-      budgets.push({
-        categoryId,
-        fromMonth,
-        amountCents,
-        carryOver: amountCents != null && carryOver,
-      });
+      const oneMonth = change.period === 'one_month';
+      budgets = budgets.filter(
+        (b) =>
+          b.categoryId !== categoryId ||
+          (b.period === 'one_month') !== oneMonth ||
+          (change.period != null ? b.fromMonth !== fromMonth : b.fromMonth < fromMonth),
+      );
+      if (!oneMonth || amountCents != null)
+        budgets.push({
+          categoryId,
+          fromMonth,
+          amountCents,
+          carryOver: amountCents != null && carryOver,
+          ...(oneMonth && { period: 'one_month' }),
+        });
       continue;
     }
     if (
@@ -1490,7 +1541,9 @@ function saveTransactionChange(
   // Every account it's newly on needs room for it, transactions on either side counted
   const sides = (t: Transaction | null) => [t?.accountId, t?.toAccountId].filter((a) => a != null);
   for (const id of sides(next).filter((a) => !sides(before).includes(a))) {
-    const held = transactions.filter((t) => isOnAccount(t, id) && t.id !== next.id);
+    const held = transactions.filter(
+      (t) => t.kind !== 'adjustment' && isOnAccount(t, id) && t.id !== next.id,
+    );
     if (held.length >= MAX_TRANSACTIONS_PER_ACCOUNT) {
       return [
         409,
@@ -1528,22 +1581,32 @@ function checkBudget(
   categories: Category[],
   change: Extract<LedgerChange, { op: 'setBudget' }>,
   monthStart: number,
+  budgetTimeZone?: string | null,
 ): [number, string] | null {
-  const allowed = ['op', 'categoryId', 'fromMonth', 'amountCents', 'carryOver'];
+  const allowed = ['op', 'categoryId', 'fromMonth', 'amountCents', 'carryOver', 'period'];
   const extra = Object.keys(change).find((k) => !allowed.includes(k));
   if (extra != null) return [400, `Unknown field ${extra}`];
   const category = categories.find((c) => c.id === change.categoryId);
-  if (category == null) return [404, 'Category not found'];
-  const reason = whyNoBudget(category);
+  if (category == null && change.categoryId !== OVERALL_BUDGET_ID)
+    return [404, 'Category not found'];
+  const reason = category == null ? null : whyNoBudget(category);
   if (reason != null) return [409, reason];
-  if (!isBudgetMonth(change.fromMonth, Date.now(), monthStart)) {
+  if (!isBudgetMonth(change.fromMonth, Date.now(), monthStart, budgetTimeZone)) {
     return [400, 'Give a month from 2000 up to this one'];
   }
   if (change.amountCents !== null && !fitsBudgetCents(change.amountCents)) {
     return [400, BUDGET_RANGE];
   }
   if (typeof change.carryOver !== 'boolean') return [400, 'Say whether it carries over'];
-  if (change.amountCents !== null && category.archived) {
+  if (
+    change.period !== undefined &&
+    change.period !== 'one_month' &&
+    change.period !== 'every_month'
+  )
+    return [400, 'Choose an ongoing budget or a one-month budget'];
+  if (change.period === 'one_month' && change.carryOver)
+    return [400, 'A one-month budget cannot carry over'];
+  if (change.amountCents !== null && category?.archived) {
     return [409, `${category.name} is archived`];
   }
   return null;

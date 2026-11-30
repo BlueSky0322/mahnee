@@ -15,7 +15,12 @@ import { leavesOutCount } from '../common/typed-amount';
 // ---------- Amounts ----------
 
 /** How a list signs each kind */
-export const SIGNS: Record<TransactionKind, string> = { expense: '−', income: '+', transfer: '' };
+export const SIGNS: Record<Transaction['kind'], string> = {
+  expense: '−',
+  income: '+',
+  transfer: '',
+  adjustment: '',
+};
 
 /** In a list, with the currency: "−RM 7.25", "+RM 3,250.00", a transfer's "RM 75.00" */
 export const listAmount = (t: Transaction, currency: string) =>

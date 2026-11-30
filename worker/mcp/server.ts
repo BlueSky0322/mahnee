@@ -5,7 +5,22 @@ import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/sdk/validatio
 import type { McpEnv } from '../app';
 import { isCrossSite, readBody } from '../http';
 import type { GrantProps } from './oauth';
-import { READ_SCOPE, WRITE_SCOPE, toolScopes } from './scopes';
+import {
+  BALANCE_SCOPE,
+  BUDGET_READ_SCOPE,
+  BUDGET_WRITE_SCOPE,
+  IMPORT_SCOPE,
+  ORGANISATION_SCOPE,
+  READ_SCOPE,
+  TRANSACTION_SCOPE,
+  WRITE_SCOPE,
+  toolScopes,
+} from './scopes';
+import { registerBalanceTools } from './account-balances';
+import { registerBudgetReads, registerBudgetWrites } from './budget-tools';
+import { registerImportTool } from './import-transactions';
+import { registerOrganisationTools } from './manage-ledger';
+import { registerTransactionTools } from './transactions';
 import { registerExpenseTool } from './record-expense';
 import { registerLedgerTools } from './tools';
 
@@ -51,23 +66,39 @@ export const mcpHandler = {
       const message = parsedBody as { method?: unknown; params?: { name?: unknown } };
       if (message.method === 'tools/call' && typeof message.params?.name === 'string') {
         const needed = toolScopes.get(message.params.name);
-        if (needed && !ctx.auth.scope.includes(needed))
-          return insufficientScope(ctx.auth, [needed]);
+        const missing = needed?.filter((scope) => !ctx.auth.scope.includes(scope));
+        if (missing?.length) return insufficientScope(ctx.auth, missing);
       }
 
-      const canRead = ctx.auth.scope.includes(READ_SCOPE);
-      const canWrite = ctx.auth.scope.includes(WRITE_SCOPE);
+      const allowed = new Set(ctx.auth.scope);
+      const canWrite = [
+        WRITE_SCOPE,
+        TRANSACTION_SCOPE,
+        ORGANISATION_SCOPE,
+        BALANCE_SCOPE,
+        BUDGET_WRITE_SCOPE,
+        IMPORT_SCOPE,
+      ].some((scope) => allowed.has(scope));
       const email = ctx.props.email;
       const server = new McpServer(
         { name: 'mahnee', version: '1.0.0' },
         {
           // The SDK's default schema validator requires runtime code generation.
           jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
-          ...(canWrite && { instructions: `Use ${email} as record_expense.expectedAccount.` }),
+          ...(canWrite && {
+            instructions: `Use ${email} as expectedAccount for every ledger change.`,
+          }),
         },
       );
-      if (canRead) registerLedgerTools(server, env.DB, email, canWrite);
-      if (canWrite) registerExpenseTool(server, env, email);
+      if (allowed.has(READ_SCOPE)) registerLedgerTools(server, env.DB, email, canWrite);
+      if (allowed.has(WRITE_SCOPE)) registerExpenseTool(server, env, email);
+      if (allowed.has(TRANSACTION_SCOPE)) registerTransactionTools(server, env, email);
+      if (allowed.has(ORGANISATION_SCOPE)) registerOrganisationTools(server, env, email);
+      if (allowed.has(BALANCE_SCOPE)) registerBalanceTools(server, env, email);
+      if (allowed.has(IMPORT_SCOPE) && allowed.has(READ_SCOPE))
+        registerImportTool(server, env, email);
+      if (allowed.has(BUDGET_READ_SCOPE)) registerBudgetReads(server, env.DB, email);
+      if (allowed.has(BUDGET_WRITE_SCOPE)) registerBudgetWrites(server, env, email);
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,

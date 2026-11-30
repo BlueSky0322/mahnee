@@ -56,7 +56,7 @@ export interface Coverage {
   complete: boolean;
   /** An earlier pass reached the first entry: entries below this pass are held, maybe stale */
   held: boolean;
-  /** Entries this pass has downloaded, at most MAX_TRANSACTIONS_PER_ACCOUNT */
+  /** Entries this pass has downloaded, at most MAX_ACCOUNT_HISTORY_ENTRIES */
   rows: number;
   /** When this pass started (ms): a later pass replaces an earlier one's progress */
   pass: number;
@@ -75,7 +75,7 @@ export const orderOf = (t: Pick<Transaction, 'date' | 'time' | 'createdAt' | 'id
 
 /** The place a server's cursor (day_time_saved_id) names; null when it isn't one */
 export function orderOfCursor(cursor: string): string | null {
-  const m = /^(\d{4}-\d{2}-\d{2})_([^_]*)_(\d{1,15})_([0-9a-f]{16})$/.exec(cursor);
+  const m = /^(\d{4}-\d{2}-\d{2})_([^_]*)_(\d{1,15})_(j?[0-9a-f]{16})$/.exec(cursor);
   return m == null ? null : `${m[1]}_${m[2]}_${m[3].padStart(15, '0')}_${m[4]}`;
 }
 
@@ -443,12 +443,14 @@ export const accountEntries = (
       .map((r) => r.t);
   });
 
-/** Whether `email` has any entry held */
+/** Whether Activity has any transaction here. Journal IDs begin with j, above the hex IDs. */
 export const holdsAny = (email: string) =>
   inTransaction(
     'readonly',
     async (entries) =>
-      (await done<number>(entries.count(IDBKeyRange.bound([email, ''], [email, TOP])))) > 0,
+      (await done(
+        entries.openKeyCursor(IDBKeyRange.bound([email, ''], [email, 'j'], false, true)),
+      )) != null,
   );
 
 /** How many entries are held, whoever's: for checking that signing out leaves none */

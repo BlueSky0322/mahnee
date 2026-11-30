@@ -115,7 +115,9 @@ export default function EntryEditor({
   const [amount, setAmount] = useState(
     startFrom?.amount ?? (title != null ? centsText(typedCents) : amountText(typedCents)),
   );
-  const [kind, setKind] = useState<TransactionKind>(startFrom?.kind ?? editing.kind);
+  const [kind, setKind] = useState<TransactionKind>(
+    startFrom?.kind ?? (editing.kind === 'adjustment' ? 'expense' : editing.kind),
+  );
   const [accountId, setAccountId] = useState(startFrom?.accountId ?? editing.accountId);
   const [toAccountId, setToAccountId] = useState(
     startFrom?.toAccountId ?? editing.toAccountId ?? '',

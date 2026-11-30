@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { LedgerChange, MonthSummary, Transaction } from '@shared/api';
+import type { LedgerChange, MonthSummary, OrdinaryTransaction } from '@shared/api';
 import { applyToSummary } from './summary';
 
 // A month's entries from Scheduled (owner decision D8), counted on top of the server's sum
@@ -12,7 +12,7 @@ const RENT = 'r'.repeat(16);
 const WATER = 'w'.repeat(16);
 const GYM = 'g'.repeat(16);
 
-const water: Transaction = {
+const water: OrdinaryTransaction = {
   id: 't1',
   kind: 'expense',
   accountId: 'bank',

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { SearchPage, Transaction } from '@shared/api';
+import type { SearchPage, OrdinaryTransaction } from '@shared/api';
 import { applyToPages } from './apply';
 import { searchTotals } from './search-totals';
 
@@ -10,7 +10,7 @@ import { searchTotals } from './search-totals';
 // plus what isn't, counted once. Transfers are found, but are never spending or income.
 
 let n = 0;
-const t = (over: Partial<Transaction>): Transaction => ({
+const t = (over: Partial<OrdinaryTransaction>): OrdinaryTransaction => ({
   id: (++n).toString(16).padStart(16, '0'),
   kind: 'expense',
   accountId: 'a'.repeat(16),

@@ -9,6 +9,7 @@ import type {
 } from '@shared/api';
 import { nextPosition, reorder, siblingsOf } from '@shared/categories';
 import { DEFAULT_CURRENCY, balanceEffect } from '@shared/ledger';
+import { toDateInput } from '../utils/date-input';
 import { nextAfter } from '@shared/recurring';
 
 // Changes shown before the server has them: the ledger and lists of transactions as
@@ -41,6 +42,21 @@ export function changedTransaction(
   before: Transaction | undefined,
 ): Transaction | null | undefined {
   switch (change.op) {
+    case 'adjustBalance':
+      if (before != null || !change.deltaCents) return before;
+      return {
+        id: 'j' + change.id,
+        kind: 'adjustment',
+        accountId: change.accountId,
+        toAccountId: null,
+        categoryId: null,
+        amountCents: change.deltaCents,
+        date: change.date ?? toDateInput(new Date()),
+        time: null,
+        payee: null,
+        note: null,
+        createdAt: Date.now(),
+      };
     case 'addTransaction':
       // Already there (a fresh copy from the server that has it): left as it is
       return before ?? { ...change.transaction, createdAt: Date.now() };
@@ -65,6 +81,7 @@ export function changedTransaction(
 }
 
 export const isTransactionChange = (change: LedgerChange) =>
+  change.op === 'adjustBalance' ||
   change.op === 'addTransaction' ||
   change.op === 'updateTransaction' ||
   change.op === 'removeTransaction' ||
@@ -100,7 +117,13 @@ export const oneByOne = (changes: LedgerChange[]): LedgerChange[] =>
   });
 
 export const idOf = (change: LedgerChange) =>
-  change.op === 'addTransaction' ? change.transaction.id : 'id' in change ? change.id : '';
+  change.op === 'addTransaction'
+    ? change.transaction.id
+    : change.op === 'adjustBalance'
+      ? 'j' + change.id
+      : 'id' in change
+        ? change.id
+        : '';
 
 /**
  * The ledger with `changes` made to it, in order; the one passed in is left as it was.
@@ -111,6 +134,19 @@ export function apply(ledger: Ledger, changes: LedgerChange[], lookup: Lookup = 
   const transactions = tracker(lookup);
   let next = ledger;
   for (const made of changes) {
+    if (
+      made.op === 'adjustBalance' &&
+      !next.accounts.some((a) => a.id === made.accountId && a.currency === made.currency)
+    )
+      continue;
+    if (made.op === 'adjustBalance' && made.targetBalanceCents != null) {
+      const balanceCents = made.targetBalanceCents;
+      next = {
+        ...next,
+        accounts: next.accounts.map((a) => (a.id === made.accountId ? { ...a, balanceCents } : a)),
+      };
+      continue;
+    }
     // A log this copy holds already (its item has moved on) is in its balance too
     if (made.op === 'logRecurring' && !stillDue(next, made.id, made.due)) continue;
     for (const change of oneByOne([made])) {
@@ -121,7 +157,8 @@ export function apply(ledger: Ledger, changes: LedgerChange[], lookup: Lookup = 
       const id = idOf(change);
       const before = transactions.find(id);
       // An addition already in this copy is in its balance too
-      if (change.op === 'addTransaction' && before != null) continue;
+      if ((change.op === 'addTransaction' || change.op === 'adjustBalance') && before != null)
+        continue;
       const after = changedTransaction(change, before);
       if (after === undefined) continue;
       transactions.set(id, after);

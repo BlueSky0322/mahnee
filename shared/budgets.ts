@@ -13,13 +13,17 @@
 // hundred months, so carried amounts stay under 1e12 cents, and spending under the 5e15 a
 // person's totals are bounded by.
 
-import type { Category, MonthBudget } from './api';
+import type { BudgetPeriod, Category, MonthBudget } from './api';
 import { MAX_TRANSACTION, MAX_TRANSACTION_CENTS, fitsTransactionCents, isMonth } from './ledger';
 import type { PeriodDay } from './period';
 import { periodMonthOf } from './period';
+import { dayIn } from './scheduled';
 
-/** A budget as it's kept: an amount from a month on, or none (null) from that month on */
+export const OVERALL_BUDGET_ID = 'overall';
+
+/** A schedule entry or a one-month override, as kept in the ledger. */
 export interface BudgetRow {
+  period?: BudgetPeriod;
   categoryId: string;
   fromMonth: string;
   amountCents: number | null;
@@ -38,12 +42,19 @@ export const fitsBudgetCents = fitsTransactionCents;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Whether `v` is a month a budget can be set from: 2000 or later and not after this one, the
- * period holding tomorrow in UTC for a month starting on `startDay` (shared/period.ts), so
- * wherever a person is, their own month is allowed
+ * A budget can be set through the person's current financial month. Before their time
+ * zone is known, allow tomorrow in UTC so a device ahead of UTC can still save.
  */
-export const isBudgetMonth = (v: unknown, now: number, startDay: number): v is string =>
-  isMonth(v) && v <= periodMonthOf(new Date(now + DAY_MS).toISOString().slice(0, 10), startDay);
+export function isBudgetMonth(
+  v: unknown,
+  now: number,
+  startDay: number,
+  timeZone?: string | null,
+): v is string {
+  const localDay = timeZone == null ? null : dayIn(timeZone, now);
+  const day = localDay ?? new Date(now + DAY_MS).toISOString().slice(0, 10);
+  return isMonth(v) && v <= periodMonthOf(day, startDay);
+}
 
 /**
  * Why `category` (one of the person's) can't have a budget, or null when it can: only a
@@ -75,6 +86,25 @@ export function budgetFigures(
   return { carriedCents, availableCents, leftCents: availableCents - spentCents };
 }
 
+/** A one-month amount replaces the effective budget while keeping the ongoing amount and its carry. */
+export function effectiveBudget(
+  categoryId: string,
+  recurring: MonthBudget['recurring'],
+  oneMonthCents: number | null | undefined,
+): MonthBudget | undefined {
+  if (oneMonthCents != null) {
+    return {
+      categoryId,
+      period: 'one_month',
+      amountCents: oneMonthCents,
+      carryOver: false,
+      lastMonthLeftCents: 0,
+      ...(recurring && { recurring }),
+    };
+  }
+  return recurring && { categoryId, ...recurring };
+}
+
 /**
  * The budgets in effect in `month`, from the rows kept (the person's, in any order within
  * a category), listed in the order each category's rows first come. `spent` gives what
@@ -87,23 +117,27 @@ export function monthBudgets(
 ): MonthBudget[] {
   const byCategory = new Map<string, BudgetRow[]>();
   for (const row of rows) {
-    if (row.fromMonth > month) continue;
+    if (row.fromMonth > month || (row.period === 'one_month' && row.fromMonth !== month)) continue;
     const list = byCategory.get(row.categoryId) ?? [];
     list.push(row);
     byCategory.set(row.categoryId, list);
   }
   const budgets: MonthBudget[] = [];
   for (const [categoryId, list] of byCategory) {
-    const sorted = [...list].sort((a, b) => (a.fromMonth < b.fromMonth ? -1 : 1));
+    const override = list.find((row) => row.period === 'one_month' && row.amountCents != null);
+    const sorted = list
+      .filter((row) => row.period !== 'one_month')
+      .sort((a, b) => (a.fromMonth < b.fromMonth ? -1 : 1));
+    let recurring: MonthBudget['recurring'];
     // Month by month from the first, each month's leftover carried into the next
     let at = 0;
     let lastMonthLeftCents = 0;
-    for (let m = sorted[0].fromMonth; ; m = nextMonth(m)) {
+    for (let m = sorted[0]?.fromMonth; m != null; m = nextMonth(m)) {
       while (at + 1 < sorted.length && sorted[at + 1].fromMonth <= m) at++;
       const { amountCents, carryOver } = sorted[at];
       if (m === month) {
         if (amountCents != null) {
-          budgets.push({ categoryId, amountCents, carryOver, lastMonthLeftCents });
+          recurring = { amountCents, carryOver, lastMonthLeftCents };
         }
         break;
       }
@@ -113,6 +147,8 @@ export function monthBudgets(
           : budgetFigures({ amountCents, carryOver, lastMonthLeftCents }, spent(m, categoryId))
               .leftCents;
     }
+    const budget = effectiveBudget(categoryId, recurring, override?.amountCents);
+    if (budget) budgets.push(budget);
   }
   return budgets;
 }

@@ -197,10 +197,17 @@ export function entryRow(
 ): { title: string; subtitle: string; amount: string; incoming: boolean } {
   const effect = balanceEffect(t, accountId);
   const currency = accounts.find((a) => a.id === accountId)?.currency ?? DEFAULT_CURRENCY;
-  const amount = `${effect > 0 ? '+' : '−'}${formatMoney(t.amountCents, currency)}`;
+  const amount = `${effect > 0 ? '+' : '−'}${formatMoney(Math.abs(t.amountCents), currency)}`;
   const incoming = effect > 0;
   const note = t.note?.trim() || null;
   const payee = t.payee?.trim() || null;
+  if (t.kind === 'adjustment')
+    return {
+      title: 'Balance adjustment',
+      subtitle: 'Account balance correction',
+      amount,
+      incoming,
+    };
   if (t.kind === 'transfer') {
     const detail = note ?? payee;
     return {

@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { MAX_TRANSACTIONS_PER_ACCOUNT } from '../../shared/ledger';
+import { MAX_ADJUSTMENTS_TOTAL_CENTS, MAX_TRANSACTIONS_PER_ACCOUNT } from '../../shared/ledger';
 import { convertCents } from '../../shared/rates';
 import {
   type ConvertJob,
@@ -208,8 +208,9 @@ describe('converting, step by step', () => {
 
   it('a conversion under way as 0014 rebuilds its worked-out amounts starts over once, and finishes', async () => {
     const db = person(450, '0013');
-    // The columns (0015) this code reads, which land with 0014 in one deploy
-    migrate(db, MIGRATIONS.find((f) => f.startsWith('0015'))!);
+    // Hold 0014 back until the conversion has staged a page. Install the rest of the schema
+    // used by the current converter before it starts.
+    for (const file of MIGRATIONS.filter((f) => f.slice(0, 4) >= '0015')) migrate(db, file);
     const before = amounts(db);
     const job = await switchTo(db, 'USD', 1_000);
     // Two pages of three worked out, then the migration lands
@@ -376,6 +377,46 @@ describe('converting, step by step', () => {
     );
     expect(db.prepare('SELECT COUNT(*) AS n FROM conversion_staged').get()).toEqual({ n: 0 });
     expect(db.prepare('SELECT phase FROM conversions').get()).toEqual({ phase: 'converting' });
+  });
+
+  it('converts signed adjustments and refuses an inexact portfolio before changing any balance', async () => {
+    const db = person(0);
+    const reserve = Math.floor(MAX_ADJUSTMENTS_TOTAL_CENTS / 2);
+    const other = 'a000000000000002';
+    db.prepare(
+      `INSERT INTO accounts (email,id,name,kind,currency,opening_cents,position,created_at,updated_at)
+      VALUES (?,?,'Bank','bank','MYR',0,1,1,1)`,
+    ).run(ME, other);
+    const add =
+      db.prepare(`INSERT INTO balance_adjustments (email,id,account_id,amount_cents,date,created_at)
+      VALUES (?,?,?,?,'2026-01-01',1)`);
+    add.run(ME, 'j0000000000000001', ACCOUNT, reserve);
+    add.run(ME, 'j0000000000000002', other, -reserve);
+    expect(() => add.run(ME, 'j0000000000000003', other, -2)).toThrow('Balance adjustment limit');
+    const rows = () =>
+      db
+        .prepare(
+          'SELECT amount_cents AS cents, original_cents AS typed FROM balance_adjustments ORDER BY id',
+        )
+        .all();
+    const original = rows();
+
+    // Each converted correction fits alone. The sum of their absolute values would not.
+    await runAll(db, await switchTo(db, 'USD', 1000), flat(2));
+    expect(db.prepare('SELECT phase,refused FROM conversions').get()).toEqual({
+      phase: 'refused',
+      refused: 'amount',
+    });
+    expect(db.prepare('SELECT currency FROM user_settings').get()).toEqual({ currency: 'MYR' });
+    expect(rows()).toEqual(original);
+
+    await runAll(db, await switchTo(db, 'USD', 2000), flat(0.5));
+    expect(rows()).toEqual([
+      { cents: Math.round(reserve / 2), typed: reserve },
+      { cents: -Math.round(reserve / 2), typed: -reserve },
+    ]);
+    await runAll(db, await switchTo(db, 'MYR', 3000), flat(2));
+    expect(rows()).toEqual(original);
   });
 
   it('swaps in the most transactions an account can hold, and back exactly', async () => {

@@ -235,6 +235,53 @@ describe('changing the home currency', () => {
     ]);
   });
 
+  it('converts overlapping budget periods and restores an offline edit in its typed currency', async () => {
+    const who = person('budget-currency');
+    const set = (categoryId: string, period: string, amountCents: number) => ({
+      op: 'setBudget',
+      categoryId,
+      period,
+      fromMonth: '2025-01',
+      amountCents,
+      carryOver: false,
+    });
+    await saved(who, [
+      set('overall', 'every_month', 40_001),
+      set('overall', 'one_month', 30_003),
+      set(FOOD, 'one_month', 20_001),
+    ]);
+    const caps = async () => {
+      const response = await api.call(who, 'GET', '/api/summary?month=2025-01');
+      expect(response.status).toBe(200);
+      return response.data.budgets;
+    };
+    expect((await change(who, 'USD')).status).toBe(200);
+    expect((await finished(who)).conversion).toBeNull();
+    expect(await caps()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          categoryId: 'overall',
+          amountCents: 7_501,
+          recurring: expect.objectContaining({ amountCents: 10_000 }),
+        }),
+        expect.objectContaining({ categoryId: FOOD, amountCents: 5_000 }),
+      ]),
+    );
+    await saved(who, [set('overall', 'one_month', 36_001)], ['MYR']);
+    expect((await change(who, 'MYR')).status).toBe(200);
+    expect((await finished(who)).conversion).toBeNull();
+    expect(await caps()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          categoryId: 'overall',
+          amountCents: 36_001,
+          recurring: expect.objectContaining({ amountCents: 40_001 }),
+        }),
+        expect.objectContaining({ categoryId: FOOD, amountCents: 20_001 }),
+      ]),
+    );
+  });
+
   it('changed back, restores the exact amounts', async () => {
     const { who, wallet, bill, entries } = await someone();
     api.rates.setOn(entries[0].day, 'MYR', 'JPY', 33.333);

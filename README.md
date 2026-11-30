@@ -9,8 +9,9 @@ imports a bank's CSV file or its own export. It
 installs as an app on phones and computers, opens offline, and keeps changes made
 offline on the device until they're saved.
 
-Connect an MCP client to read your saved finances, record expenses, or both. Choose what each
-client can do when you sign in. [Connect a client](docs/mcp.md).
+Connect Claude, Codex or another MCP client to your ledger. At sign-in you choose what it can
+read and whether it can change entries, manage accounts, import statements or work with budgets.
+[Connect a client](docs/mcp.md).
 
 ## Layout
 

@@ -310,6 +310,13 @@ describe.each([
       // Half an hour earlier, tomorrow in UTC is still the 24th
       expect(isBudgetMonth('2026-12', Date.UTC(2026, 10, 23, 23, 30), 25)).toBe(false);
     });
+
+    test('uses the stored zone when the financial month has started on only one side of the date line', () => {
+      const instant = Date.UTC(2026, 10, 24, 14, 30);
+      expect(isBudgetMonth('2026-12', instant, 25, 'Pacific/Kiritimati')).toBe(true);
+      expect(isBudgetMonth('2026-12', instant, 25, 'America/Los_Angeles')).toBe(false);
+      expect(isBudgetMonth('2026-11', instant, 25, 'America/Los_Angeles')).toBe(true);
+    });
   });
 });
 

@@ -7,6 +7,7 @@
 
 import {
   CSV_BOM,
+  ADJUSTMENT_KIND,
   EXPORT_COLUMNS,
   EXPORT_COLUMNS_BEFORE_TIMES,
   EXPORT_KINDS,
@@ -143,14 +144,16 @@ export interface BankRow {
 
 /** A line of Mahnee's export, names as written */
 export interface ExportRow {
-  kind: 'opening' | TransactionKind;
+  kind: 'opening' | 'adjustment' | TransactionKind;
   date: string;
   /** The entry's time of day (08:12), when the file gives one; null otherwise */
   time: string | null;
   account: string;
   toAccount: string | null;
-  /** Whole cents: above zero for a transaction; signed for an opening balance */
+  /** Whole cents: signed for an opening balance or balance adjustment. */
   cents: number;
+  /** The journal id and booked currency on a balance adjustment line. */
+  adjustment?: { id: string; currency: string };
   category: string | null;
   parentCategory: string | null;
   payee: string | null;
@@ -360,6 +363,7 @@ const unguarded = (cell: string | undefined) => {
 
 const KIND_BY_NAME = new Map<string, ExportRow['kind']>([
   [OPENING_KIND, 'opening'],
+  [ADJUSTMENT_KIND, 'adjustment'],
   ...Object.entries(EXPORT_KINDS).map(([kind, name]) => [name, kind as TransactionKind] as const),
 ]);
 
@@ -448,21 +452,29 @@ function readExportLine(
   const unreadableTime = `Can't read the time "${timeText}"`;
   if (timeText !== '' && !isTimeOfDay(timeText)) return { row, problem: unreadableTime };
   const cents = readCents(raw('Amount'));
-  if (cents == null || (kind !== 'opening' && cents <= 0)) return { row, problem: NO_AMOUNT };
-  if (Math.abs(cents) > MAX_TRANSACTION_CENTS) return { row, problem: AMOUNT_RANGE };
+  if (cents == null || (kind === 'adjustment' ? cents === 0 : kind !== 'opening' && cents <= 0))
+    return { row, problem: NO_AMOUNT };
+  if (kind !== 'adjustment' && Math.abs(cents) > MAX_TRANSACTION_CENTS)
+    return { row, problem: AMOUNT_RANGE };
   const categorised = kind === 'expense' || kind === 'income';
+  const id = raw('Id').trim();
+  const currency = raw('Currency').trim();
+  if (kind === 'adjustment' && (!/^j[0-9a-f]{16}$/.test(id) || !/^[A-Z]{3}$/.test(currency))) {
+    return { row, problem: 'A balance adjustment needs its original ID and currency' };
+  }
   return {
     row,
     kind,
     date,
-    time: kind === 'opening' || timeText === '' ? null : timeText,
+    time: kind === 'opening' || kind === 'adjustment' || timeText === '' ? null : timeText,
     account,
     toAccount,
     cents,
+    ...(kind === 'adjustment' && { adjustment: { id, currency } }),
     category: categorised ? text('Category') : null,
     parentCategory: categorised ? text('Parent category') : null,
-    payee: kind === 'opening' ? null : fit(text('Payee'), MAX_PAYEE)[0],
-    note: kind === 'opening' ? null : fit(text('Note'), MAX_NOTE)[0],
+    payee: kind === 'opening' || kind === 'adjustment' ? null : fit(text('Payee'), MAX_PAYEE)[0],
+    note: kind === 'opening' || kind === 'adjustment' ? null : fit(text('Note'), MAX_NOTE)[0],
   };
 }
 

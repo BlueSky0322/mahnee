@@ -287,3 +287,14 @@ button {
   color: var(--accent);
   font-size: 0.875rem;
 }
+
+details {
+  margin-block-start: 8px;
+}
+summary {
+  width: fit-content;
+  padding: 8px 4px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  cursor: pointer;
+}

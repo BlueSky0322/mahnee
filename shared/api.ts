@@ -289,12 +289,12 @@ export interface Category {
 
 /**
  * Money spent from one of a person's accounts, money that came into it, or money moved
- * from it to another of theirs (a transfer). An amount is always above zero; the kind
- * says which way it went.
+ * from it to another of theirs (a transfer). An account register also includes signed
+ * balance adjustments, which have no spending or income category.
  */
 export interface Transaction {
   id: string;
-  kind: TransactionKind;
+  kind: TransactionKind | 'adjustment';
   /** The account it's on; for a transfer, the one the money left */
   accountId: string;
   /**
@@ -302,9 +302,9 @@ export interface Transaction {
    * income
    */
   toAccountId: string | null;
-  /** Whole cents, above zero, at most MAX_TRANSACTION_CENTS */
+  /** Positive whole cents for transactions. A balance adjustment holds a signed difference. */
   amountCents: number;
-  /** A category of the matching kind, top level or a subcategory; null only for transfers */
+  /** A category of the matching kind, top level or a subcategory; null for transfers and adjustments */
   categoryId: string | null;
   /** Who was paid, or who paid; null when not said */
   payee: string | null;
@@ -437,11 +437,14 @@ export interface TidyUp {
   categoryIds: string[];
 }
 
-/**
- * A month's budget on a top-level spending category (shared/budgets.ts): the amount set for
- * the month, whether last month's leftover carries over, and what last month left
- */
+export type BudgetPeriod = 'every_month' | 'one_month';
+
+/** A financial month's overall or top-level category budget (shared/budgets.ts). */
 export interface MonthBudget {
+  /** Set only for an amount that overrides the ongoing budget for this month. */
+  period?: BudgetPeriod;
+  /** The ongoing budget behind a one-month override, if any. */
+  recurring?: Pick<MonthBudget, 'amountCents' | 'carryOver' | 'lastMonthLeftCents'>;
   categoryId: string;
   /** Whole cents, above zero, at most MAX_TRANSACTION_CENTS */
   amountCents: number;
@@ -608,8 +611,9 @@ export interface PayeeCategories {
 /** The most payees GET /api/payee-categories answers with, the latest filed first */
 export const MAX_PAYEE_CATEGORIES = 10_000;
 
-/** What a transaction is given when it's added: all of it but when it was saved */
-export type NewTransaction = Omit<Transaction, 'createdAt' | 'original'>;
+/** A spending, income or transfer entry. Account corrections use their own write operation. */
+export type OrdinaryTransaction = Transaction & { kind: TransactionKind };
+export type NewTransaction = Omit<OrdinaryTransaction, 'createdAt' | 'original'>;
 
 /**
  * A bill or income that repeats, monthly or weekly (shared/recurring.ts), and what is added
@@ -681,6 +685,16 @@ export interface Ledger {
  */
 export type LedgerChange =
   | {
+      op: 'adjustBalance';
+      importId?: string;
+      id: string;
+      accountId: string;
+      currency: string;
+      date?: string;
+      deltaCents?: number;
+      targetBalanceCents?: number;
+    }
+  | {
       op: 'addAccount';
       account: { id: string; name: string; kind: AccountKind; openingCents: number };
     }
@@ -746,6 +760,7 @@ export type LedgerChange =
       fromMonth: string;
       amountCents: number | null;
       carryOver: boolean;
+      period?: BudgetPeriod;
     }
   /**
    * Sets one up, first due on nextDue (on its schedule, at most a year ahead, and never
@@ -883,4 +898,5 @@ export type ErrorCode =
   | 'account_mismatch'
   | 'client_update_required'
   | 'converting'
-  | 'rate_lookup_limit';
+  | 'rate_lookup_limit'
+  | 'ledger_busy';

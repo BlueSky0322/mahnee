@@ -1,3 +1,4 @@
+import { OVERALL_BUDGET_ID } from '@shared/budgets';
 import type { Account, Category, LedgerChange, Transaction } from '@shared/api';
 import { dayText } from '../../utils/date-input';
 import { formatMoney } from '../../utils/money';
@@ -22,6 +23,7 @@ const KIND_WORD: Record<Transaction['kind'], string> = {
   expense: 'Spent',
   income: 'Received',
   transfer: 'Transfer of',
+  adjustment: 'Balance adjustment of',
 };
 
 /** An entry: what kind, how much (in the currency it was typed in), who, and when */
@@ -43,6 +45,8 @@ export function describeChange(
   const account = (id: string) => quoted(accounts?.find((a) => a.id === id)?.name, 'an account');
   const category = (id: string) => quoted(categories?.find((c) => c.id === id)?.name, 'a category');
   switch (change.op) {
+    case 'adjustBalance':
+      return `Adjust the balance of ${account(change.accountId)}`;
     case 'addAccount':
       return `New account "${change.account.name}"`;
     case 'updateAccount':
@@ -71,7 +75,9 @@ export function describeChange(
     case 'removeTransactions':
       return `Delete ${entries(change.ids.length)}`;
     case 'setBudget':
-      return `Budget for ${category(change.categoryId)}`;
+      return change.categoryId === OVERALL_BUDGET_ID
+        ? 'Overall budget'
+        : `Budget for ${category(change.categoryId)}`;
     case 'addRecurring':
       return 'New scheduled item';
     case 'updateRecurring':

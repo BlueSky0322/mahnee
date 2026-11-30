@@ -11,11 +11,20 @@
     "ACCESS_TEAM_DOMAIN": "ryanng-0611.cloudflareaccess.com",
     "MAHNEE_MCP_NATIVE_OAUTH": "v1"
   },
-  "observability": { "enabled": true, "head_sampling_rate": 0.1, "redact_query_string": true, "logs": { "invocation_logs": false } },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1,
+    "redact_query_string": true,
+    "logs": { "invocation_logs": false }
+  },
   "ratelimits": [
     { "name": "API_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
     { "name": "REGISTER_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
-    { "name": "REGISTER_ALL_LIMITER", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }
+    {
+      "name": "REGISTER_ALL_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 60, "period": 60 }
+    }
   ],
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "d1_databases": [

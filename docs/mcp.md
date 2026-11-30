@@ -14,6 +14,14 @@ Sign in with your usual Mahnee account. The consent page shows the client name a
 | Add expenses (`ledger:write`) | Record expenses using account and category IDs you provide.                                     |
 | Both                          | Look up accounts and categories, read the ledger and record expenses.                           |
 
+### Claude on the web
+
+1. In **Customize → Connectors**, choose **+ Add → Add custom connector**. Name it **Mahnee** and paste the URL above, including `/api/mcp`.
+2. Choose **Sign in now** and **Register automatically** under **OAuth client**, then finish adding the connector. Sign in to Mahnee, choose the permissions to grant Claude, and select **Allow access**.
+3. In a chat, open **+ → Connectors** and enable **Mahnee**. With read access, ask “How much have I spent this month?”
+
+For a managed workspace, an authorized admin first adds Mahnee under **Organization settings → Connectors → Add → Custom → Web**. Each member then chooses **Connect** for Mahnee and approves access to their own ledger. [Claude connector settings](https://claude.ai/customize/connectors) · [Anthropic’s custom connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
 ### Codex CLI
 
 ```sh

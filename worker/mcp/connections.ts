@@ -1,5 +1,6 @@
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { readBody } from '../http';
+import { connectionDocument, escapeHtml } from './connection-document';
 import { grantUserId } from './consent-account';
 import { READ_SCOPE, WRITE_SCOPE } from './scopes';
 
@@ -10,15 +11,6 @@ const FORM_LIMIT = 4096;
 const GRANT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const NONCE = /^[a-f\d-]{36}$/;
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (char) => {
-    if (char === '&') return '&amp;';
-    if (char === '<') return '&lt;';
-    if (char === '>') return '&gt;';
-    if (char === '"') return '&quot;';
-    return '&#39;';
-  });
-
 function response(body: string, status = 200, headers: Record<string, string> = {}) {
   return new Response(body, {
     status,
@@ -26,7 +18,7 @@ function response(body: string, status = 200, headers: Record<string, string> = 
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'private, no-store',
       'Content-Security-Policy':
-        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+        "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
       // Browsers need to keep the Origin header on this page's form submissions.
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
@@ -36,25 +28,18 @@ function response(body: string, status = 200, headers: Record<string, string> = 
 }
 
 function page(body: string) {
-  return `<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connected apps · Mahnee</title>
-<style>
-  :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif }
-  body { max-width: 38rem; margin: 3rem auto; padding: 0 1rem }
-  ul { padding: 0; list-style: none }
-  li { border-block-start: 1px solid GrayText; padding: 1rem 0 }
-  h1, h2, p { overflow-wrap: anywhere }
-  h2 { margin: 0; font-size: 1.1rem }
-  li p { margin: .25rem 0 .75rem }
-  button { font: inherit; padding: .3rem .75rem }
-</style>
-<main><h1>Connected apps</h1>${body}</main></html>`;
+  return connectionDocument(
+    'Connected apps · Mahnee',
+    `<h1>Connected apps</h1>${body}`,
+    'connections',
+  );
 }
 
 function problem(message: string, status: number) {
   return response(
-    page(`<p>${message}</p><p><a href="${PATH}">Back to connected apps</a></p>`),
+    page(
+      `<p class="notice">${escapeHtml(message)}</p><nav class="grant-pages"><a href="${PATH}">Back to connected apps</a></nav>`,
+    ),
     status,
   );
 }
@@ -107,7 +92,7 @@ async function listConnections(req: Request, url: URL, oauth: OAuthHelpers, emai
       ...(grant.scope.includes(READ_SCOPE) ? ['Read ledger'] : []),
       ...(grant.scope.includes(WRITE_SCOPE) ? ['Add expenses'] : []),
     ];
-    return `<li><h2>${name}</h2><p>${scopes.join(' · ') || 'No ledger permissions'}</p>
+    return `<li class="grant"><div><h2><bdi>${name}</bdi></h2><p>${scopes.join(' · ') || 'No ledger permissions'}</p></div>
 <form method="post" action="${PATH}">
 <input type="hidden" name="grantId" value="${escapeHtml(grant.id)}">
 <input type="hidden" name="csrf" value="${token}">
@@ -115,13 +100,18 @@ async function listConnections(req: Request, url: URL, oauth: OAuthHelpers, emai
 </form></li>`;
   });
   const list = items.length
-    ? `<ul>${items.join('')}</ul>`
-    : '<p>No connected apps on this page.</p>';
+    ? `<ul class="grants">${items.join('')}</ul>`
+    : '<p class="notice">No connected apps on this page.</p>';
   const next = grants.cursor
-    ? `<p><a href="${PATH}?cursor=${encodeURIComponent(grants.cursor)}">Next page</a></p>`
+    ? `<a href="${PATH}?cursor=${encodeURIComponent(grants.cursor)}">Next page</a>`
     : '';
-  const first = cursor ? `<p><a href="${PATH}">First page</a></p>` : '';
-  return response(page(`<p>Signed in as ${escapeHtml(email)}</p>${list}${next}${first}`), 200, {
+  const first = cursor ? `<a href="${PATH}">First page</a>` : '';
+  const pages =
+    first || next
+      ? `<nav class="grant-pages" aria-label="Connection pages">${first}${next}</nav>`
+      : '';
+  const identity = `<dl class="identity"><div><dt>Signed in as</dt><dd><bdi>${escapeHtml(email)}</bdi></dd></div></dl>`;
+  return response(page(`${identity}${list}${pages}`), 200, {
     'Set-Cookie': `${cookieName(url)}=${nonce}; Path=/; Max-Age=600; HttpOnly; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}`,
   });
 }
@@ -132,7 +122,9 @@ export async function handleConnections(req: Request, oauth: OAuthHelpers, email
   try {
     if (req.method === 'GET') return await listConnections(req, url, oauth, email);
     if (req.method !== 'POST')
-      return response(page('<p>Method not allowed.</p>'), 405, { Allow: 'GET, POST' });
+      return response(page('<p class="notice">Method not allowed.</p>'), 405, {
+        Allow: 'GET, POST',
+      });
 
     const nonce = browserNonce(req, url);
     if (!nonce || req.headers.get('Origin') !== url.origin)

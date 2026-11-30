@@ -391,6 +391,26 @@ it('enforces independently granted read and write scopes on the same MCP endpoin
   expect((await rpc('invalid-local-token', { name: 'list_accounts' })).status).toBe(401);
 });
 
+it('shows the receiving host and connects a confidential client with an HTTPS callback', async () => {
+  const email = 'hosted-connector@example.test';
+  const app = await registerApp(
+    base,
+    'Claude',
+    'https://claude.ai/api/mcp/auth_callback',
+    'client_secret_post',
+  );
+  expect(typeof app.clientInformation.client_secret).toBe('string');
+  const consent = await startConsent(app, email);
+  expect(consent.page.document.textContent).toContain('claude.ai');
+
+  // The client takes the code from the redirect header. No request goes to the callback host.
+  const tokens = await consent.exchange(await consent.approve(email, [read, write]));
+  const client = await clientFor(tokens.access_token);
+  expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
+    expect.arrayContaining(['list_accounts', 'record_expense']),
+  );
+});
+
 it('refuses approval when the browser switches accounts between seeing and submitting consent', async () => {
   const consent = await startConsent(readerApp, 'previous@example.test');
   const reply = await consent.approve('current@example.test', [read]);

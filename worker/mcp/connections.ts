@@ -2,7 +2,7 @@ import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provi
 import { readBody } from '../http';
 import { connectionDocument, escapeHtml } from './connection-document';
 import { grantUserId } from './consent-account';
-import { permissions } from './scopes';
+import { grantLabels } from './scopes';
 
 const PATH = '/oauth/authorize/connections';
 const PAGE_SIZE = 20;
@@ -88,9 +88,7 @@ async function listConnections(req: Request, url: URL, oauth: OAuthHelpers, emai
   ]);
   const items = grants.items.map((grant) => {
     const name = escapeHtml(displayName(grant));
-    const scopes = permissions
-      .filter(({ scope }) => grant.scope.includes(scope))
-      .map(({ name }) => name);
+    const scopes = grantLabels(grant.scope);
     return `<li class="grant"><div><h2><bdi>${name}</bdi></h2><p>${scopes.join(' · ') || 'No ledger permissions'}</p></div>
 <form method="post" action="${PATH}">
 <input type="hidden" name="grantId" value="${escapeHtml(grant.id)}">

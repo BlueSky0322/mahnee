@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InvalidGrantError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { getByLabelText } from '@testing-library/dom';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { DEFAULT_CATEGORIES } from '../../shared/categories';
 import { ledgerToolCases } from './mcp-ledger-cases';
@@ -362,22 +363,74 @@ function rpc(
   });
 }
 
-it('enforces independently granted read and write scopes on the same MCP endpoint', async () => {
+it('grants the tools chosen on the consent form and describes the resulting connection', async () => {
+  const labels = ['View finances', 'Add expenses', 'Manage ledger'];
+  const viewScopes = ['budgets:read', read];
+  const manageScopes = [
+    'accounts:manage',
+    'balances:adjust',
+    'budgets:write',
+    'transactions:manage',
+  ];
+  const requested = [...viewScopes, write, ...manageScopes, 'statements:import'];
+  async function select(email: string, selected?: string[]) {
+    const consent = await startConsent(writerApp, email, requested);
+    const fields = hiddenFields(consent.form);
+    expect(consent.form.querySelectorAll('input[type=checkbox]')).toHaveLength(labels.length);
+    const boxes = labels.map((label) => getByLabelText<HTMLInputElement>(consent.form, label));
+    expect(boxes.map((box) => box.checked)).toEqual([true, false, false]);
+    for (const [index, box] of boxes.entries()) {
+      if (selected) box.checked = selected.includes(labels[index]);
+      if (box.checked) fields.append(box.name, box.value);
+    }
+    const allow = consent.form.querySelector<HTMLButtonElement>('button[value="approve"]')!;
+    fields.set(allow.name, allow.value);
+    const token = await consent.exchange(await submit(consent.page, consent.form, email, fields));
+    const client = await clientFor(token.access_token);
+    const tools = (await client.listTools()).tools.map(({ name }) => name).sort();
+    return { token, tools };
+  }
+
+  const view = await select('view-consent@example.test');
+  expect(view.token.scope?.split(' ').sort()).toEqual(viewScopes);
+  expect(view.tools).toEqual([
+    'get_month_summary',
+    'get_spending_history',
+    'list_accounts',
+    'list_budgets',
+    'list_categories',
+    'search_transactions',
+  ]);
+  const expenses = await select('expense-consent@example.test', ['Add expenses']);
+  expect(expenses.token.scope).toBe(write);
+  expect(expenses.tools).toEqual(['record_expense']);
+  const manager = await select('manage-consent@example.test', ['Manage ledger']);
+  expect(manager.token.scope?.split(' ').sort()).toEqual(manageScopes);
+  expect(manager.tools).toHaveLength(11);
+  for (const name of ['list_accounts', 'list_budgets', 'record_expense', 'import_transactions']) {
+    expect((await rpc(manager.token.access_token, { name })).status).toBe(403);
+  }
+  const viewAndManage = await select('view-manage-consent@example.test', [
+    'View finances',
+    'Manage ledger',
+  ]);
+  expect(viewAndManage.tools).toEqual(
+    [...view.tools, ...manager.tools, 'import_transactions'].sort(),
+  );
+
+  const owner = 'all-consent@example.test';
+  const all = await select(owner, labels);
+  expect(all.tools).toEqual([...viewAndManage.tools, 'record_expense'].sort());
+  const page = await openPage(new URL('/oauth/authorize/connections', base), owner);
+  expect(page.document.querySelector('li p')?.textContent).toBe(
+    'View finances · Add expenses · Manage ledger',
+  );
+});
+
+it('honors legacy granular consent and refuses tools outside those grants', async () => {
   const owner = 'selected-scopes@example.test';
   await seed(owner, [account(wallet, 'Wallet', 4000)]);
   const consent = await startConsent(writerApp, owner);
-  expect(consent.form.querySelector<HTMLInputElement>(`input[value="${read}"]`)?.checked).toBe(
-    true,
-  );
-  expect(consent.form.querySelector<HTMLInputElement>(`input[value="${write}"]`)?.checked).toBe(
-    false,
-  );
-  expect(
-    Array.from(
-      consent.form.querySelectorAll<HTMLInputElement>('input[name=scope]:checked'),
-      (input) => input.value,
-    ),
-  ).toEqual([read]);
   expect((await consent.approve(owner, ['statements:import'])).status).toBe(400);
   const writeGrant = await consent.exchange(await consent.approve(owner, [write]));
   expect(writeGrant.scope).toBe(write);
@@ -469,6 +522,7 @@ it('keeps read-only access on refresh, lists connections by owner, and revokes t
   const connections = new URL('/oauth/authorize/connections', base);
   const page = await openPage(connections, owner);
   expect(page.document.textContent).toContain('Ledger reader');
+  expect(page.document.querySelector('li p')?.textContent).toBe('Read ledger');
   const form = page.document.querySelector('form')!;
   expect((await openPage(connections, neighbor)).document.querySelector('form')).toBeNull();
   const missing = hiddenFields(form);

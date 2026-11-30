@@ -15,7 +15,7 @@ import {
 } from './consent-account';
 import { handleConnections } from './connections';
 import { consentPage, problem } from './consent-page';
-import { IMPORT_SCOPE, READ_SCOPE, SCOPES } from './scopes';
+import { IMPORT_SCOPE, READ_SCOPE, SCOPES, scopesForGroups } from './scopes';
 import { mcpHandler } from './server';
 
 export interface GrantProps {
@@ -78,7 +78,10 @@ async function answerConsent(req: Request, env: OAuthEnv, oauth: OAuthHelpers, e
     return new Response(null, { status: 302, headers });
   }
   if (decision !== 'approve') return problem(400, 'Choose Allow or Deny.');
-  const scope = [...new Set(form.getAll('scope'))];
+  // A consent form opened before this release can still submit individual scopes.
+  const scope = form.has('permission')
+    ? scopesForGroups(form.getAll('permission'))
+    : [...new Set(form.getAll('scope'))];
   if (!scope.length || !scope.every((s) => SCOPES.includes(s))) {
     return problem(400, 'Select at least one permission to continue.');
   }

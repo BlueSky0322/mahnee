@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-11-30
 
+- Fixed: a settings save still on its way when the app closes no longer shows its theme, accent or message in the app opened next [#88]
 - Fixed: each day's total lines up with the amounts under it, and every amount in Activity, an account's page, Scheduled and Home says its currency, the main one too [#87]
 
 ## 2026-11-27
@@ -151,6 +152,7 @@ For agents:
 
 - Added: working rules for branches, commits and pull requests, checked by hooks and CI [#1]
 
+[#88]: https://github.com/BlueSky0322/mahnee/pull/88
 [#87]: https://github.com/BlueSky0322/mahnee/pull/87
 [#86]: https://github.com/BlueSky0322/mahnee/pull/86
 [#1]: https://github.com/BlueSky0322/mahnee/pull/1

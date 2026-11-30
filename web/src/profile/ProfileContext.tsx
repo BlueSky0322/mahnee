@@ -235,6 +235,23 @@ const subscribeSaving = (listener: () => void) => {
 export const useSettingsSaving = () =>
   useSyncExternalStore(subscribeSaving, () => settingsOnTheirWay);
 
+/**
+ * The profile's saves under way, whichever app opened them: kept on the device, sent, or
+ * both. Closing the app lets them finish for their own account, and `profileSettled` waits
+ * for them, as signing out or a test closing the app does.
+ */
+const underWay = new Set<Promise<unknown>>();
+function underway<T>(work: Promise<T>): Promise<T> {
+  underWay.add(work);
+  const done = () => void underWay.delete(work);
+  void work.then(done, done);
+  return work;
+}
+/** Resolves once no profile save is under way, including any one they set going */
+export async function profileSettled(): Promise<void> {
+  while (underWay.size > 0) await Promise.allSettled([...underWay]);
+}
+
 /** One field of the profile as shown: the name, or a setting */
 const valueOf = (profile: Profile, field: string): unknown =>
   field === 'displayName'
@@ -638,7 +655,18 @@ export function ProfileProvider({
 
   const profileRef = useRef(profile);
   profileRef.current = profile;
+  // Once this app has closed (signing out, another account), a save it started still
+  // finishes for its own account, but its answer is never shown: the profile on screen
+  // then may be the next app's
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
   const replace = useCallback((next: Profile) => {
+    if (closed.current) return;
     profileRef.current = next;
     queryClient.setQueryData(ME_KEY, next);
   }, []);
@@ -744,7 +772,9 @@ export function ProfileProvider({
           replace(withPatch(saved, left));
         }
       } catch (err) {
-        if (cacheUser() === email) showError(err, 'Could not check pending settings');
+        if (!closed.current && cacheUser() === email) {
+          showError(err, 'Could not check pending settings');
+        }
       }
     },
     [change, readWaiting, replace],
@@ -761,11 +791,11 @@ export function ProfileProvider({
   const refusedFields = useRef(new Set<string>());
   sendUnsent.current = () => {
     const email = cacheUser();
-    if (email == null) return Promise.resolve();
+    if (email == null || closed.current) return Promise.resolve();
     sendAgain.current = true;
     if (sending.current) return sendingNow.current;
     sending.current = true;
-    sendingNow.current = sendAll(email);
+    sendingNow.current = underway(sendAll(email));
     return sendingNow.current;
   };
   const sendAll = async (email: string) => {
@@ -799,8 +829,10 @@ export function ProfileProvider({
                 }
                 await settleUnsent(email, unsent, patch);
                 fieldsOf(patch).forEach((field) => refusedFields.current.add(field));
-                showError(err, 'Could not save your settings');
-                void queryClient.invalidateQueries({ queryKey: ME_KEY });
+                if (!closed.current) {
+                  showError(err, 'Could not save your settings');
+                  void queryClient.invalidateQueries({ queryKey: ME_KEY });
+                }
                 return true;
               }
               keepCopy(saved);
@@ -819,7 +851,9 @@ export function ProfileProvider({
         });
       }
     } catch (err) {
-      if (cacheUser() === email) showError(err, 'Could not check pending settings');
+      if (!closed.current && cacheUser() === email) {
+        showError(err, 'Could not check pending settings');
+      }
     } finally {
       sending.current = false;
     }
@@ -930,7 +964,7 @@ export function ProfileProvider({
 
   /** Says how a batch's save went, in the one message for it */
   const say = useCallback((outcome: Outcome, patch: ProfilePatch) => {
-    if (outcome.kind === 'said') return;
+    if (outcome.kind === 'said' || closed.current) return;
     if (outcome.kind === 'failed') {
       const { again, edits } = outcome;
       const fields = fieldsOf(again);
@@ -1109,7 +1143,7 @@ export function ProfileProvider({
         patch = patchOf(changed, (f) => valueOf(shown, f));
         const before = patchOf(changed, (f) => b.before.get(f));
         const outcome = await sendBatch(b, patch, before);
-        if (outcome.kind === 'waiting') {
+        if (outcome.kind === 'waiting' && !closed.current) {
           clearTimeout(resendTimer.current);
           resendTimer.current = setTimeout(() => void sendUnsent.current(), SETTINGS_RESEND_MS);
         }
@@ -1134,6 +1168,7 @@ export function ProfileProvider({
         b.done.forEach((resolve) => resolve());
       }
     })();
+    void underway(work);
     const all = Promise.all([flushing.current, work]).then(() => undefined);
     flushing.current = all;
     return all;
@@ -1176,24 +1211,26 @@ export function ProfileProvider({
       b.edits.set(f, editCount.current);
     }
     replace(withPatch(current, patch));
-    b.writes = b.writes.then(async () => {
-      try {
-        const fresh = fields.filter((f) => !b.looked.has(f));
-        if (fresh.length > 0) {
-          const waiting = await readWaiting(email).catch(() => null);
-          const waited = waiting == null ? [] : fieldsOf(waiting.patch);
-          for (const f of fresh) {
-            b.looked.add(f);
-            if (waited.includes(f)) b.waitedBefore.add(f);
+    b.writes = underway(
+      b.writes.then(async () => {
+        try {
+          const fresh = fields.filter((f) => !b.looked.has(f));
+          if (fresh.length > 0) {
+            const waiting = await readWaiting(email).catch(() => null);
+            const waited = waiting == null ? [] : fieldsOf(waiting.patch);
+            for (const f of fresh) {
+              b.looked.add(f);
+              if (waited.includes(f)) b.waitedBefore.add(f);
+            }
           }
+          const edit = await keepUnsent(email, patch);
+          knownPending.current = email;
+          b.kept = b.kept == null ? edit : merged(b.kept, edit);
+        } catch {
+          b.unkept = true;
         }
-        const edit = await keepUnsent(email, patch);
-        knownPending.current = email;
-        b.kept = b.kept == null ? edit : merged(b.kept, edit);
-      } catch {
-        b.unkept = true;
-      }
-    });
+      }),
+    );
     const saving = new Promise<void>((resolve) => b.done.push(resolve));
     void track(saving).catch(() => {});
     clearTimeout(quietTimer.current);

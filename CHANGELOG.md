@@ -17,6 +17,7 @@ For agents:
 - Changed: on a phone, New entry takes the note in the card, and Date, Repeat and Payee are one row of three that each open a sheet, with nothing folded on short phones [#90]
 - Changed: on a phone, For shows every category as a tile and opens its subcategories in place under it, where a new one is named in a full-width field [#90]
 - Fixed: on a phone, scrolling the category list no longer brings up the keyboard, and Add's sheets stay whole once the keyboard closes [#90]
+- Changed: Claude and Codex show the receiving app and ledger permissions on a connection screen styled like Mahnee Settings [#89]
 - Fixed: a settings save still on its way when the app closes no longer shows its theme, accent or message in the app opened next [#88]
 - Fixed: each day's total lines up with the amounts under it, and every amount in Activity, an account's page, Scheduled and Home says its currency, the main one too [#87]
 
@@ -234,3 +235,4 @@ For agents:
 [#84]: https://github.com/BlueSky0322/mahnee/pull/84
 [#85]: https://github.com/BlueSky0322/mahnee/pull/85
 [#81]: https://github.com/BlueSky0322/mahnee/pull/81
+[#89]: https://github.com/BlueSky0322/mahnee/pull/89

@@ -15,7 +15,6 @@ const { JSDOM } = createRequire(import.meta.url)('jsdom') as {
 };
 export const read = 'ledger:read';
 export const write = 'ledger:write';
-const redirectUri = 'http://127.0.0.1:48711/callback';
 
 export async function openPage(url: URL, email: string) {
   const response = await fetch(url, { headers: { 'X-Dev-User': email }, redirect: 'manual' });
@@ -54,7 +53,12 @@ export function hiddenFields(form: HTMLFormElement) {
   return fields;
 }
 
-export async function registerApp(base: string, name: string) {
+export async function registerApp(
+  base: string,
+  name: string,
+  redirectUri = 'http://127.0.0.1:48711/callback',
+  tokenEndpointAuthMethod: 'none' | 'client_secret_post' = 'none',
+) {
   const resource = new URL('/api/mcp', base);
   const {
     authorizationServerUrl,
@@ -70,17 +74,17 @@ export async function registerApp(base: string, name: string) {
       redirect_uris: [redirectUri],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      token_endpoint_auth_method: 'none',
+      token_endpoint_auth_method: tokenEndpointAuthMethod,
     },
     scope: [read, write].join(' '),
   });
-  return { resource, authorizationServerUrl, metadata, clientInformation };
+  return { resource, authorizationServerUrl, metadata, clientInformation, redirectUri };
 }
 
 export type RegisteredApp = Awaited<ReturnType<typeof registerApp>>;
 
 export async function startConsent(app: RegisteredApp, email: string, requested = [read, write]) {
-  const { resource, authorizationServerUrl, metadata, clientInformation } = app;
+  const { resource, authorizationServerUrl, metadata, clientInformation, redirectUri } = app;
   const state = crypto.randomUUID();
   const { authorizationUrl, codeVerifier } = await startAuthorization(authorizationServerUrl, {
     metadata,

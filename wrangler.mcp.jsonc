@@ -5,6 +5,7 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   "preview_urls": false,
+  "assets": { "directory": "./worker/mcp/assets" },
   "placement": { "mode": "smart" },
   "vars": {
     "MAHNEE_MCP_MANAGED": "BlueSky0322/mahnee:mcp-v1",

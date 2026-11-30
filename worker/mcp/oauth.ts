@@ -14,7 +14,8 @@ import {
   type ConsentIdentityEnv,
 } from './consent-account';
 import { handleConnections } from './connections';
-import { READ_SCOPE, SCOPES, WRITE_SCOPE } from './scopes';
+import { consentPage, problem } from './consent-page';
+import { SCOPES } from './scopes';
 import { mcpHandler } from './server';
 
 export interface GrantProps {
@@ -34,32 +35,6 @@ const REGISTER = '/oauth/register';
 const TOKEN = '/oauth/token';
 const MAX_FORM_BYTES = 16 * 1024;
 const REGISTRATION_TTL = 90 * 24 * 60 * 60;
-const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-function page(status: number, body: string, headers = new Headers()) {
-  headers.set('Content-Type', 'text/html; charset=utf-8');
-  headers.set('Cache-Control', 'private, no-store');
-  headers.set('Referrer-Policy', 'same-origin');
-  headers.set('X-Frame-Options', 'DENY');
-  headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set(
-    'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
-  );
-  return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect to Mahnee</title><style>
-    :root { color-scheme: light dark; font: 1rem/1.55 system-ui, sans-serif }
-    body { margin: 0; padding: 3rem 1rem } main { max-width: 30rem; margin: auto; overflow-wrap: anywhere }
-    h1 { font-size: 1.6rem; line-height: 1.2 } dt { margin-top: .5rem; font-weight: 600 } dd { margin: 0 }
-    fieldset { margin: 1.5rem 0; border-radius: .5rem } label { display: block; padding: .65rem 0; cursor: pointer }
-    small { display: block; margin-left: 1.5rem } button { padding: .6rem 1.2rem; margin-right: .5rem; font: inherit; cursor: pointer }
-  </style></head><body><main>${body}</main></body></html>`,
-    { status, headers },
-  );
-}
-
-const problem = (status: number, message: string) =>
-  page(status, `<h1>Unable to connect to Mahnee</h1><p>${escape(message)}</p>`);
 
 // The provider binds the handle to this browser. Also bind it to the account that saw the
 // form so changing Access accounts in another tab can't approve access to a different ledger.
@@ -80,19 +55,7 @@ async function showConsent(
   await env.OAUTH_KV.put(await consentKey(consent.handle, email), details.clientName, {
     expirationTtl: 600,
   });
-  return page(
-    200,
-    `<h1>Allow ${escape(details.clientName)} to use Mahnee?</h1>
-    <dl><dt>Signed in as</dt><dd>${escape(email)}</dd><dt>Access goes to</dt><dd>${escape(details.redirectHost)}</dd></dl>
-    <p>This app supplied its own name. Approve only if you started connecting it.</p>
-    ${details.redirectIsLoopback ? '<p>This sends access to an app on your computer.</p>' : ''}
-    <form method="post" action="/oauth/authorize"><input type="hidden" name="handle" value="${escape(consent.handle)}">
-    <fieldset><legend>Choose what this app can do</legend>
-    <label><input type="checkbox" name="scope" value="${READ_SCOPE}" checked> Read ledger<small>See accounts, balances, categories, transactions and monthly summaries.</small></label>
-    <label><input type="checkbox" name="scope" value="${WRITE_SCOPE}"> Add expenses<small>Record expenses in your ledger. Each one changes your account balance.</small></label>
-    </fieldset><button name="decision" value="deny">Deny</button><button name="decision" value="approve">Allow</button></form>`,
-    consent.headers,
-  );
+  return consentPage(details, email, consent.handle, consent.headers);
 }
 
 async function answerConsent(req: Request, env: OAuthEnv, oauth: OAuthHelpers, email: string) {

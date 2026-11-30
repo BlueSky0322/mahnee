@@ -9,12 +9,15 @@ import {
   addButton,
   addForm,
   addSaveButton,
+  closeDay,
   fakeServer,
+  openDay,
   reloadApp,
   renderApp,
   settle,
   setupAppTests,
   typeAmount,
+  typePayee,
 } from '../../testing/app';
 import { pick } from '../../testing/pick';
 
@@ -329,8 +332,8 @@ describe('Add in another currency', () => {
     const { user, form: opened } = await openAdd();
     const form = await inCurrency(user, opened, 'THB');
     await typeAmount(form, '120');
-    await user.click(form.getByRole('button', { name: /^Today/ }));
-    fireEvent.change(form.getByLabelText('Date'), { target: { value: '2026-11-12' } });
+    fireEvent.change(await openDay(form), { target: { value: '2026-11-12' } });
+    await closeDay();
     expect(
       await form.findByRole('button', {
         name: "about RM 15.30 at today's rate, saved at the rate of Nov 12",
@@ -478,8 +481,8 @@ describe('Add in another currency', () => {
     const { user, form: opened } = await openAdd();
     const form = await inCurrency(user, opened, 'THB');
     await typeAmount(form, '120');
-    await user.click(form.getByRole('button', { name: /^Today/ }));
-    fireEvent.change(form.getByLabelText('Date'), { target: { value: '2026-11-12' } });
+    fireEvent.change(await openDay(form), { target: { value: '2026-11-12' } });
+    await closeDay();
     expect(
       await form.findByText('Conversion pending: converted at the rate of Nov 12 once online'),
     ).toBeTruthy();
@@ -542,10 +545,7 @@ describe('an entry waiting for a rate, offline', () => {
     const { user, form: opened } = await openAdd();
     const form = await inCurrency(user, opened, 'THB');
     await typeAmount(form, '120');
-    // On a short phone the payee folds under Details
-    const details = form.queryByRole('button', { name: /^Details/ });
-    if (details?.getAttribute('aria-expanded') === 'false') await user.click(details);
-    await user.type(form.getByLabelText('Payee'), 'Night market');
+    await typePayee(form, 'Night market');
     await form.findByText(/^Conversion pending/);
     await user.click(addSaveButton(form));
     await waitFor(() =>
@@ -781,8 +781,8 @@ describe.each(['Pacific/Kiritimati', 'Pacific/Auckland'])('rate days in %s', (zo
     const { user, form: opened } = await openAdd();
     const form = await inCurrency(user, opened, 'THB');
     await typeAmount(form, '120');
-    await user.click(form.getByRole('button', { name: /^Today/ }));
-    fireEvent.change(form.getByLabelText('Date'), { target: { value: '2026-11-12' } });
+    fireEvent.change(await openDay(form), { target: { value: '2026-11-12' } });
+    await closeDay();
     expect(
       await form.findByRole('button', {
         name: "about RM 15.30 at today's rate, saved at the rate of Nov 12",

@@ -12,6 +12,12 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-11-30
+
+- Changed: on a phone, New entry takes the note in the card, and Date, Repeat and Payee are one row of three that each open a sheet, with nothing folded on short phones [#?]
+- Changed: on a phone, For shows every category as a tile, opens one to pick or add a subcategory, and names a new one in a full-width field [#?]
+- Fixed: on a phone, scrolling the category list no longer brings up the keyboard, and Add's sheets stay whole once the keyboard closes [#?]
+
 ## 2026-11-27
 
 - Changed: **Breaking:** reconnect MCP clients at `/api/mcp` and choose read or expense-writing permission during sign-in [#85]

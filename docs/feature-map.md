@@ -76,7 +76,7 @@ currencies keeps the list Add offers (see Other currencies). Adding entries
 ("Last used", or one of the accounts in use, picked from a list; one archived since reads
 as Last used), Suggest as you type (Add's payee field offers the payees used before, from
 `GET /api/payee-categories`, each once, the latest writing first, at most 200; notes aren't
-listed, Add has no note field) and Ask for a time (see Transactions). Look and start
+listed) and Ask for a time (see Transactions). Look and start
 (`?settings=look`): Theme (Light, Dark, "Match phone", "Match device" on a computer),
 Accent (Cobalt, Green, Plum, Rust, Graphite), Expenses and income (spending in ink or red
 wherever entries are listed; income always green), Home shows (Essentials or Everything,
@@ -669,23 +669,41 @@ set to use (`defaultAccountId`) while it's running, else the one used last on th
 ("last used"), else the first; the category picked, else the kind's used last, else its
 first. For a transfer From and To with their balances (To is the account moved to last,
 never the one it comes from). The five recent categories of the kind are chips, newest
-first, topped up with its top-level ones in order. The Payee field fills the payee; Note,
-beside Today and Repeat, opens a field for the note (and with one typed, goes back to it
-rather than hiding it). On a short phone (under 768px wide and 800px tall or less,
-`useIsMobile` and `useIsShort`, decided as Add opens so the browser's bars or the keyboard
-never unfold or fold it while typing; tablets never fold) the payee, chips, Today, Repeat
-and Note fold under Details, which says what they hold, so the amount, From and For, the
-keypad and Save show together; a day that can't be saved keeps Details open, said on the
-day. A computer's
+first, topped up with its top-level ones in order. On tablets and computers the Payee
+field fills the payee, in the card under From and For; Note, beside Today and Repeat, opens
+a field for the note (and with one typed, goes back to it rather than hiding it). On a
+phone (under 768px wide, `useIsMobile`, decided as Add opens) the card's third row is the
+Note, typed in place, and under the chips Date, Repeat and Payee are one card of three,
+each saying what it holds ("Today, 8:12 PM" or "Pick a day", "Never", "Optional") and
+opening its own sheet over Add, which Back, Esc or the scrim closes first: Date (the
+phone's own day and time fields, and why a day can't be saved), Repeat (Never, Monthly,
+Weekly) and Payee (its field, with the keyboard up and Done to go back, and with Suggest as
+you type on, the payees used before that hold what's typed, the latest first, one tapped
+to fill it). On a short phone (also 800px tall or less, `useIsShort`, decided as Add opens
+so the browser's bars or the keyboard never change it while typing; tablets never) the
+chips are left to For's list, whose Recent comes first, so the amount, From and For, the
+note, the row of three, the keypad and Save show together. A saved entry gives a short
+vibration on a phone that has one. A computer's
 currency and figure are one field, with the hint ("Type an amount. Sums work: 8+4.5") under
 it and Save reading Save until there's an amount.
 Today opens the day (2000 up to today, in the person's own time zone; a day left as Today
 follows the clock); Repeat sets it to repeat monthly or weekly from that day. Save says what
 it will do ("Save RM 12.50", "Move RM 12.50") or why it can't ("Type an amount", "The total
 is below zero", "Up to 10,000,000", "Pick a day from 2000 up to today"), and does nothing
-until it can. For opens the category list (a sheet over Add on phones, which keeps Recent
-under what's typed; on computers the For row takes the typing and the list opens under the
-fields, what Enter takes marked with its key): Recent, then the rest, or what's typed found
+until it can. For opens the category list (a sheet over Add on phones and tablets, which
+keeps Recent under what's typed; on computers the For row takes the typing and the list
+opens under the fields, what Enter takes marked with its key): Recent, then the rest. A
+phone's sheet browses instead: every top-level category of the kind as a tile, three across
+(its colour, its whole name, how many subcategories it holds; the one chosen, or holding
+it, marked), the subcategories used lately in a short row above, and New category. A tile
+with subcategories opens them in the sheet with a short slide (none with reduced motion):
+Use <it>, each subcategory, New subcategory; Back, or the Categories chevron, goes up a level
+before the sheet closes. New category and New subcategory name it in a full-width field (no
+zoom, 40 characters, "12 of 40", Add and Cancel, Done adds), saying in full why a name or a
+place can't be had (already a category, archived, a parent's 50, the 200 in all); the one
+added is chosen. The phone's search waits for a tap (no keyboard until asked), stays at the
+top as the list scrolls, and narrows the sheet in place, what's found first; dragging the
+list puts the keyboard away. Every list, typed into, shows what's typed found
 by name, or made new: under the category the
 payee was last filed in ("Tealive was in Food", from `GET /api/payee-categories`), as its
 own category, or under another picked; one with no room under it, a name an archived one
@@ -698,8 +716,9 @@ closes Add with nothing kept ("Draft discarded", with Undo); the close icon read
 draft and close" (else "Close"), a computer's Cancel "Keep draft". A transfer with one
 account says "Add another account to move money to" with Add account, which opens Add
 account over Add; the account made becomes To, the rest as typed. With "start with the category" (D9, `startWith`), Add opens on the category list.
-With Suggest as you type on, the payee field lists the payees used before (Settings ›
-Adding entries). With Ask for a time on (owner decision D20, `askForTime`), the day reads
+With Suggest as you type on, the payee field (a phone's Payee sheet) lists the payees used
+before (Settings › Adding entries). A payee picked after the category still gives For's
+list its hint, when For is opened again to make a new category. With Ask for a time on (owner decision D20, `askForTime`), the day reads
 "Today, 8:12 PM": the time Add opened, changeable under it ("Time"), saved as it's shown.
 An entry's time (`time`, "08:12" on the person's clock, or none) shows after its line
 ("Food · Wallet · 8:12 PM", the register's day "Nov 10, 8:12 PM", the open entry's day),
@@ -742,7 +761,10 @@ Add could have made, and its ids checked against the accounts and categories as 
 
 - UI: [components/entry/AddEntry.tsx](../web/src/components/entry/AddEntry.tsx) (Add,
   its keypad and pickers), [CategoryPicker.tsx](../web/src/components/entry/CategoryPicker.tsx)
-  (finding or making the category), [add-text.ts](../web/src/components/entry/add-text.ts)
+  (finding or making the category; a phone's tiles, levels and naming),
+  [hooks/useKeyboardSettle.ts](../web/src/hooks/useKeyboardSettle.ts) (a phone's Add put
+  back in place under its sheets once the keyboard goes, and a drag putting it away),
+  [add-text.ts](../web/src/components/entry/add-text.ts)
   (Save's words, the recent chips, the payee's hint);
   [components/entry/EntrySheet.tsx](../web/src/components/entry/EntrySheet.tsx)
   (changing one, and Delete),
@@ -816,6 +838,19 @@ things gone, another person; Add account from a one-account transfer;
 a new category from the payee's hint, its limits and the payees out of reach, sent first
 in one request, offline; start with the category; refusals by tapping and Enter; Add as a
 dialog so N and / do nothing more),
+[phone-entry.test.tsx](../web/src/components/entry/phone-entry.test.tsx) (a phone's note
+in the card; Date, Repeat and Payee rows, their sheets and values, Back closing each first,
+the payee's suggestions and hint after the category, a day refused, the whole draft, the
+vibration on Save; a short phone without chips; tablets and computers as before; the
+keyboard: no focus from opening or scrolling a sheet, a drag putting it away, Add's screen
+put back as it closes or a field is left),
+[category-picker.test.tsx](../web/src/components/entry/category-picker.test.tsx) (a
+phone's tiles for each kind, levels in and out with Back, a parent or a subcategory picked,
+recent subcategories, search in place, a new subcategory named in full and saved with the
+entry in one request, a new category and Cancel, every refusal in full, long names whole,
+the payee's hint; a tablet's list as before),
+[add-layout.test.tsx](../web/src/components/entry/add-layout.test.tsx) (the payee and note
+apart at each size, a short phone, the note kept through a resize),
 [Entry.test.tsx](../web/src/components/entry/Entry.test.tsx) (offline through a reload;
 the account page by day, placeholders, Load more,
 editing, spending to income, Delete and Undo, adding on an account's page, an archived

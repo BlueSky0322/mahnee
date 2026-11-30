@@ -95,13 +95,31 @@ async function openAdd(server: FakeServer, size: (typeof SIZES)[number]) {
   return addForm();
 }
 
-/** The payees Add's field suggests, or null when it names no list */
+/**
+ * The payees Add suggests, or null for none: listed under Used before in a phone's Payee
+ * sheet (open it first with showPayees), else in the list its field names
+ */
 function suggested(form: Within) {
+  const sheet = screen.queryByRole('dialog', { name: 'Payee' });
+  if (sheet != null) {
+    const used = within(sheet).queryByRole('group', { name: 'Used before' });
+    return used == null
+      ? null
+      : within(used)
+          .getAllByRole('button')
+          .map((b) => b.textContent);
+  }
   const field = form.getByLabelText<HTMLInputElement>('Payee');
   const listId = field.getAttribute('list');
   if (listId == null) return null;
   const list = document.getElementById(listId);
   return [...(list?.querySelectorAll('option') ?? [])].map((o) => o.value);
+}
+
+/** Opens a phone's Payee sheet, where the payees used before are listed; elsewhere nothing */
+async function showPayees(form: Within) {
+  const row = form.queryByRole('button', { name: /^Payee / });
+  if (row != null) await userEvent.setup().click(row);
 }
 
 /** How many times the app asked for the payees used before */
@@ -149,8 +167,10 @@ describe.each(SIZES)('Adding entries (%s)', (size) => {
     await reloadApp(server, '/?accounts', { size });
     await user.click(await addButton());
     const search = await screen.findByLabelText('Find or create a category');
-    // Opened and settled, the keyboard in its search (as AddEntry.test waits)
-    await waitFor(() => expect(document.activeElement).toBe(search));
+    // Opened and settled: a computer types into its search at once (as AddEntry.test
+    // waits); a phone shows every category with its keyboard down
+    if (size === 'desktop') await waitFor(() => expect(document.activeElement).toBe(search));
+    else expect(document.activeElement).not.toBe(search);
     await user.click(await screen.findByRole('button', { name: 'Transport' }));
     // The category picked, the keypad (or the Amount field) is next
     await waitFor(() => expect(screen.queryByLabelText('Find or create a category')).toBeNull());
@@ -265,6 +285,7 @@ describe('suggestions as you type', () => {
     renderApp(withAccounts(), '/', { size });
     await userEvent.setup().click(await addButton());
     const form = await addForm();
+    await showPayees(form);
     await waitFor(() => expect(suggested(form)).toEqual(['Kedai Runcit', 'Kopi Corner']));
   });
 
@@ -278,6 +299,7 @@ describe('suggestions as you type', () => {
       renderApp(server, '/', { size });
       await userEvent.setup().click(await addButton());
       const form = await addForm();
+      await showPayees(form);
       // The latest writing of it, once
       await waitFor(() => expect(suggested(form)).toEqual(['KOPI CORNER', 'Kedai Runcit']));
     },
@@ -289,6 +311,7 @@ describe('suggestions as you type', () => {
     await userEvent.setup().click(page.getByRole('switch', { name: 'Suggest as you type' }));
     await waitFor(() => expect(server.me.settings.suggestAsYouType).toBe(false));
     const form = await openAdd(server, size);
+    await showPayees(form);
     await settle();
     expect(suggested(form)).toBeNull();
     expect(payeeReads()).toBe(0);

@@ -4,11 +4,26 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ChangesBody, LedgerChange } from '@shared/api';
 import type { FakeServer, Within } from '../../testing/app';
-import { addButton, fakeServer, renderApp, resizeScreen, setupAppTests } from '../../testing/app';
+import {
+  addButton,
+  dayShown,
+  fakeServer,
+  openDay,
+  payeeShown,
+  pickDay,
+  pickRepeat,
+  renderApp,
+  repeatShown,
+  resizeScreen,
+  setupAppTests,
+  typeNote,
+  typePayee,
+} from '../../testing/app';
 
-// New entry keeps the payee and note separate.
-// On a short phone the payee, recent categories, the day, Repeat and the note fold under
-// Details, which says what they hold. The figures and names are made up.
+// New entry keeps the payee and note separate. On a phone the note is typed in the card
+// and the day, Repeat and the payee are a row of three; a short phone shows them all with
+// the keypad and Save, leaving the recent categories to For. Tablets and computers keep
+// Today, Repeat and Note under the card. The figures and names are made up.
 
 setupAppTests();
 
@@ -56,24 +71,18 @@ const added = () =>
   );
 
 describe('the payee and the note', () => {
-  test.each(['phone', 'desktop'] as const)(
+  test.each(['phone', 'tablet', 'desktop'] as const)(
     'the field for who was paid is labelled Payee, and the note is its own (%s)',
     async (size) => {
       renderApp(withWallet(), '/?accounts', { size });
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const form = await openAdd(user);
       expect(form.queryByLabelText('Payee or note')).toBeNull();
-      const payee = form.getByLabelText('Payee');
-      expect(payee.getAttribute('placeholder')).toBe('Optional');
-      await user.type(payee, 'Grab');
-      // The note is one tap away, folded until wanted
-      expect(form.queryByRole('textbox', { name: 'Note' })).toBeNull();
-      const noteButton = form.getByRole('button', { name: 'Note' });
-      expect(noteButton.getAttribute('aria-expanded')).toBe('false');
-      await user.click(noteButton);
-      await user.type(form.getByRole('textbox', { name: 'Note' }), 'to the airport');
-      if (size === 'phone') await tap(user, form, '18');
-      else await user.type(form.getByRole('textbox', { name: 'Amount' }), '18');
+      await typePayee(form, 'Grab');
+      await typeNote(form, 'to the airport');
+      expect(payeeShown(form)).toBe('Grab');
+      if (size === 'desktop') await user.type(form.getByRole('textbox', { name: 'Amount' }), '18');
+      else await tap(user, form, '18');
       await user.click(form.getByRole('button', { name: /^Save / }));
       await waitFor(() => expect(added()).toBeDefined());
       expect(added()!.transaction).toMatchObject({
@@ -86,7 +95,7 @@ describe('the payee and the note', () => {
 });
 
 describe('a short phone', () => {
-  test('Details folds the optional fields and keeps their values', async () => {
+  test('the note, day, Repeat and payee show with the keypad, and keep their values', async () => {
     renderApp(withWallet(), '/?accounts', { size: 'short-phone' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
@@ -95,45 +104,33 @@ describe('a short phone', () => {
     expect(form.getByRole('button', { name: /^For / })).toBeTruthy();
     expect(form.getByRole('group', { name: 'Keypad' })).toBeTruthy();
     expect(form.getByRole('button', { name: 'Type an amount' })).toBeTruthy();
-    // Folded: the payee, recent categories, the day and Repeat
-    expect(form.queryByLabelText('Payee')).toBeNull();
+    // Nothing folds: no Details, and the recent categories are For's to show
+    expect(form.queryByRole('button', { name: /^Details/ })).toBeNull();
     expect(form.queryByRole('radiogroup', { name: 'Recent categories' })).toBeNull();
-    expect(form.queryByRole('button', { name: 'Today' })).toBeNull();
-    const details = form.getByRole('button', { name: /^Details/ });
-    expect(details.getAttribute('aria-expanded')).toBe('false');
-    expect(details.textContent).toContain('Payee, day, repeat');
 
-    await user.click(details);
-    expect(details.getAttribute('aria-expanded')).toBe('true');
-    await user.type(form.getByLabelText('Payee'), 'Tealive');
-    expect(form.getByRole('radiogroup', { name: 'Recent categories' })).toBeTruthy();
-    await user.click(form.getByRole('button', { name: 'Repeat' }));
-    await user.click(form.getByRole('radio', { name: 'Monthly' }));
-    // Folded again, it says what it holds
-    await user.click(details);
-    expect(form.queryByLabelText('Payee')).toBeNull();
-    expect(details.textContent).toContain('Tealive');
-    expect(details.textContent).toContain('Monthly');
+    await typePayee(form, 'Tealive');
+    await pickRepeat(form, 'Monthly');
+    await typeNote(form, 'with Ana');
+    expect(payeeShown(form)).toBe('Tealive');
+    expect(repeatShown(form)).toBe('Monthly');
 
     await tap(user, form, '9');
     await user.click(form.getByRole('button', { name: /^Save / }));
     await waitFor(() => expect(added()).toBeDefined());
-    expect(added()!.transaction).toMatchObject({ amountCents: 900, payee: 'Tealive' });
+    expect(added()!.transaction).toMatchObject({
+      amountCents: 900,
+      payee: 'Tealive',
+      note: 'with Ana',
+    });
     expect(sentChanges().some((c) => c.op === 'addRecurring')).toBe(true);
   });
 
-  test('a day picked under Details is saved, and said on Details once folded', async () => {
+  test('a day picked is saved, and said on its row', async () => {
     renderApp(withWallet(), '/?accounts', { size: 'short-phone' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
-    const details = form.getByRole('button', { name: /^Details/ });
-    await user.click(details);
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = form.getByLabelText('Date');
-    await user.clear(day);
-    await user.type(day, '2026-08-17');
-    await user.click(details);
-    expect(details.textContent).toContain('Aug 17');
+    await pickDay(form, '2026-08-17');
+    expect(dayShown(form)).toMatch(/^Mon, (17 Aug|Aug 17)$/);
     await tap(user, form, '5');
     await user.click(form.getByRole('button', { name: /^Save / }));
     await waitFor(() => expect(added()).toBeDefined());
@@ -141,53 +138,48 @@ describe('a short phone', () => {
   });
 });
 
-describe('what Details folds, kept steady', () => {
-  test('a tablet on its side, short as it is, folds nothing', async () => {
+describe('what each size shows, kept steady', () => {
+  test('a tablet on its side, short as it is, keeps the payee in the card', async () => {
     renderApp(withWallet(), '/?accounts', { size: 'tablet-landscape' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     expect(form.queryByRole('button', { name: /^Details/ })).toBeNull();
     expect(form.getByLabelText('Payee')).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Note' })).toBeTruthy();
   });
 
-  test('the screen growing or shrinking (bars, the keyboard) never takes the payee away while typing', async () => {
+  test('the screen growing or shrinking (bars, the keyboard) never takes the note away while typing', async () => {
     renderApp(withWallet(), '/?accounts', { size: 'phone' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
-    const payee = form.getByLabelText('Payee');
-    await user.type(payee, 'Te');
+    const note = form.getByRole('textbox', { name: 'Note' });
+    await user.type(note, 'Te');
     resizeScreen('short-phone');
-    expect(form.getByLabelText('Payee')).toBe(payee);
-    expect(document.activeElement).toBe(payee);
-    await user.type(payee, 'alive');
-    expect(payee).toHaveProperty('value', 'Tealive');
+    expect(form.getByRole('textbox', { name: 'Note' })).toBe(note);
+    expect(document.activeElement).toBe(note);
+    await user.type(note, 'alive');
+    expect(note).toHaveProperty('value', 'Tealive');
   });
 
-  test('a day that can’t be saved opens Details and says so on the day', async () => {
+  test('a day that can’t be saved is said in its sheet, on its row and on Save', async () => {
     renderApp(withWallet(), '/?accounts', { size: 'short-phone' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
-    const details = form.getByRole('button', { name: /^Details/ });
-    await user.click(details);
-    await user.click(form.getByRole('button', { name: 'Today' }));
-    const day = form.getByLabelText('Date');
-    await user.clear(day);
-    await user.type(day, '1999-12-31');
-    await tap(user, form, '5');
-    // Folding it away leaves it open, the day said wrong where it's typed and on the row
-    await user.click(details);
-    expect(details.getAttribute('aria-expanded')).toBe('true');
-    const field = form.getByLabelText('Date');
+    const field = await openDay(form);
+    await user.clear(field);
+    await user.type(field, '1999-12-31');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       'Pick a day from 2000 up to today',
     );
-    expect(details.textContent).toContain('1999');
+    await user.click(screen.getByRole('button', { name: 'Entry' }));
+    expect(dayShown(form)).toBe('Pick a day');
+    await tap(user, form, '5');
     expect(form.getByRole('button', { name: 'Pick a day from 2000 up to today' })).toBeTruthy();
   });
 
-  test('Note puts the cursor in its field, and a note typed stays in view', async () => {
-    renderApp(withWallet(), '/?accounts', { size: 'phone' });
+  test('on a tablet, Note puts the cursor in its field, and a note typed stays in view', async () => {
+    renderApp(withWallet(), '/?accounts', { size: 'tablet' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     const noteButton = form.getByRole('button', { name: 'Note' });

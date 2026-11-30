@@ -15,6 +15,7 @@ For agents:
 ## 2026-11-30
 
 - Changed: on tablets and computers, New entry takes the note in the card too, and Payee sits beside Today and Repeat, opening the payees used before with a search [#94]
+- Changed: connecting Claude or Codex now offers three choices for viewing finances, adding expenses and managing the ledger [#93]
 - Changed: on a phone, For lists the categories on the left and what the one tapped holds on the right, so nothing moves and a tap on the left never picks [#91]
 - Changed: on a phone, New entry takes the note in the card, and Date, Repeat and Payee are one row of three that each open a sheet, with nothing folded on short phones [#90]
 - Changed: on a phone, For shows every category as a tile and opens its subcategories in place under it, where a new one is named in a full-width field [#90]
@@ -164,6 +165,7 @@ For agents:
 [#90]: https://github.com/BlueSky0322/mahnee/pull/90
 [#88]: https://github.com/BlueSky0322/mahnee/pull/88
 [#87]: https://github.com/BlueSky0322/mahnee/pull/87
+[#93]: https://github.com/BlueSky0322/mahnee/pull/93
 [#92]: https://github.com/BlueSky0322/mahnee/pull/92
 [#86]: https://github.com/BlueSky0322/mahnee/pull/86
 [#1]: https://github.com/BlueSky0322/mahnee/pull/1

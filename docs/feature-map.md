@@ -1844,16 +1844,19 @@ day), and the repeating cases in [worker/test/api.test.ts](../worker/test/api.te
 The dedicated Worker at `mahnee-mcp.shitty-app.workers.dev` accepts Streamable HTTP
 requests at `/api/mcp`. Cloudflare Access identifies the person on the consent page.
 Mahnee's OAuth grant binds the resulting client connection to that ledger and to the
-permissions the person selected. Each request registers only the granted tools.
-[Worker entry point](../worker/mcp/index.ts) · [Tool registration](../worker/mcp/server.ts).
+permissions the person selected. Consent offers three independent choices backed by eight
+OAuth scopes. Each request registers tools against the grant’s actual scopes, including
+for connections made before the choices were grouped. [Worker entry point](../worker/mcp/index.ts)
+· [Tool registration](../worker/mcp/server.ts) · [Scope mapping](../worker/mcp/scopes.ts).
 
-- Ledger reads include financial months, inclusive date ranges, category names and
-  zero-spend months. Budget reads have a separate permission. [Reports](../worker/mcp/reports.ts)
-  and [budget tools](../worker/mcp/budget-tools.ts).
-- Each new write permission is opt-in. Expense recording keeps its original receipt format.
-  Edits can check a revision at commit time. Statement import compares rows before saving
-  the batch, and balance adjustments are shown separately in account history.
-  [Tool permissions](../worker/mcp/scopes.ts) · [Shared write path](../worker/mcp/write.ts)
+- **View finances** starts selected and includes ledger and budget reads. Reports cover
+  financial months, inclusive date ranges, category names and zero-spend months.
+  [Reports](../worker/mcp/reports.ts) · [Budget tools](../worker/mcp/budget-tools.ts).
+- **Add expenses** records individual expenses. **Manage ledger** covers income, transfers,
+  edits, deletion, accounts, categories, balance corrections and budget limits. Statement
+  import needs both **Manage ledger** and **View finances** to compare rows before saving.
+  Edits can check a revision at commit time. Balance adjustments appear in account history.
+  [Shared write path](../worker/mcp/write.ts)
   · [Statement import](../worker/mcp/import-transactions.ts).
 
 - Connected apps at `/oauth/authorize/connections` lets the signed-in person inspect

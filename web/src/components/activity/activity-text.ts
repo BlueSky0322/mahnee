@@ -3,7 +3,7 @@ import type { TransactionKind } from '@shared/ledger';
 import { periodMonthOf, periodOf, shiftMonth } from '@shared/period';
 import { foldCase, isCalendarDay } from '@shared/search';
 import { clockText, fromDateInput, monthHeading, toDateInput } from '../../utils/date-input';
-import { currencySymbol, formatAmount, formatMoney } from '../../utils/money';
+import { currencySymbol, formatMoney } from '../../utils/money';
 import { categoryName } from '../common/category-name';
 import { scheduledNote } from '../common/scheduled-note';
 import { leavesOutCount } from '../common/typed-amount';
@@ -17,23 +17,22 @@ import { leavesOutCount } from '../common/typed-amount';
 /** How a list signs each kind */
 export const SIGNS: Record<TransactionKind, string> = { expense: '−', income: '+', transfer: '' };
 
-/** In a list, without the currency: "−7.25", "+3,250.00", a transfer's "75.00" */
+/** In a list, with the currency: "−RM 7.25", "+RM 3,250.00", a transfer's "RM 75.00" */
 export const listAmount = (t: Transaction, currency: string) =>
-  `${SIGNS[t.kind]}${formatAmount(t.amountCents, currency)}`;
+  `${SIGNS[t.kind]}${formatMoney(t.amountCents, currency)}`;
 
 /** What comes before a headline's figure: "−RM", "+RM", a transfer's "RM" */
 export const headlinePrefix = (kind: TransactionKind, currency: string) =>
   `${SIGNS[kind]}${currencySymbol(currency)}`;
 
-/** As an entry's headline, with the currency: "−RM 212.00", a transfer's "RM 75.00" */
-export const headlineAmount = (t: Transaction, currency: string) =>
-  `${SIGNS[t.kind]}${formatMoney(t.amountCents, currency)}`;
+/** As an entry's headline, as its list says it: "−RM 212.00", a transfer's "RM 75.00" */
+export const headlineAmount = listAmount;
 
-/** A day's total, what came in less what went out ("−11.85"); null for transfers alone */
+/** A day's total, what came in less what went out ("−RM 11.85"); null for transfers alone */
 export function dayTotal(day: SearchTotals, currency: string): string | null {
   if (day.spentCents === 0 && day.receivedCents === 0) return null;
   const net = day.receivedCents - day.spentCents;
-  return `${net < 0 ? '−' : net > 0 ? '+' : ''}${formatAmount(net, currency)}`;
+  return `${net < 0 ? '−' : net > 0 ? '+' : ''}${formatMoney(net, currency)}`;
 }
 
 // ---------- Days ----------

@@ -430,10 +430,10 @@ describe("an account's page", () => {
           .getAllByRole('button')
           .map((b) => b.getAttribute('aria-label'));
       expect(days.map(read)).toEqual([
-        ['Acme, Salary, +3,250.00', 'Kedai Ali, Food, −7.25'],
-        ['To Pocket, Transfer · top-up, −60.00'],
-        ['Transport, Transport, −13.20'],
-        ['From Pocket, Transfer, +15.00'],
+        ['Acme, Salary, +RM 3,250.00', 'Kedai Ali, Food, −RM 7.25'],
+        ['To Pocket, Transfer · top-up, −RM 60.00'],
+        ['Transport, Transport, −RM 13.20'],
+        ['From Pocket, Transfer, +RM 15.00'],
       ]);
     },
   );
@@ -509,7 +509,7 @@ describe("an account's page", () => {
     expect(await screen.findByRole('button', { name: /^Saver/ })).toBeTruthy();
     expect(await screen.findByText('Kedai Ali')).toBeTruthy();
     // An account's own search shows the money moved into it too
-    expect(await screen.findByRole('button', { name: /, 15\.00$/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /, RM 15\.00$/ })).toBeTruthy();
   });
 
   test.each(SIZES)(
@@ -539,9 +539,9 @@ describe("an account's page", () => {
       const last = (await shown()).at(-1)!;
       if (size === 'desktop') {
         // The first one spent: 1.00 out of nothing
-        expect(last).toEqual(['Oct 1', 'Food', 'Food', '−1.00', '−1.00']);
+        expect(last).toEqual(['Oct 1', 'Food', 'Food', '−RM 1.00', '−1.00']);
       } else {
-        expect(last[0]).toContain('−1.00');
+        expect(last[0]).toContain('−RM 1.00');
       }
     },
   );
@@ -550,7 +550,7 @@ describe("an account's page", () => {
     renderApp(withAccounts(), `/?account=${SAVER}`, { size });
     await userEvent
       .setup()
-      .click(await screen.findByRole('button', { name: 'Kedai Ali, Food, −7.25' }));
+      .click(await screen.findByRole('button', { name: 'Kedai Ali, Food, −RM 7.25' }));
     expect(await screen.findByRole('dialog', { name: 'Edit transaction' })).toBeTruthy();
     // Closed before the next test: an open sheet holds a history entry of its own
     await userEvent.setup().keyboard('{Escape}');
@@ -674,11 +674,11 @@ describe('the register on a computer', () => {
       'Balance afterNew',
     ]);
     expect(shown).toEqual([
-      ['Nov 9', 'Acme', 'Salary', '+3,250.00', '4,184.55'],
-      ['Nov 9', 'Kedai Ali', 'Food', '−7.25', '934.55'],
-      ['Nov 3', 'To Pocket', 'Transfer · top-up', '−60.00', '941.80'],
-      ['Oct 20', 'Transport', 'Transport', '−13.20', '1,001.80'],
-      ['Dec 30, 2025', 'From Pocket', 'Transfer', '+15.00', '1,015.00'],
+      ['Nov 9', 'Acme', 'Salary', '+RM 3,250.00', '4,184.55'],
+      ['Nov 9', 'Kedai Ali', 'Food', '−RM 7.25', '934.55'],
+      ['Nov 3', 'To Pocket', 'Transfer · top-up', '−RM 60.00', '941.80'],
+      ['Oct 20', 'Transport', 'Transport', '−RM 13.20', '1,001.80'],
+      ['Dec 30, 2025', 'From Pocket', 'Transfer', '+RM 15.00', '1,015.00'],
     ]);
   });
 
@@ -696,9 +696,9 @@ describe('the register on a computer', () => {
     // Today's, newest of all, before the server has answered
     await waitFor(async () =>
       expect((await register()).rows.slice(0, 3)).toEqual([
-        ['Nov 10', expect.any(String), expect.any(String), '−0.55', '4,184.00'],
-        ['Nov 9', 'Acme', 'Salary', '+3,250.00', '4,184.55'],
-        ['Nov 9', 'Kedai Ali', 'Food', '−7.25', '934.55'],
+        ['Nov 10', expect.any(String), expect.any(String), '−RM 0.55', '4,184.00'],
+        ['Nov 9', 'Acme', 'Salary', '+RM 3,250.00', '4,184.55'],
+        ['Nov 9', 'Kedai Ali', 'Food', '−RM 7.25', '934.55'],
       ]),
     );
     held.release();
@@ -720,7 +720,7 @@ describe('the register on a computer', () => {
     await waitFor(async () =>
       expect(await register()).toEqual({
         columns: ['Date', 'Payee or transfer', 'Category', 'Amount'],
-        rows: [['Nov 9', 'Kedai Ali', 'Food', '−7.25']],
+        rows: [['Nov 9', 'Kedai Ali', 'Food', '−RM 7.25']],
       }),
     );
     const asked = vi
@@ -750,7 +750,7 @@ describe('the register on a computer', () => {
     await user.click(picker.getByRole('radio', { name: 'Last month' }));
 
     await waitFor(async () =>
-      expect((await register()).rows).toEqual([['Oct 20', 'Transport', 'Transport', '−13.20']]),
+      expect((await register()).rows).toEqual([['Oct 20', 'Transport', 'Transport', '−RM 13.20']]),
     );
     expect(screen.getByRole('button', { name: 'Last month' })).toBeTruthy();
 

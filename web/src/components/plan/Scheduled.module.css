@@ -17,7 +17,9 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 4px 8px;
+  /* Inset by the card's border and its rows' padding, so the heading lines up with the
+     tiles and what it comes to with the amounts under it */
+  padding: 4px 17px 8px;
 }
 
 .groupTitle {
@@ -151,7 +153,8 @@
 }
 
 .deskCard .groupHead {
-  padding: 18px 20px 10px;
+  /* What the group comes to ends where the amounts do, before each row's chevron */
+  padding: 18px 56px 10px 20px;
 }
 
 .deskCard .rows {

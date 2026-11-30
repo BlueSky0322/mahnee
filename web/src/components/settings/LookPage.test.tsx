@@ -261,11 +261,11 @@ describe.each(SIZES)('Look and start (%s)', (size) => {
     await reloadApp(server, '/?activity&kind=all', { size });
     const results = within(await screen.findByRole('region', { name: 'Results' }));
     await waitFor(async () =>
-      expect(textColour(await results.findByText('−7.25'))).toBe(TOKENS.light['--neg']),
+      expect(textColour(await results.findByText('−RM 7.25'))).toBe(TOKENS.light['--neg']),
     );
     // Income is always green with a plus; a transfer stays grey with no sign
-    expect(textColour(results.getByText('+50.00'))).toBe(TOKENS.light['--pos']);
-    expect(textColour(results.getByText('30.00'))).toBe(TOKENS.light['--ink-3']);
+    expect(textColour(results.getByText('+RM 50.00'))).toBe(TOKENS.light['--pos']);
+    expect(textColour(results.getByText('RM 30.00'))).toBe(TOKENS.light['--ink-3']);
     if (size === 'desktop') {
       // The open entry's own figure beside the register, too
       await userEvent.setup().click(screen.getByRole('button', { name: 'Kiosk' }));

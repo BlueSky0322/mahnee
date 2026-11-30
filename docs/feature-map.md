@@ -1403,8 +1403,11 @@ months, or From and To, both included) and the kind (Expenses and income, where 
 so transfers are left out until asked for; Expenses, Income, Transfers, or All kinds,
 `&kind=all`); `&scheduled` (Scheduled's "See them") keeps only entries
 added from Scheduled, with a pressed "From Scheduled" chip that takes it off. "12 found · RM 43.18 spent" (and "· RM x received"
-when income is found) counts everything found, loaded or not. Amounts say which way:
-spending "−8.50" in ink, income "+50.00" green, a transfer "100.00" grey with no sign.
+when income is found) counts everything found, loaded or not. Amounts say which way, and
+always their currency, the main one too: spending "−RM 8.50" in ink, income "+RM 50.00"
+green, a transfer "RM 100.00" grey with no sign; each day's total too ("−RM 11.85"). Each
+day's heading is inset by its card's border and padding, so the day lines up with the
+tiles and its total with the amounts under it (the same on an account's page and Scheduled).
 
 On phones and tablets the list is grouped by day, each day with its total (received less
 spent; none for a day of transfers alone); tapping one opens it in a sheet to change or
@@ -2182,7 +2185,7 @@ were added in today on this device; "All currencies") (owner audit 2026-11-20). 
 "THB 120.00", Save "Save THB 120.00", and under it "about RM 15.30 at today's rate" ("at the
 last rate known" offline), whose tap shows "1 THB = 0.1275 MYR, from Wise". Entries show
 "−THB 120.00" with "RM 15.30" beside it in ink-3 on Activity, the register, an account's
-page and the entry's editor, whose Currency select changes it. Totals stay in the home
+page, Home's Recent activity (the glance too) and the entry's editor, whose Currency select changes it. Totals stay in the home
 currency. Travel sense ("Follow where I am", on unless turned off; shown with a list): Add
 opens in the currency of the device's time zone's country, or of the last two entries
 added today, when it's in the list, for the rest of that day, saying "In THB today. Tap to

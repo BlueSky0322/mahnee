@@ -40,10 +40,10 @@ const t = (over: Partial<Transaction>): Transaction => ({
 const TODAY = '2026-11-10';
 
 describe('amounts', () => {
-  test('in lists: a minus for spending, a plus for income, no sign for a transfer, no RM', () => {
-    expect(listAmount(t({ amountCents: 725 }), 'MYR')).toBe('−7.25');
-    expect(listAmount(t({ kind: 'income', amountCents: 325_000 }), 'MYR')).toBe('+3,250.00');
-    expect(listAmount(t({ kind: 'transfer', amountCents: 7_500 }), 'MYR')).toBe('75.00');
+  test('in lists: a minus for spending, a plus for income, no sign for a transfer, with RM', () => {
+    expect(listAmount(t({ amountCents: 725 }), 'MYR')).toBe('−RM 7.25');
+    expect(listAmount(t({ kind: 'income', amountCents: 325_000 }), 'MYR')).toBe('+RM 3,250.00');
+    expect(listAmount(t({ kind: 'transfer', amountCents: 7_500 }), 'MYR')).toBe('RM 75.00');
   });
 
   test('as an entry’s headline, with the currency', () => {
@@ -53,9 +53,11 @@ describe('amounts', () => {
   });
 
   test("a day's total: what came in less what went out, nothing for transfers alone", () => {
-    expect(dayTotal({ entries: 2, spentCents: 1_185, receivedCents: 0 }, 'MYR')).toBe('−11.85');
-    expect(dayTotal({ entries: 2, spentCents: 1_000, receivedCents: 2_500 }, 'MYR')).toBe('+15.00');
-    expect(dayTotal({ entries: 2, spentCents: 900, receivedCents: 900 }, 'MYR')).toBe('0.00');
+    expect(dayTotal({ entries: 2, spentCents: 1_185, receivedCents: 0 }, 'MYR')).toBe('−RM 11.85');
+    expect(dayTotal({ entries: 2, spentCents: 1_000, receivedCents: 2_500 }, 'MYR')).toBe(
+      '+RM 15.00',
+    );
+    expect(dayTotal({ entries: 2, spentCents: 900, receivedCents: 900 }, 'MYR')).toBe('RM 0.00');
     expect(dayTotal({ entries: 1, spentCents: 0, receivedCents: 0 }, 'MYR')).toBeNull();
   });
 });

@@ -250,21 +250,21 @@ describe('the page', () => {
         .getAllByRole('heading', { level: 2 })
         .map((h) => h.textContent),
     ).toEqual([
-      'Today−11.85',
-      'Yesterday−11.30',
-      'Fri, Nov 6−63.40',
-      'Thu, Nov 5+3,250.00',
+      'Today−RM 11.85',
+      'Yesterday−RM 11.30',
+      'Fri, Nov 6−RM 63.40',
+      'Thu, Nov 5+RM 3,250.00',
       'Wed, Nov 4',
-      'Tue, Nov 3−5.50',
+      'Tue, Nov 3−RM 5.50',
     ]);
     expect(listRows()).toEqual([
-      'Kedai Ali, Food · Cash, −7.25',
-      'Kopitiam, Food › Coffee · Bank, −4.60',
-      'Kopitiam, Food › Coffee · Bank, −11.30',
-      'Restoran Hana, Food · Visa, −63.40',
-      'Acme, Salary · Bank, +3,250.00',
-      'top-up, Bank to Cash, 75.00',
-      'Petronas, Transport · Cash, −5.50',
+      'Kedai Ali, Food · Cash, −RM 7.25',
+      'Kopitiam, Food › Coffee · Bank, −RM 4.60',
+      'Kopitiam, Food › Coffee · Bank, −RM 11.30',
+      'Restoran Hana, Food · Visa, −RM 63.40',
+      'Acme, Salary · Bank, +RM 3,250.00',
+      'top-up, Bank to Cash, RM 75.00',
+      'Petronas, Transport · Cash, −RM 5.50',
     ]);
     // Each day's rows are its own list, each row with its category's letter
     const today = within(screen.getByRole('list', { name: 'Today' }));
@@ -285,13 +285,13 @@ describe('the page', () => {
     ).toEqual(['', 'Date', 'Payee and note', 'Category', 'Account', 'Amount']);
     expect(within(table).getByRole('checkbox', { name: 'Select all' })).toBeTruthy();
     expect(registerRows()).toEqual([
-      ['Nov 10', 'Kedai Ali', 'Food', 'Cash', '−7.25'],
-      ['Nov 10', 'Kopitiam', 'Food › Coffee', 'Bank', '−4.60'],
-      ['Nov 9', 'Kopitiam · teh tarik', 'Food › Coffee', 'Bank', '−11.30'],
-      ['Nov 6', 'Restoran Hana', 'Food', 'Visa', '−63.40'],
-      ['Nov 5', 'Acme', 'Salary', 'Bank', '+3,250.00'],
-      ['Nov 4', 'top-up', 'Transfer', 'Bank to Cash', '75.00'],
-      ['Nov 3', 'Petronas', 'Transport', 'Cash', '−5.50'],
+      ['Nov 10', 'Kedai Ali', 'Food', 'Cash', '−RM 7.25'],
+      ['Nov 10', 'Kopitiam', 'Food › Coffee', 'Bank', '−RM 4.60'],
+      ['Nov 9', 'Kopitiam · teh tarik', 'Food › Coffee', 'Bank', '−RM 11.30'],
+      ['Nov 6', 'Restoran Hana', 'Food', 'Visa', '−RM 63.40'],
+      ['Nov 5', 'Acme', 'Salary', 'Bank', '+RM 3,250.00'],
+      ['Nov 4', 'top-up', 'Transfer', 'Bank to Cash', 'RM 75.00'],
+      ['Nov 3', 'Petronas', 'Transport', 'Cash', '−RM 5.50'],
     ]);
     const pane = within(screen.getByRole('complementary', { name: 'Kedai Ali, Nov 10' }));
     expect(pane.getByRole('heading', { name: 'Kedai Ali' })).toBeTruthy();
@@ -328,7 +328,7 @@ describe('the page', () => {
       await waitFor(() => hasLine(all));
       if (size === 'phone') {
         expect(screen.getByRole('heading', { name: /^Sun, Nov 1/ }).textContent).toBe(
-          'Sun, Nov 1−250.00',
+          'Sun, Nov 1−RM 250.00',
         );
       }
       await user.click(screen.getByRole('button', { name: 'Load more' }));
@@ -336,7 +336,7 @@ describe('the page', () => {
       hasLine(all);
       if (size === 'phone') {
         expect(screen.getByRole('heading', { name: /^Sun, Nov 1/ }).textContent).toBe(
-          'Sun, Nov 1−250.00',
+          'Sun, Nov 1−RM 250.00',
         );
       }
       expect(titles(size)).toHaveLength(256);
@@ -549,7 +549,7 @@ describe('the filters', () => {
       await user.type(box, 'teh');
       await waitFor(() => expect(titles(size)).toEqual(['Kopitiam']));
       if (size === 'phone') {
-        expect(listRows()).toEqual(['Kopitiam, teh tarik · Bank, −11.30']);
+        expect(listRows()).toEqual(['Kopitiam, teh tarik · Bank, −RM 11.30']);
       }
       expect(window.location.search).toBe('?activity&q=teh');
     },
@@ -576,7 +576,7 @@ describe('addresses other pages link to', () => {
     await waitFor(() => hasLine('1 found in Other'));
     expect(screen.getByRole('button', { name: 'Select all 1' })).toBeTruthy();
     expect(
-      screen.getByRole('checkbox', { name: 'Furniture shop, Other · Visa · Oct 14, −212.00' }),
+      screen.getByRole('checkbox', { name: 'Furniture shop, Other · Visa · Oct 14, −RM 212.00' }),
     ).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
 
@@ -599,12 +599,12 @@ describe('addresses other pages link to', () => {
         .getAllByRole('checkbox')
         .map((box) => box.getAttribute('aria-label')),
     ).toEqual([
-      'Kedai Ali, Food · Cash · Nov 10, −7.25',
-      'Kopitiam, Food › Coffee · Bank · Nov 10, −4.60',
-      'Kopitiam, Food › Coffee · Bank · Nov 9, −11.30',
-      'Restoran Hana, Food · Visa · Nov 6, −63.40',
-      'Acme, Salary · Bank · Nov 5, +3,250.00',
-      'Petronas, Transport · Cash · Nov 3, −5.50',
+      'Kedai Ali, Food · Cash · Nov 10, −RM 7.25',
+      'Kopitiam, Food › Coffee · Bank · Nov 10, −RM 4.60',
+      'Kopitiam, Food › Coffee · Bank · Nov 9, −RM 11.30',
+      'Restoran Hana, Food · Visa · Nov 6, −RM 63.40',
+      'Acme, Salary · Bank · Nov 5, +RM 3,250.00',
+      'Petronas, Transport · Cash · Nov 3, −RM 5.50',
     ]);
   });
 
@@ -612,7 +612,7 @@ describe('addresses other pages link to', () => {
     await open(withMonth(), 'desktop', `/?activity&category=${id('Other')}&from=2026-10-01&select`);
     await waitFor(() =>
       expect(registerRows()).toEqual([
-        ['Oct 14', 'Furniture shop · desk', 'Other', 'Visa', '−212.00'],
+        ['Oct 14', 'Furniture shop · desk', 'Other', 'Visa', '−RM 212.00'],
       ]),
     );
     expect(screen.getByRole('button', { name: 'Select all 1' })).toBeTruthy();
@@ -855,7 +855,13 @@ describe('changing one', () => {
     await user.clear(amount);
     await user.type(amount, '70{Enter}');
     await waitFor(() =>
-      expect(registerRows()[3]).toEqual(['Nov 6', 'Restoran Hana', 'Transport', 'Visa', '−70.00']),
+      expect(registerRows()[3]).toEqual([
+        'Nov 6',
+        'Restoran Hana',
+        'Transport',
+        'Visa',
+        '−RM 70.00',
+      ]),
     );
     await waitFor(() =>
       expect(server.transactions.find((t) => t.payee === 'Restoran Hana')).toMatchObject({

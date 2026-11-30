@@ -260,7 +260,7 @@ describe("an entry on an account's own page", () => {
     expect(row(entry({ payee: 'Kedai Ali', categoryId: LUNCH }))).toEqual({
       title: 'Kedai Ali',
       subtitle: 'Food › Lunch',
-      amount: '−7.25',
+      amount: '−RM 7.25',
       incoming: false,
     });
   });
@@ -283,7 +283,7 @@ describe("an entry on an account's own page", () => {
   test('income has a plus', () => {
     expect(
       row(entry({ kind: 'income', categoryId: PAY, payee: 'Acme', amountCents: 325_000 })),
-    ).toEqual({ title: 'Acme', subtitle: 'Wages', amount: '+3,250.00', incoming: true });
+    ).toEqual({ title: 'Acme', subtitle: 'Wages', amount: '+RM 3,250.00', incoming: true });
   });
 
   test("a transfer is signed by what it did to this account's balance", () => {
@@ -296,7 +296,7 @@ describe("an entry on an account's own page", () => {
     expect(row(out)).toEqual({
       title: 'To Wallet',
       subtitle: 'Transfer',
-      amount: '−60.00',
+      amount: '−RM 60.00',
       incoming: false,
     });
     const back = entry({
@@ -310,7 +310,7 @@ describe("an entry on an account's own page", () => {
     expect(row(back)).toEqual({
       title: 'From Wallet',
       subtitle: 'Transfer · left over',
-      amount: '+15.00',
+      amount: '+RM 15.00',
       incoming: true,
     });
   });

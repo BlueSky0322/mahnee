@@ -465,9 +465,10 @@
 }
 
 /* A day's heading sits 18px under what's above it and 8px over its entries */
+/* Inset by the card's border and its rows' padding, so the day lines up with the tiles */
 .dayTitle {
   margin: 0;
-  padding: 18px 4px 8px;
+  padding: 18px 17px 8px;
   color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -621,9 +622,9 @@
 }
 
 /* The register as the design's grid draws it (the table's rows and cells keep their roles):
-   72px dates, payees and categories sharing what's left 1.4 to 1, 110px amounts and 120px
-   balances, 16px apart inside 20px edges; each row 50px (the head 40px) with a rule under
-   it that runs across the gaps */
+   72px dates, payees and categories sharing what's left 1.4 to 1, 130px amounts (room for
+   the largest an entry can be, "−RM 10,000,000.00") and 140px balances, 16px apart inside
+   20px edges; each row 50px (the head 40px) with a rule under it that runs across the gaps */
 .table {
   display: grid;
   grid-template-columns: 92px minmax(0, 1.4fr) minmax(0, 1fr) 130px;
@@ -634,7 +635,7 @@
 }
 
 .table[data-after] {
-  grid-template-columns: 92px minmax(0, 1.4fr) minmax(0, 1fr) 110px 140px;
+  grid-template-columns: 92px minmax(0, 1.4fr) minmax(0, 1fr) 130px 140px;
 }
 
 .table thead,

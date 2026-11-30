@@ -478,7 +478,7 @@ describe('repeating bills and income on Home', () => {
     });
     renderApp(server, `/?account=${BANK}`, { size: 'phone' });
     const user = userEvent.setup();
-    await user.click(await entryOnPage('Rent, Bills, −1,200.00', 'phone'));
+    await user.click(await entryOnPage('Rent, Bills, −RM 1,200.00', 'phone'));
     const sheet = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
     if (sheet.getByRole('button', { name: 'More' }).getAttribute('aria-expanded') !== 'true') {
       await user.click(sheet.getByRole('button', { name: 'More' }));
@@ -514,7 +514,7 @@ describe('repeating bills and income on Home', () => {
       });
       renderApp(server, `/?account=${BANK}`, { size });
       const user = userEvent.setup();
-      await user.click(await entryOnPage('Rent, Bills, −1,200.00', size));
+      await user.click(await entryOnPage('Rent, Bills, −RM 1,200.00', size));
       const sheet = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
       if (sheet.getByRole('button', { name: 'More' }).getAttribute('aria-expanded') !== 'true') {
         await user.click(sheet.getByRole('button', { name: 'More' }));
@@ -566,7 +566,7 @@ describe('repeating bills and income on Home', () => {
     });
     renderApp(server, `/?account=${BANK}`, { size });
     const user = userEvent.setup();
-    await user.click(await entryOnPage('Gym, Bills, −10.00', size));
+    await user.click(await entryOnPage('Gym, Bills, −RM 10.00', size));
     const sheet = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
     if (sheet.getByRole('button', { name: 'More' }).getAttribute('aria-expanded') !== 'true') {
       await user.click(sheet.getByRole('button', { name: 'More' }));
@@ -780,7 +780,7 @@ describe('repeating items: edges, refusals and the order of answers', () => {
     });
     renderApp(server, `/?account=${BANK}`, { size });
     const user = userEvent.setup();
-    await user.click(await entryOnPage('Rent, Bills, −1,200.00', size));
+    await user.click(await entryOnPage('Rent, Bills, −RM 1,200.00', size));
     const sheet = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
     if (sheet.getByRole('button', { name: 'More' }).getAttribute('aria-expanded') !== 'true') {
       await user.click(sheet.getByRole('button', { name: 'More' }));
@@ -969,7 +969,7 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       });
       renderApp(server, `/?account=${BANK}`, { size });
       const user = userEvent.setup();
-      await user.click(await entryOnPage('Rent, Bills, −1,200.00', size));
+      await user.click(await entryOnPage('Rent, Bills, −RM 1,200.00', size));
       const sheet = within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
       if (sheet.getByRole('button', { name: 'More' }).getAttribute('aria-expanded') !== 'true') {
         await user.click(sheet.getByRole('button', { name: 'More' }));

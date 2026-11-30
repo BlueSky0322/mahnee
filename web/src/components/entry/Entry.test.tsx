@@ -140,7 +140,7 @@ describe('adding from Home', () => {
     expect(await accountRow('Wallet', 'RM 92.00')).toBeTruthy();
     // Its page shows it too, from what the device kept
     await user.click(await accountRow('Wallet', 'RM 92.00'));
-    expect(await entry('Food, Food, −8.00')).toBeTruthy();
+    expect(await entry('Food, Food, −RM 8.00')).toBeTruthy();
     expect(server.transactions).toEqual([]);
 
     server.health = 'up';
@@ -150,7 +150,7 @@ describe('adding from Home', () => {
     await waitFor(() => expect(screen.queryByText(/changes? waiting/)).toBeNull());
     expect(sentTransactions()).toHaveLength(1);
     expect(screen.getByLabelText('Balance RM 92.00')).toBeTruthy();
-    expect(await entry('Food, Food, −8.00')).toBeTruthy();
+    expect(await entry('Food, Food, −RM 8.00')).toBeTruthy();
   });
 });
 
@@ -192,9 +192,9 @@ describe("an account's page", () => {
               .map((c) => c.textContent),
           );
         expect(rows).toEqual([
-          [expect.stringMatching(/14/), 'Transport', 'Transport', '−3.20'],
-          [expect.stringMatching(/14/), 'Salary', 'Salary', '+50.00'],
-          [expect.stringMatching(/13/), 'Kopi Corner', 'Food · With Mei', '−8.00'],
+          [expect.stringMatching(/14/), 'Transport', 'Transport', '−RM 3.20'],
+          [expect.stringMatching(/14/), 'Salary', 'Salary', '+RM 50.00'],
+          [expect.stringMatching(/13/), 'Kopi Corner', 'Food · With Mei', '−RM 8.00'],
         ]);
       } else {
         const days = within(screen.getByRole('region', { name: 'Transactions' })).getAllByRole(
@@ -208,8 +208,11 @@ describe("an account's page", () => {
           expect.stringMatching(/14/),
           expect.stringMatching(/13/),
         ]);
-        expect(read(days[0])).toEqual(['Transport, Transport, −3.20', 'Salary, Salary, +50.00']);
-        expect(read(days[1])).toEqual(['Kopi Corner, Food · With Mei, −8.00']);
+        expect(read(days[0])).toEqual([
+          'Transport, Transport, −RM 3.20',
+          'Salary, Salary, +RM 50.00',
+        ]);
+        expect(read(days[1])).toEqual(['Kopi Corner, Food · With Mei, −RM 8.00']);
       }
 
       await upToAccounts();
@@ -247,7 +250,7 @@ describe("an account's page", () => {
     await waitFor(() => expect(shown()).toHaveLength(60));
     expect(screen.queryByRole('button', { name: 'Show 50 more' })).toBeNull();
     // Newest first all the way down: the first seeded is last
-    expect(shown().at(-1)?.textContent).toContain('−1.00');
+    expect(shown().at(-1)?.textContent).toContain('−RM 1.00');
   });
 
   test.each(SIZES)('edits one, the balance following (%s)', async (size) => {
@@ -256,7 +259,7 @@ describe("an account's page", () => {
     renderApp(server, `/?account=${WALLET}`, { size });
     const user = userEvent.setup();
 
-    await user.click(await entry('Food, Food, −8.00'));
+    await user.click(await entry('Food, Food, −RM 8.00'));
     const form = await dialog();
     expect(form.getByLabelText('Amount')).toHaveProperty('value', '8');
     expect(form.getByLabelText('Date')).toHaveProperty('value', '2026-10-14');
@@ -265,7 +268,7 @@ describe("an account's page", () => {
     await user.click(form.getByRole('radio', { name: 'Groceries' }));
     await user.click(form.getByRole('button', { name: 'Save' }));
 
-    expect(await entry('Groceries, Groceries, −12.40')).toBeTruthy();
+    expect(await entry('Groceries, Groceries, −RM 12.40')).toBeTruthy();
     expect(screen.getByLabelText('Balance RM 87.60')).toBeTruthy();
     await waitFor(() =>
       expect(server.transactions[0]).toMatchObject({
@@ -281,13 +284,13 @@ describe("an account's page", () => {
     renderApp(server, `/?account=${WALLET}`);
     const user = userEvent.setup();
 
-    await user.click(await entry('Food, Food, −8.00'));
+    await user.click(await entry('Food, Food, −RM 8.00'));
     const form = await dialog();
     await user.click(form.getByRole('radio', { name: 'Received' }));
     await user.click(form.getByRole('radio', { name: 'Other income' }));
     await user.click(form.getByRole('button', { name: 'Save' }));
 
-    expect(await entry('Other income, Other income, +8.00')).toBeTruthy();
+    expect(await entry('Other income, Other income, +RM 8.00')).toBeTruthy();
     expect(screen.getByLabelText('Balance RM 108.00')).toBeTruthy();
     await waitFor(() =>
       expect(server.transactions[0]).toMatchObject({
@@ -303,7 +306,7 @@ describe("an account's page", () => {
     renderApp(server, `/?account=${WALLET}`, { size });
     const user = userEvent.setup();
 
-    await user.click(await entry('Kopi Corner, Food, −8.00'));
+    await user.click(await entry('Kopi Corner, Food, −RM 8.00'));
     await user.click((await dialog()).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('Nothing here yet')).toBeTruthy();
     expect(screen.getByLabelText('Balance RM 100.00')).toBeTruthy();
@@ -311,7 +314,7 @@ describe("an account's page", () => {
 
     expect(await screen.findByText('Deleted RM 8.00, Food')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await entry('Kopi Corner, Food, −8.00')).toBeTruthy();
+    expect(await entry('Kopi Corner, Food, −RM 8.00')).toBeTruthy();
     expect(screen.getByLabelText('Balance RM 92.00')).toBeTruthy();
     await waitFor(() =>
       expect(server.transactions).toEqual([
@@ -331,7 +334,7 @@ describe("an account's page", () => {
       expect(form.getByRole('button', { name: /^From Bank/ })).toBeTruthy();
       return Promise.resolve();
     });
-    expect(await entry('Food, Food, −20.00')).toBeTruthy();
+    expect(await entry('Food, Food, −RM 20.00')).toBeTruthy();
     expect(screen.getByLabelText('Balance RM 480.00')).toBeTruthy();
   });
 
@@ -428,11 +431,11 @@ describe('moving money between accounts', () => {
 
       // Each account's page shows it from its own side
       await user.click(await accountRow('TNG', 'RM 70.00'));
-      expect(await entry('From Bank, Transfer, +100.00')).toBeTruthy();
-      expect(await entry('Food, Food, −30.00')).toBeTruthy();
+      expect(await entry('From Bank, Transfer, +RM 100.00')).toBeTruthy();
+      expect(await entry('Food, Food, −RM 30.00')).toBeTruthy();
       await upToAccounts();
       await user.click(await accountRow('Bank', 'RM 900.00'));
-      expect(await entry('To TNG, Transfer, −100.00')).toBeTruthy();
+      expect(await entry('To TNG, Transfer, −RM 100.00')).toBeTruthy();
     },
   );
 
@@ -445,7 +448,7 @@ describe('moving money between accounts', () => {
     expect(await accountRow('Visa', 'RM 300.00 owed')).toBeTruthy();
     expect(await accountRow('Bank', 'RM 800.00')).toBeTruthy();
     await user.click(await accountRow('Visa', 'RM 300.00 owed'));
-    expect(await entry('From Bank, Transfer, +200.00')).toBeTruthy();
+    expect(await entry('From Bank, Transfer, +RM 200.00')).toBeTruthy();
     await waitFor(() =>
       expect(server.transactions).toEqual([
         expect.objectContaining({ accountId: BANK, toAccountId: VISA, amountCents: 20_000 }),
@@ -459,7 +462,7 @@ describe('moving money between accounts', () => {
     renderApp(server, `/?account=${BANK}`, { size });
     const user = userEvent.setup();
 
-    await user.click(await entry('To TNG, Transfer, −100.00'));
+    await user.click(await entry('To TNG, Transfer, −RM 100.00'));
     const form = await dialog();
     expect(form.getByRole('radio', { name: 'Transfer' })).toHaveProperty('checked', true);
     expect(form.getByLabelText('From')).toHaveProperty('value', BANK);
@@ -468,7 +471,7 @@ describe('moving money between accounts', () => {
     await user.type(form.getByLabelText('Amount'), '150');
     await user.click(form.getByRole('button', { name: 'Save' }));
 
-    expect(await entry('To TNG, Transfer, −150.00')).toBeTruthy();
+    expect(await entry('To TNG, Transfer, −RM 150.00')).toBeTruthy();
     expect(screen.getByLabelText('Balance RM 850.00')).toBeTruthy();
     await upToAccounts();
     expect(await accountRow('TNG', 'RM 150.00')).toBeTruthy();
@@ -488,7 +491,7 @@ describe('moving money between accounts', () => {
       renderApp(server, `/?account=${TNG}`, { size });
       const user = userEvent.setup();
 
-      await user.click(await entry('From Bank, Transfer, +100.00'));
+      await user.click(await entry('From Bank, Transfer, +RM 100.00'));
       await user.click((await dialog()).getByRole('button', { name: 'Delete' }));
       expect(await screen.findByText('Nothing here yet')).toBeTruthy();
       expect(screen.getByLabelText('Balance RM 0.00')).toBeTruthy();
@@ -496,7 +499,7 @@ describe('moving money between accounts', () => {
 
       expect(await screen.findByText('Deleted RM 100.00, Bank to TNG')).toBeTruthy();
       await user.click(screen.getByRole('button', { name: 'Undo' }));
-      expect(await entry('From Bank, Transfer, +100.00')).toBeTruthy();
+      expect(await entry('From Bank, Transfer, +RM 100.00')).toBeTruthy();
       expect(screen.getByLabelText('Balance RM 100.00')).toBeTruthy();
       await waitFor(() =>
         expect(server.transactions).toEqual([
@@ -530,7 +533,7 @@ describe('moving money between accounts', () => {
     expect(await accountRow('Bank', 'RM 900.00')).toBeTruthy();
     // The e-wallet's page shows it coming in, from what the device kept
     await user.click(await accountRow('TNG', 'RM 100.00'));
-    expect(await entry('From Bank, Transfer, +100.00')).toBeTruthy();
+    expect(await entry('From Bank, Transfer, +RM 100.00')).toBeTruthy();
     expect(server.transactions).toEqual([]);
 
     server.health = 'up';
@@ -540,7 +543,7 @@ describe('moving money between accounts', () => {
     await waitFor(() => expect(screen.queryByText(/changes? waiting/)).toBeNull());
     expect(sentTransactions()).toHaveLength(1);
     expect(screen.getByLabelText('Balance RM 100.00')).toBeTruthy();
-    expect(await entry('From Bank, Transfer, +100.00')).toBeTruthy();
+    expect(await entry('From Bank, Transfer, +RM 100.00')).toBeTruthy();
     await upToAccounts();
     expect(await accountRow('Bank', 'RM 900.00')).toBeTruthy();
   });

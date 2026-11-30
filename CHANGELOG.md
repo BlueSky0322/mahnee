@@ -17,6 +17,8 @@ For agents:
 - Changed: on a phone, New entry takes the note in the card, and Date, Repeat and Payee are one row of three that each open a sheet, with nothing folded on short phones [#?]
 - Changed: on a phone, For shows every category as a tile, opens one to pick or add a subcategory, and names a new one in a full-width field [#?]
 - Fixed: on a phone, scrolling the category list no longer brings up the keyboard, and Add's sheets stay whole once the keyboard closes [#?]
+- Fixed: a settings save still on its way when the app closes no longer shows its theme, accent or message in the app opened next [#88]
+- Fixed: each day's total lines up with the amounts under it, and every amount in Activity, an account's page, Scheduled and Home says its currency, the main one too [#87]
 
 ## 2026-11-27
 
@@ -153,6 +155,8 @@ For agents:
 
 - Added: working rules for branches, commits and pull requests, checked by hooks and CI [#1]
 
+[#88]: https://github.com/BlueSky0322/mahnee/pull/88
+[#87]: https://github.com/BlueSky0322/mahnee/pull/87
 [#86]: https://github.com/BlueSky0322/mahnee/pull/86
 [#1]: https://github.com/BlueSky0322/mahnee/pull/1
 [#2]: https://github.com/BlueSky0322/mahnee/pull/2

@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { ProfilePatch } from '@shared/api';
-import { SETTINGS_QUIET_MS, SETTINGS_RESEND_MS } from '../../profile/ProfileContext';
+import { clearCache } from '../../offline/cache';
+import {
+  APPEARANCE_KEY,
+  SETTINGS_QUIET_MS,
+  profileSettled,
+  SETTINGS_RESEND_MS,
+} from '../../profile/ProfileContext';
+import { ME_KEY, queryClient } from '../../query-client';
 import type { FakeServer, Within } from '../../testing/app';
 import { fakeServer, holdNext, renderApp, settle, setupAppTests } from '../../testing/app';
 
@@ -527,4 +534,35 @@ test("Sign out waits for settings already on their way, and needn't ask", async 
   await waitFor(() => expect(sentTo).toEqual(['/cdn-cgi/access/logout']));
   expect(server.me.settings.accent).toBe('plum');
   expect(screen.queryByRole('dialog', { name: 'Sign out anyway?' })).toBeNull();
+});
+
+test('a save still on its way when the app closes never shows on the app opened after it', async () => {
+  const first = fakeServer();
+  first.me.settings.theme = 'light';
+  const page = await openLook(first, 'desktop');
+  await settle();
+  const held = holdNext(first, 'PATCH', '/api/me');
+  const user = userEvent.setup();
+  await user.click(page.getByRole('radio', { name: 'Rust' }));
+  await user.click(screen.getByRole('button', { name: 'Close settings' }));
+  await waitFor(() => expect(saves()).toEqual([{ settings: { accent: 'rust' } }]));
+  // The app closes with the save unanswered, and its answer comes once it has closed
+  cleanup();
+  queryClient.clear();
+  held.release();
+  await profileSettled();
+  expect(first.me.settings.accent).toBe('rust');
+  expect(queryClient.getQueryData(ME_KEY)).toBeUndefined();
+  expect(toasts()).toEqual([]);
+  // Opened again on this device, on the dark theme, it shows the server's profile
+  await clearCache();
+  const next = fakeServer();
+  next.me.settings.theme = 'dark';
+  localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ theme: 'dark', accent: 'cobalt' }));
+  renderApp(next, '/');
+  await screen.findByRole('heading', { level: 1, name: 'Where do you keep your money?' });
+  await settle();
+  expect(document.documentElement.dataset.mantineColorScheme).toBe('dark');
+  expect(document.documentElement.dataset.accent).toBe('cobalt');
+  expect(toasts()).toEqual([]);
 });

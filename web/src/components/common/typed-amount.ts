@@ -11,7 +11,7 @@ import { formatAmount, formatMoney } from '../../utils/money';
 export const typedAmount = (t: Pick<Transaction, 'original'>, sign: string) =>
   t.original == null
     ? null
-    : `${sign}${t.original.currency} ${formatAmount(t.original.cents, t.original.currency)}`;
+    : `${sign}${t.original.currency} ${formatAmount(Math.abs(t.original.cents), t.original.currency)}`;
 
 /** Beside an entry typed offline with no rate known yet, in place of what it came to */
 export const CONVERSION_PENDING = 'conversion pending';

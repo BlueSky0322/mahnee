@@ -49,7 +49,7 @@ export default function EntrySheet({
       title="Edit transaction"
       width={480}
     >
-      {open != null && (
+      {open != null && open.transaction.kind !== 'adjustment' && (
         <Fields
           // A fresh form for each one opened
           key={open.transaction.id}
@@ -92,7 +92,9 @@ function Fields({ open, onDone }: { open: OpenEntry; onDone: () => void }) {
     typedCents,
   } = useEntryCurrency(editing);
   const [amount, setAmount] = useState(amountText(typedCents));
-  const [kind, setKind] = useState<TransactionKind>(editing.kind);
+  const [kind, setKind] = useState<TransactionKind>(
+    editing.kind === 'adjustment' ? 'expense' : editing.kind,
+  );
   const [accountId, setAccountId] = useState<string | null>(editing.accountId);
   const [toAccountId, setToAccountId] = useState<string | null>(editing.toAccountId);
   const [picked, setPicked] = useState<Partial<Record<CategoryKind, string>>>(

@@ -40,6 +40,7 @@ export const EXPORT_KINDS: Record<TransactionKind, string> = {
 
 /** The kind written on an account's opening balance line */
 export const OPENING_KIND = 'Opening balance';
+export const ADJUSTMENT_KIND = 'Balance adjustment';
 
 /**
  * How each kind of repeating item is written: "Repeating spent", "Repeating received",
@@ -97,7 +98,7 @@ export const rangeCells = (range: ExportRange): Cell[] => [
 /**
  * Whole cents written as an amount, 123450 as "1234.50", worked on the digits alone so
  * no amount is ever rounded. A transaction's amount is never below zero (its kind says
- * which way the money went); an opening balance is, for what's owed (-32000 as "-320.00").
+ * which way the money went). Opening balances and balance adjustments keep their sign.
  */
 export function centsText(cents: number): string {
   const digits = String(Math.abs(cents)).padStart(3, '0');
@@ -187,7 +188,7 @@ export function exportCells(
   return [
     t.date,
     t.time ?? '',
-    EXPORT_KINDS[t.kind],
+    t.kind === 'adjustment' ? ADJUSTMENT_KIND : EXPORT_KINDS[t.kind],
     account?.name ?? '',
     t.toAccountId == null ? '' : accounts.get(t.toAccountId)?.name ?? '',
     { number: centsText(t.amountCents) },

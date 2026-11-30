@@ -235,7 +235,7 @@ type Pages = InfiniteData<TransactionPage, string | null>;
  */
 function belongsTo([, by, value]: TransactionsKey): (t: Transaction) => boolean {
   if (by === 'account') return (t) => isOnAccount(t, value);
-  if (by === 'month') return (t) => t.date.startsWith(`${value}-`);
+  if (by === 'month') return (t) => t.kind !== 'adjustment' && t.date.startsWith(`${value}-`);
   const query = readSearch(new URLSearchParams(value));
   if ('error' in query) return () => false;
   const categories = queryClient.getQueryData<Ledger>(LEDGER_KEY)?.categories ?? [];
@@ -1215,7 +1215,9 @@ export function changeTyped(currency: string, changes: LedgerChange[], shown: Le
  * another currency is sent as typed, and shown as it was until it's saved
  */
 export function addAgain(...transactions: Transaction[]) {
-  for (const { createdAt: _at, original, ...t } of transactions) {
+  for (const { createdAt: _at, original, kind, ...rest } of transactions) {
+    if (kind === 'adjustment') continue;
+    const t = { ...rest, kind };
     if (original == null) change({ op: 'addTransaction', transaction: t });
     else {
       changeTyped(

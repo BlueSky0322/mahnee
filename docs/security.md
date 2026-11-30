@@ -19,9 +19,11 @@ hack-proof, and the limits below are real.
   verifies the person's identity on the consent and Connected apps pages. The client
   exchanges an authorization code using PKCE (S256) and presents its OAuth access token
   to the ledger endpoint. The Worker derives the ledger owner and permitted tools from
-  that grant. Read access covers saved balances, transactions, payees and notes. Write
-  access lets the client record an expense when its `expectedAccount` matches the
-  grant's owner. Read starts checked and adding expenses requires an explicit selection.
+  that grant. Read ledger covers saved balances, transactions, payees, notes and spending history.
+  Only Read ledger starts selected. Each write checks the signed-in owner against the caller’s
+  `expectedAccount`. An existing Add expenses grant can record individual expenses. Editing,
+  importing, managing accounts, adjusting balances or changing budgets each requires the
+  corresponding permission. Statement import also requires Read ledger for matching.
   The owner can revoke each grant separately in Connected apps. [MCP connection guide](mcp.md).
 - **Whose data it is.** Anyone with an email can sign in, and each account sees only its
   own data: every row belongs to the signed-in account, and every query is scoped by its

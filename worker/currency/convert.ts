@@ -24,7 +24,7 @@ import {
   type Conversion,
   type FetchedRateSource,
 } from '../../shared/api';
-import { MAX_TRANSACTION_CENTS } from '../../shared/ledger';
+import { MAX_ADJUSTMENTS_TOTAL_CENTS, MAX_TRANSACTION_CENTS } from '../../shared/ledger';
 import { convertCents, convertSignedCents, rateDay } from '../../shared/rates';
 
 /**
@@ -146,8 +146,16 @@ async function stage(
     if (found == null) return staged;
     const { rate, source, fetchedAt, day = null } = found;
     // An amount above zero stays above zero: a cent at the least
-    const cents = signed ? convertSignedCents(typed, rate) : Math.max(1, convertCents(typed, rate));
-    if (!Number.isSafeInteger(cents) || Math.abs(cents) > MAX_TRANSACTION_CENTS) return limit;
+    const adjustment = limit === 'amount' && a.key.startsWith('j');
+    const cents =
+      signed || adjustment
+        ? convertSignedCents(typed, rate)
+        : Math.max(1, convertCents(typed, rate));
+    if (
+      !Number.isSafeInteger(cents) ||
+      Math.abs(cents) > (adjustment ? MAX_ADJUSTMENTS_TOTAL_CENTS : MAX_TRANSACTION_CENTS)
+    )
+      return limit;
     staged.push([a.key, cents, typedIn, typed, rate, source, fetchedAt, day]);
   }
   return staged;
@@ -196,7 +204,7 @@ export const SELECT_CONVERSION = `SELECT from_currency AS "from", to_currency AS
  */
 export const SELECT_PROGRESS = `SELECT
     (SELECT COUNT(*) FROM conversion_staged WHERE email = ?1 AND kind = 'transaction') AS done,
-    (SELECT COUNT(*) FROM transactions WHERE email = ?1) AS total
+    (SELECT COUNT(*) FROM account_ledger_rows WHERE email = ?1) AS total
   WHERE EXISTS (SELECT 1 FROM conversions WHERE email = ?1 AND phase = 'converting')`;
 
 export const readConversionRow = (db: D1Database, email: string) =>
@@ -283,6 +291,7 @@ function swapTransactions(
   for (let from = low; from <= high; from += SWAP_CHUNK) {
     statements.push(
       swap(db, email, since, 'transaction', 'transactions', [from, from + SWAP_CHUNK - 1]),
+      swap(db, email, since, 'transaction', 'balance_adjustments', [from, from + SWAP_CHUNK - 1]),
     );
   }
   return statements;
@@ -301,12 +310,14 @@ const swap = (
   const match =
     table === 'budgets'
       ? `budgets.category_id || '/' || budgets.from_month = s.key`
-      : `${table}.id = s.key`;
+      : table === 'budget_extensions'
+        ? `budget_extensions.category_id || '/' || budget_extensions.from_month || '/' || budget_extensions.period = s.key`
+        : `${table}.id = s.key`;
   return db
     .prepare(
       `UPDATE ${table} SET ${amount} = s.cents, original_currency = s.original_currency,
          original_cents = s.original_cents, rate = s.rate, rate_source = s.rate_source,
-         rate_at = s.rate_at${table === 'transactions' ? ', rate_day = s.rate_day' : ''}
+         rate_at = s.rate_at${kind === 'transaction' ? ', rate_day = s.rate_day' : ''}
        FROM conversion_staged s
        WHERE s.email = ?1 AND s.kind = ?3 AND ${table}.email = ?1 AND ${match} AND ${STILL}
          ${rows == null ? '' : 'AND s.rowid BETWEEN ?4 AND ?5'}`,
@@ -365,7 +376,7 @@ export async function convertStep(
     .prepare(
       `SELECT id AS key, amount_cents AS cents, original_currency AS originalCurrency,
          original_cents AS originalCents, date AS day
-       FROM transactions
+       FROM account_ledger_rows
        WHERE email = ?1 AND (date > ?2 OR (date = ?2 AND id > ?3))
        ORDER BY date, id LIMIT ?4`,
     )
@@ -421,7 +432,11 @@ export async function convertStep(
       .prepare(
         `SELECT category_id || '/' || from_month AS key, amount_cents AS cents,
            original_currency AS originalCurrency, original_cents AS originalCents, ?2 AS day
-         FROM budgets WHERE email = ?1 AND amount_cents IS NOT NULL`,
+         FROM budgets WHERE email = ?1 AND amount_cents IS NOT NULL
+         UNION ALL
+         SELECT category_id || '/' || from_month || '/' || period, amount_cents,
+           original_currency, original_cents, ?2
+         FROM budget_extensions WHERE email = ?1 AND amount_cents IS NOT NULL`,
       )
       .bind(email, day),
     db
@@ -489,7 +504,8 @@ export async function convertStep(
   // isn't (what was worked out went, by a refusal for an older change), it starts over
   const counts = await db
     .prepare(
-      `SELECT (SELECT COUNT(*) FROM transactions WHERE email = ?1) AS held,
+      `SELECT (SELECT COUNT(*) FROM account_ledger_rows WHERE email = ?1) AS held,
+         (SELECT TOTAL(abs(cents)) FROM conversion_staged WHERE email = ?1 AND kind = 'transaction' AND key GLOB 'j*') AS adjustmentTotal,
          (SELECT COUNT(*) FROM conversion_staged WHERE email = ?1 AND kind = 'transaction')
            AS worked, (SELECT MIN(rowid) FROM conversion_staged
              WHERE email = ?1 AND kind = 'transaction') AS low,
@@ -497,7 +513,13 @@ export async function convertStep(
              WHERE email = ?1 AND kind = 'transaction') AS high`,
     )
     .bind(email)
-    .first<{ held: number; worked: number; low: number | null; high: number | null }>();
+    .first<{
+      held: number;
+      worked: number;
+      adjustmentTotal: number;
+      low: number | null;
+      high: number | null;
+    }>();
   // Counted however far it gets each time, and too many give the currency back
   if (counts == null || counts.held !== counts.worked) {
     if (conversion.startOvers >= MAX_START_OVERS) {
@@ -515,6 +537,11 @@ export async function convertStep(
     return true;
   }
 
+  if (counts.adjustmentTotal > MAX_ADJUSTMENTS_TOTAL_CENTS) {
+    await release(db, { email, since }, 'amount');
+    return false;
+  }
+
   // Everything fits: all of it swapped in at once, then let go. The first statement undoes
   // the batch if what was worked out changed since it was counted.
   await db.batch([
@@ -529,6 +556,7 @@ export async function convertStep(
     ...swapTransactions(db, email, since, counts.low, counts.high),
     swap(db, email, since, 'account', 'accounts'),
     swap(db, email, since, 'budget', 'budgets'),
+    swap(db, email, since, 'budget', 'budget_extensions'),
     swap(db, email, since, 'recurring', 'recurring'),
     db
       .prepare(

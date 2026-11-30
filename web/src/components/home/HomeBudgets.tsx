@@ -96,6 +96,7 @@ export default function HomeBudgets({
                     />
                   )}
                   {text.meta}
+                  {line.oneMonth && ' · This month only'}
                 </span>
               </li>
             );

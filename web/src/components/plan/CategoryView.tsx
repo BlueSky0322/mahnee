@@ -1,14 +1,15 @@
+import { currencySymbol } from '../../utils/money';
 import { Button, Switch, TextInput } from '@mantine/core';
 import { useMoney } from '../../hooks/useMoney';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { Category, MonthBudget, MonthTrend } from '@shared/api';
+import type { Category, MonthTrend } from '@shared/api';
 import type { AgainstAverage } from '@shared/trend';
 import { categoriesOrDefaults } from '@shared/categories';
 import { againstAverage } from '@shared/trend';
 import { goUp } from '../../hooks/useRoute';
 import type { BudgetLine } from '../../ledger/budgets';
-import { budgetLines } from '../../ledger/budgets';
+import { budgetLines, recurringBudget } from '../../ledger/budgets';
 import { change } from '../../ledger/ledger';
 import { rollUp, rollUpEntries } from '../../ledger/derive';
 import type { Trend } from '../../ledger/useLedger';
@@ -209,7 +210,9 @@ export default function CategoryView({
   const budgetLine = line != null && (
     <div className={isPage ? `${classes.card} ${classes.budgetCard}` : classes.budgetRead}>
       <div className={classes.budgetHead}>
-        <span className={classes.budgetName}>Budget</span>
+        <span className={classes.budgetName}>
+          {line.oneMonth ? 'Budget this month only' : 'Budget'}
+        </span>
         <span className={classes.num}>
           {line.leftCents < 0
             ? `${money(-line.leftCents)} over ${amount(line.availableCents)}`
@@ -284,12 +287,15 @@ export default function CategoryView({
       {inside}
 
       {variant === 'pane' && shown.isCurrent && budgetable ? (
-        <BudgetField
-          categoryId={id}
-          month={shown.current}
-          budget={budget}
-          focus={focusBudget}
-        />
+        <>
+          {line?.oneMonth && budgetLine}
+          <BudgetField
+            categoryId={id}
+            month={shown.current}
+            budget={recurringBudget(budget)}
+            focus={focusBudget}
+          />
+        </>
       ) : (
         budgetLine
       )}
@@ -495,7 +501,7 @@ function BudgetField({
   categoryId: string;
   /** This month, as Plan names it, the budget's first */
   month: string;
-  budget: MonthBudget | null;
+  budget: ReturnType<typeof recurringBudget>;
   focus: { id: string } | null;
 }) {
   const homeCurrency = useCurrency();
@@ -546,7 +552,7 @@ function BudgetField({
         ref={input}
         label="Monthly budget"
         // "RM" 14px in from the edge, the amount 10px after it
-        leftSection={<span className={classes.muted}>RM</span>}
+        leftSection={<span className={classes.muted}>{currencySymbol(homeCurrency)}</span>}
         leftSectionWidth={47}
         classNames={{
           label: classes.budgetLabel,

@@ -1,8 +1,9 @@
+import { effectiveBudget } from '@shared/budgets';
+import { recurringBudget } from './budgets';
 import type {
   CategoryTotal,
   DayTotal,
   LedgerChange,
-  MonthBudget,
   MonthSummary,
   MonthTotals,
   MonthTrend,
@@ -227,21 +228,28 @@ function setBudget(
   summary: MonthSummary,
   change: Extract<LedgerChange, { op: 'setBudget' }>,
 ): MonthSummary {
-  if (change.fromMonth > summary.month) return summary;
+  const oneMonth = change.period === 'one_month';
+  if (oneMonth ? change.fromMonth !== summary.month : change.fromMonth > summary.month)
+    return summary;
   const { budgets: kept = [], ...rest } = summary;
-  const was = kept.find((b) => b.categoryId === change.categoryId);
-  const others = kept.filter((b) => b.categoryId !== change.categoryId);
-  let budgets: MonthBudget[] = others;
-  if (change.amountCents != null) {
-    const set: MonthBudget = {
-      categoryId: change.categoryId,
-      amountCents: change.amountCents,
-      carryOver: change.carryOver,
-      // What last month left doesn't change with this month's amount
-      lastMonthLeftCents: was?.lastMonthLeftCents ?? 0,
-    };
-    budgets = was == null ? [...kept, set] : kept.map((b) => (b === was ? set : b));
+  const current = kept.find((b) => b.categoryId === change.categoryId);
+  let recurring = recurringBudget(current);
+  let cap = current?.period === 'one_month' ? current.amountCents : null;
+  if (oneMonth) {
+    cap = change.amountCents;
+  } else {
+    recurring =
+      change.amountCents == null
+        ? undefined
+        : {
+            amountCents: change.amountCents,
+            carryOver: change.carryOver,
+            lastMonthLeftCents: recurring?.lastMonthLeftCents ?? 0,
+          };
   }
+  const next = effectiveBudget(change.categoryId, recurring, cap);
+  const budgets = kept.flatMap((b) => (b === current ? next ?? [] : b));
+  if (!current && next) budgets.push(next);
   return budgets.length === 0 ? rest : { ...rest, budgets };
 }
 

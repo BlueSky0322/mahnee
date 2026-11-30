@@ -34,6 +34,15 @@ export const MAX_TRANSACTION_CENTS = MAX_TRANSACTION * 100;
  * it counts, whichever way the money went
  */
 export const MAX_TRANSACTIONS_PER_ACCOUNT = 100_000;
+/** Reconciliations have separate capacity, so even a full transaction register can be reset. */
+export const MAX_ADJUSTMENTS_PER_ACCOUNT = 100_000;
+export const MAX_ACCOUNT_HISTORY_ENTRIES =
+  MAX_TRANSACTIONS_PER_ACCOUNT + MAX_ADJUSTMENTS_PER_ACCOUNT;
+/** Leave room for all ordinary entries and openings plus 1e15 cents of scheduled forecasts. */
+export const MAX_ADJUSTMENTS_TOTAL_CENTS =
+  Number.MAX_SAFE_INTEGER -
+  1_000_000_000_000_000 -
+  MAX_ACCOUNTS * (MAX_TRANSACTIONS_PER_ACCOUNT + 1) * MAX_TRANSACTION_CENTS;
 
 /** An account's name as typed, trimmed; null when it's missing, empty or too long */
 export function readAccountName(value: unknown): string | null {
@@ -118,8 +127,8 @@ export function readOptionalText(value: unknown, max: number): string | null | u
 }
 
 /** The kind of category a transaction of `kind` goes in; none for a transfer */
-export const categoryKindFor = (kind: TransactionKind): CategoryKind | null =>
-  kind === 'transfer' ? null : kind;
+export const categoryKindFor = (kind: Transaction['kind']): CategoryKind | null =>
+  kind === 'income' || kind === 'expense' ? kind : null;
 
 /**
  * Why a transaction of `kind` can't go in `category` (one of the person's), or null when
@@ -128,8 +137,9 @@ export const categoryKindFor = (kind: TransactionKind): CategoryKind | null =>
  */
 export function whyNotInCategory(
   category: Pick<Category, 'name' | 'kind' | 'archived'>,
-  kind: TransactionKind,
+  kind: Transaction['kind'],
 ): string | null {
+  if (kind === 'adjustment') return 'Balance adjustments have no category';
   if (category.kind !== categoryKindFor(kind)) {
     return kind === 'income'
       ? 'Income goes in an income category'
@@ -165,5 +175,5 @@ export function balanceEffect(
 ): number {
   if (t.kind === 'transfer' && t.toAccountId === accountId) return t.amountCents;
   if (t.accountId !== accountId) return 0;
-  return t.kind === 'income' ? t.amountCents : -t.amountCents;
+  return t.kind === 'income' || t.kind === 'adjustment' ? t.amountCents : -t.amountCents;
 }

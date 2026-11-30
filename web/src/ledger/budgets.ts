@@ -1,5 +1,5 @@
-import type { Category, MonthSummary } from '@shared/api';
-import { budgetFigures } from '@shared/budgets';
+import type { Category, MonthBudget, MonthSummary } from '@shared/api';
+import { OVERALL_BUDGET_ID, budgetFigures } from '@shared/budgets';
 
 // A month's budgets as Home shows them: each budgeted top-level spending category with what
 // was set for the month, what carried over from the month before, and what's left once
@@ -7,10 +7,18 @@ import { budgetFigures } from '@shared/budgets';
 // the categories as they are now, as derive.ts does). The sum is shared/budgets.ts's, the
 // same the server uses for what last month left.
 
+/** The ongoing amount shown in the monthly editor, including while a one-month cap applies. */
+export function recurringBudget(budget: MonthBudget | null | undefined) {
+  if (!budget || budget.period === 'one_month') return budget?.recurring;
+  const { amountCents, carryOver, lastMonthLeftCents } = budget;
+  return { amountCents, carryOver, lastMonthLeftCents };
+}
+
 /** One budget as shown */
 export interface BudgetLine {
   id: string;
   name: string;
+  oneMonth?: boolean;
   /** Set for the month */
   amountCents: number;
   /** From last month: its leftover, or below zero what it overspent; 0 with Carry over off */
@@ -39,22 +47,24 @@ export function budgetLines(summary: MonthSummary, categories: readonly Category
   const lines: (BudgetLine & { position: number })[] = [];
   for (const budget of summary.budgets ?? []) {
     const category = byId.get(budget.categoryId);
+    const overall = budget.categoryId === OVERALL_BUDGET_ID;
     if (
-      category == null ||
-      category.archived ||
-      category.parentId != null ||
-      category.kind !== 'expense'
-    ) {
+      !overall &&
+      (category == null ||
+        category.archived ||
+        category.parentId != null ||
+        category.kind !== 'expense')
+    )
       continue;
-    }
-    const spentCents = spent.get(category.id) ?? 0;
+    const spentCents = overall ? summary.spentCents : spent.get(budget.categoryId) ?? 0;
     lines.push({
-      id: category.id,
-      name: category.name,
+      id: budget.categoryId,
+      name: category?.name ?? 'Overall budget',
+      ...(budget.period === 'one_month' && { oneMonth: true }),
       amountCents: budget.amountCents,
       spentCents,
       ...budgetFigures(budget, spentCents),
-      position: category.position,
+      position: category?.position ?? -1,
     });
   }
   return lines

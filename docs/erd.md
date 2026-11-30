@@ -13,6 +13,8 @@ erDiagram
   categories ||--o{ categories : "has subcategories"
   profiles ||--o{ transactions : "has"
   accounts ||--o{ transactions : "holds"
+  accounts ||--o{ balance_adjustments : "reconciles"
+  profiles ||--o{ budget_extensions : "plans"
   categories ||--o{ transactions : "sorts"
   profiles ||--o{ change_receipts : "has"
   profiles ||--o{ push_subscriptions : "is reminded on"
@@ -148,6 +150,23 @@ erDiagram
     TEXT rate_source "wise or frankfurter, with original_currency"
     INTEGER rate_at "ms: the rate's day or time, with original_currency"
     INTEGER updated_at "ms"
+  }
+  balance_adjustments {
+    TEXT email PK "owner"
+    TEXT id PK "journal row"
+    TEXT account_id "money account"
+    INTEGER amount_cents "signed correction"
+    TEXT date "day of correction"
+    INTEGER created_at "ms"
+    TEXT import_id "null or the backup import that restored it"
+  }
+  budget_extensions {
+    TEXT email PK "owner"
+    TEXT category_id PK "overall or top-level expense category"
+    TEXT from_month PK "financial month"
+    TEXT period PK "every_month or one_month"
+    INTEGER amount_cents "budget amount"
+    INTEGER carry_over "0 or 1"
   }
   recurring {
     TEXT email PK "and FK to profiles"

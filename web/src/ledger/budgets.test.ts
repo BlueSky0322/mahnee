@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Category, LedgerChange, MonthSummary, Transaction } from '@shared/api';
+import type { Category, LedgerChange, MonthSummary, OrdinaryTransaction } from '@shared/api';
 import { budgetLines } from './budgets';
 import { applyToSummary } from './summary';
 
@@ -71,6 +71,11 @@ describe('budgetLines', () => {
       CATEGORIES,
     );
     expect(line).toMatchObject({ name: 'Transport', spentCents: 5_000, leftCents: -4_000 });
+  });
+
+  test('an overall budget includes spending outside the listed categories', () => {
+    const [overall] = budgetLines(november([{ ...food, categoryId: 'overall' }]), []);
+    expect(overall).toMatchObject({ name: 'Overall budget', spentCents: 23_000, leftCents: 7_000 });
   });
 
   test('a category with nothing spent yet has all of its budget left', () => {
@@ -171,6 +176,23 @@ describe('setting a budget before the server has it', () => {
   });
   const none = () => undefined;
 
+  test('a one-month cap survives queued recurring edits and clearing it restores the edited base', () => {
+    const base = { ...food, carryOver: true, lastMonthLeftCents: 1_500 };
+    const oneMonth = set({ period: 'one_month', amountCents: 10_000 });
+    const edited = set({ amountCents: 35_000, carryOver: true });
+    const after = applyToSummary(november([base]), [oneMonth, edited], none);
+    expect(after.budgets?.[0]).toMatchObject({
+      period: 'one_month',
+      amountCents: 10_000,
+      carryOver: false,
+    });
+    expect(budgetLines(after, CATEGORIES)[0].leftCents).toBe(-8_000);
+    const cleared = applyToSummary(after, [set({ period: 'one_month', amountCents: null })], none);
+    expect(cleared.budgets).toEqual([{ ...base, amountCents: 35_000 }]);
+    const december = { ...november([base]), month: '2026-12' };
+    expect(applyToSummary(december, [oneMonth], none)).toEqual(december);
+  });
+
   test('shows a new budget for the month at once', () => {
     const after = applyToSummary(november(), [set()], none);
     expect(after.budgets).toEqual([food]);
@@ -221,7 +243,7 @@ describe('setting a budget before the server has it', () => {
   });
 
   test("moves what's left as spending in the month is added, once", () => {
-    const spend: Transaction = {
+    const spend: OrdinaryTransaction = {
       id: 't9',
       kind: 'expense',
       accountId: 'wallet',

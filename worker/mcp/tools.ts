@@ -4,23 +4,24 @@ import { z } from 'zod/v4';
 import { isRowId } from '../../shared/api';
 import { categoriesOrDefaults, CATEGORY_KINDS } from '../../shared/categories';
 import { ACCOUNT_KINDS, TRANSACTION_KINDS } from '../../shared/ledger';
-import { isPeriodMonth } from '../../shared/period';
 import { isCalendarDay, MAX_SEARCH_TEXT } from '../../shared/search';
 import { listAccounts, listCategories, searchBookedTransactions } from '../ledger/read';
-import { readMonthTotals } from '../ledger/summary';
+import {
+  historyInput,
+  historyOutput,
+  readReportSummary,
+  readSpendingHistory,
+  summaryInput,
+  summaryOutput,
+} from './reports';
 
 const annotations = { readOnlyHint: true, openWorldHint: false };
 const emptyInput = z.strictObject({});
 const id = z.string().length(16).refine(isRowId, 'Give a ledger ID.');
 const day = z.string().length(10).refine(isCalendarDay, 'Give a date in YYYY-MM-DD format.');
-const month = z
-  .string()
-  .length(7)
-  .refine(isPeriodMonth, 'Give a supported month in YYYY-MM format.');
 const cents = z.number().int();
 const currency = z.string();
 const kind = z.enum(TRANSACTION_KINDS);
-const categoryTotal = z.object({ categoryId: id, cents, entries: z.number().int() });
 const searchInput = z
   .strictObject({
     q: z
@@ -63,6 +64,10 @@ const transaction = z.object({
   amountCents: cents,
   currency,
   original: z.object({ cents, currency }).optional(),
+  revision: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
 
 const accountList = z.object({
@@ -95,18 +100,6 @@ const transactionPage = z.object({
   transactions: z.array(transaction),
   nextBefore: z.string().describe('Pass as before to fetch the next page.').nullable(),
 });
-const monthSummary = z.object({
-  month,
-  firstDay: day,
-  lastDay: day,
-  currency,
-  spentCents: cents,
-  incomeCents: cents,
-  leftCents: cents,
-  spentByCategory: z.array(categoryTotal),
-  incomeByCategory: z.array(categoryTotal),
-});
-
 const failed = (text: string): CallToolResult => ({
   isError: true,
   content: [{ type: 'text', text }],
@@ -195,11 +188,23 @@ export function registerLedgerTools(
     {
       title: 'Get month summary',
       description:
-        'Income, spending and income left after spending, in whole cents of the booked currency. Dates follow the personal month start. Transfers are excluded. Category totals are largest first.',
-      inputSchema: z.strictObject({ month }),
-      outputSchema: monthSummary,
+        'Income, spending and income left after spending in booked whole cents. Give a personal financial month, or inclusive from and to dates. Transfers are excluded. Category totals include names and IDs.',
+      inputSchema: summaryInput,
+      outputSchema: summaryOutput,
       annotations,
     },
-    ({ month }) => readResult(monthSummary, () => readMonthTotals(db, email, month)),
+    (input) => readResult(summaryOutput, () => readReportSummary(db, email, input)),
+  );
+  server.registerTool(
+    'get_spending_history',
+    {
+      title: 'Get spending history',
+      description:
+        'Booked expenses from one to 24 personal financial months, including months with zero spending. Optionally group by category with names, IDs and parent IDs.',
+      inputSchema: historyInput,
+      outputSchema: historyOutput,
+      annotations,
+    },
+    (input) => readResult(historyOutput, () => readSpendingHistory(db, email, input)),
   );
 }

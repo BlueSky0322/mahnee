@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { DEFAULT_SETTINGS } from '@shared/api';
 import type { Period } from '@shared/period';
+import { dayIn } from '@shared/scheduled';
 import { monthStartDayOf, periodMonthOf, periodOf } from '@shared/period';
 import { useProfile } from '../profile/ProfileContext';
 import { toDateInput } from '../utils/date-input';
@@ -47,7 +48,9 @@ export interface Months {
 
 export function useMonths(): Months {
   const start = useMonthStart();
-  const today = toDateInput(new Date());
+  const zone = useProfile().profile?.settings.timeZone;
+  const now = Date.now();
+  const today = (zone == null ? null : dayIn(zone, now)) ?? toDateInput(new Date(now));
   return { start, today, current: periodOfDay(today, start), of: (m) => periodOf(m, start) };
 }
 

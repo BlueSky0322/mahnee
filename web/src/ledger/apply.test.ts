@@ -5,6 +5,7 @@ import type {
   LedgerChange,
   MonthSummary,
   Transaction,
+  OrdinaryTransaction,
   TransactionPage,
 } from '@shared/api';
 import { isOnAccount } from '@shared/ledger';
@@ -250,7 +251,7 @@ describe('apply to categories', () => {
   });
 });
 
-const spent = (id: string, changes: Partial<Transaction> = {}): Transaction => ({
+const spent = (id: string, changes: Partial<OrdinaryTransaction> = {}): OrdinaryTransaction => ({
   id,
   kind: 'expense',
   accountId: 'a',
@@ -278,6 +279,35 @@ const balancesAfter = (accounts: Account[], changes: LedgerChange[], known: Tran
 describe('apply transactions to balances', () => {
   const wallet = account('a', { kind: 'cash', balanceCents: 10_000 });
   const card = account('c', { kind: 'card', balanceCents: -12_000 });
+
+  test('an offline restored correction moves the balance and returns one signed register row through replay', () => {
+    const change: LedgerChange = {
+      op: 'adjustBalance',
+      id: '0000000000000001',
+      accountId: 'a',
+      currency: 'MYR',
+      date: '2026-11-01',
+      deltaCents: -1499,
+      importId: '0000000000000002',
+    };
+    const register = applyToPages(
+      [{ transactions: [], nextBefore: null }],
+      [change, change],
+      () => true,
+    );
+    expect(register[0].transactions).toHaveLength(1);
+    const row = register[0].transactions[0];
+    expect(row).toMatchObject({
+      kind: 'adjustment',
+      id: 'j0000000000000001',
+      amountCents: -1499,
+      date: '2026-11-01',
+      categoryId: null,
+    });
+    const after = apply([wallet], [change, change]);
+    expect(after[0]).toMatchObject({ openingCents: 0, balanceCents: 8501 });
+    expect(balancesAfter(after, [change], [row])).toEqual({ a: 8501 });
+  });
 
   test('spending takes from the account, and on a card adds to what is owed', () => {
     expect(

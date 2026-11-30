@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Category, Transaction } from './api';
 import { DEFAULT_CATEGORIES } from './categories';
-import { EMPTY_SEARCH, matchesSearch, readSearch, searchParams } from './search';
+import { type SearchQuery, EMPTY_SEARCH, matchesSearch, readSearch, searchParams } from './search';
 
 // What a search asks for, read the same way by the Worker and the app's stand-in, and
 // whether a transaction matches it. Activity's kind filter is part of it: spending,
@@ -84,7 +84,7 @@ describe('the kind filter', () => {
   });
 
   test('finds only the kinds asked for', () => {
-    const only = (kinds: Transaction['kind'][] | null) =>
+    const only = (kinds: SearchQuery['kinds']) =>
       [spent, received, moved]
         .filter((x) => matchesSearch(x, { ...EMPTY_SEARCH, kinds }, categories))
         .map((x) => x.kind);

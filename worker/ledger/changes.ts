@@ -58,6 +58,7 @@ import {
   MAX_TRANSACTION,
   MAX_TRANSACTION_CENTS,
   MAX_TRANSACTIONS_PER_ACCOUNT,
+  MAX_ADJUSTMENTS_PER_ACCOUNT,
   fitsOpeningCents,
   fitsTransactionCents,
   isAccountKind,
@@ -69,12 +70,20 @@ import {
   whyNotInCategory,
   whyNotOnAccount,
 } from '../../shared/ledger';
-import { BUDGET_RANGE, fitsBudgetCents, isBudgetMonth, whyNoBudget } from '../../shared/budgets';
+import {
+  BUDGET_RANGE,
+  fitsBudgetCents,
+  isBudgetMonth,
+  OVERALL_BUDGET_ID,
+  whyNoBudget,
+} from '../../shared/budgets';
 import { ensureProfileStatement, getRatePreference } from '../accounts/profiles';
 import { type Unchecked, fail, ok } from '../http';
 import { listCategories } from './read';
-import { readMonthStart } from './month-start';
+import { readMonthSettings } from './month-start';
+import { accountBalanceSql } from './account-balance';
 import { changeFingerprint, receiptStatements, savedReceipts } from './receipts';
+import { transactionRevision, transactionSnapshot } from './transaction-revision';
 import { DEFAULT_SETTINGS } from '../../shared/api';
 import { convertSignedCents, isEntryCurrency } from '../../shared/rates';
 import type { Rate, RatesEnv } from '../currency/exchange-rates';
@@ -171,6 +180,7 @@ interface Model {
   >;
   /** The day the person's month starts on (read only when the batch sets a budget) */
   monthStart: number;
+  budgetTimeZone: string | null;
   /**
    * The person's own today, in their stored time zone (UTC's without one): what decides
    * whether a repeating item asks first
@@ -355,6 +365,44 @@ function changeStatements(
   if (!isObject(raw)) throw new Refused(400, 'Invalid change');
   const change = raw as Unchecked<LedgerChange> & Record<string, unknown>;
   switch (change.op) {
+    case 'adjustBalance': {
+      onlyFields(change, [
+        'op',
+        'id',
+        'accountId',
+        'currency',
+        'date',
+        'deltaCents',
+        'targetBalanceCents',
+        'importId',
+      ]);
+      if (!isRowId(change.id)) throw new Refused(400, 'Invalid adjustment id');
+      const accountId = readTransactionAccount(model, change.accountId);
+      if (model.currency !== change.currency)
+        throw new Refused(409, 'The account currency changed. Check its current balance.');
+      const date = change.date === undefined ? model.today : change.date;
+      if (!isDay(date, now)) throw new Refused(400, 'Invalid adjustment date');
+      const importId = 'importId' in change ? readImport(model, change.importId) : null;
+      const target = 'targetBalanceCents' in change;
+      const hasDelta = 'deltaCents' in change;
+      const cents = target ? change.targetBalanceCents : change.deltaCents;
+      if (target === hasDelta || typeof cents !== 'number' || !Number.isSafeInteger(cents))
+        throw new Refused(400, 'Give either a delta or a target in whole cents.');
+      if ((target || !importId) && Math.abs(cents) > MAX_TRANSACTION_CENTS)
+        throw new Refused(400, OPENING_RANGE);
+      // Evaluate the target against the balance at insertion, including other writes in this batch.
+      const delta = target ? `?4 - (${accountBalanceSql})` : '?4';
+      return [
+        db
+          .prepare(
+            `INSERT INTO balance_adjustments(email,id,account_id,amount_cents,date,created_at,import_id)
+         SELECT ?1,?2,CASE WHEN a.archived = 0 AND (SELECT COUNT(*) FROM balance_adjustments WHERE email = a.email AND account_id = a.id) < ${MAX_ADJUSTMENTS_PER_ACCOUNT} THEN a.id END,
+                ${delta},?5,?6,?7 FROM accounts a
+         WHERE a.email = ?1 AND a.id = ?3 AND (${delta}) <> 0`,
+          )
+          .bind(email, 'j' + change.id, accountId, cents, date, now, importId),
+      ];
+    }
     case 'addAccount': {
       onlyFields(change, ['op', 'account']);
       const account = change.account;
@@ -796,47 +844,78 @@ function changeStatements(
           .prepare('DELETE FROM transactions WHERE email = ? AND import_id = ?')
           .bind(email, change.id),
         db
+          .prepare('DELETE FROM balance_adjustments WHERE email = ? AND import_id = ?')
+          .bind(email, change.id),
+        db
           .prepare('UPDATE imports SET undone_at = ? WHERE email = ? AND id = ?')
           .bind(now, email, change.id),
       ];
     }
     case 'setBudget': {
-      onlyFields(change, ['op', 'categoryId', 'fromMonth', 'amountCents', 'carryOver']);
-      const category = readCategory(model, change.categoryId);
-      const reason = whyNoBudget(category);
+      onlyFields(change, ['op', 'categoryId', 'fromMonth', 'amountCents', 'carryOver', 'period']);
+      const overall = change.categoryId === OVERALL_BUDGET_ID;
+      const category = overall ? null : readCategory(model, change.categoryId);
+      const reason = category == null ? null : whyNoBudget(category);
       if (reason != null) throw new Refused(409, reason);
-      if (!isBudgetMonth(change.fromMonth, now, model.monthStart)) {
+      if (!isBudgetMonth(change.fromMonth, now, model.monthStart, model.budgetTimeZone)) {
         throw new Refused(400, 'Give a month from 2000 up to this one');
+      }
+      const period = change.period === undefined ? 'every_month' : change.period;
+      if (period !== 'every_month' && period !== 'one_month') {
+        throw new Refused(400, 'Choose an ongoing budget or a one-month budget');
       }
       const amount = change.amountCents;
       if (amount !== null && !fitsBudgetCents(amount)) throw new Refused(400, BUDGET_RANGE);
       if (typeof change.carryOver !== 'boolean') {
         throw new Refused(400, 'Say whether it carries over');
       }
-      // Taking one away from an archived category is fine; setting one isn't
-      if (amount !== null && category.archived) {
+      if (period === 'one_month' && change.carryOver) {
+        throw new Refused(400, 'A one-month budget cannot carry over');
+      }
+      if (amount !== null && category?.archived) {
         throw new Refused(409, `${category.name} is archived`);
       }
-      // From this month on: what was set for later months goes
+      const target = category?.id ?? OVERALL_BUDGET_ID;
+      if (period === 'one_month' && amount === null) {
+        return [
+          db
+            .prepare(
+              "DELETE FROM budget_extensions WHERE email = ? AND category_id = ? AND from_month = ? AND period = 'one_month'",
+            )
+            .bind(email, target, change.fromMonth),
+        ];
+      }
+      const extension = overall || period === 'one_month';
+      const table = extension ? 'budget_extensions' : 'budgets';
+      const extraColumn = extension ? ', period' : '';
+      // The original app edit replaces the plan from this month on. An explicit
+      // ongoing budget fills the schedule up to any later edit already on it.
       return [
-        db
-          .prepare('DELETE FROM budgets WHERE email = ? AND category_id = ? AND from_month > ?')
-          .bind(email, category.id, change.fromMonth),
+        ...(change.period === undefined && period === 'every_month'
+          ? [
+              db
+                .prepare(
+                  `DELETE FROM ${table} WHERE email = ? AND category_id = ? AND from_month > ?${extension ? " AND period = 'every_month'" : ''}`,
+                )
+                .bind(email, target, change.fromMonth),
+            ]
+          : []),
         db
           .prepare(
-            `INSERT INTO budgets (email, category_id, from_month, amount_cents, carry_over,
-                                  updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-             ON CONFLICT (email, category_id, from_month)
+            `INSERT INTO ${table} (email, category_id, from_month, amount_cents, carry_over,
+                                  updated_at${extraColumn})
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6${extension ? ', ?7' : ''})
+             ON CONFLICT (email, category_id, from_month${extraColumn})
              DO UPDATE SET amount_cents = ?4, carry_over = ?5, updated_at = ?6`,
           )
           .bind(
             email,
-            category.id,
+            target,
             change.fromMonth,
             amount,
             amount !== null && change.carryOver ? 1 : 0,
             now,
+            ...(extension ? [period] : []),
           ),
       ];
     }
@@ -1404,12 +1483,56 @@ const converting = (to: string) =>
 /** Whether D1 refused a write for breaking a constraint */
 const isConstraintError = (err: unknown) => String(err).includes('CONSTRAINT');
 
+/** A tool's parsed request identifies what it asked for before any ledger lookups. */
+export interface AgentReceipt {
+  source: string;
+  input: unknown;
+  revision?: { transactionId: string; expectedRevision: string };
+  expectedHomeCurrency?: string;
+  guard?: {
+    /** A trusted SQL statement that refuses the batch if the tool's precondition changed. */
+    statement: D1PreparedStatement;
+    agrees: () => Promise<boolean>;
+    message: string;
+  };
+}
+
+// Client object keys may arrive in a different order on retry.
+function canonicalInput(input: unknown): unknown {
+  if (Array.isArray(input)) return input.map(canonicalInput);
+  if (isObject(input))
+    return Object.fromEntries(
+      Object.keys(input)
+        .sort()
+        .map((key) => [key, canonicalInput(input[key])]),
+    );
+  return input;
+}
+
+export const agentReceiptFingerprint = (receipt: AgentReceipt) =>
+  changeFingerprint([receipt.source, canonicalInput(receipt.input)]);
+
+export const agentChildFingerprint = (groupFingerprint: string, childId: string) =>
+  changeFingerprint([groupFingerprint, childId]);
+
+function isDatabaseBusy(error: unknown): boolean {
+  // D1 may put SQLite's code in the binding error or in its cause.
+  const seen = new Set<unknown>();
+  for (let cause = error; cause != null && !seen.has(cause); ) {
+    const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : '';
+    if (/\bSQLITE_BUSY(?:_[A-Z0-9]+)*\b/.test(message)) return true;
+    seen.add(cause);
+    cause = cause instanceof Error ? cause.cause : undefined;
+  }
+  return false;
+}
+
 /** Book foreign amounts at the day's rate from the person's preferred source. */
 export function saveLedgerChanges(
   env: RatesEnv & { DB: D1Database },
   email: string,
   body: Unchecked<ChangesBody>,
-  receiptSource?: 'record_expense',
+  receiptSource?: 'record_expense' | AgentReceipt,
 ) {
   const lookups = new RateLookups();
   let preference: Promise<RatePreference> | undefined;
@@ -1420,6 +1543,10 @@ export function saveLedgerChanges(
         prefer: await (preference ??= getRatePreference(env.DB, email)),
         lookups,
       }),
+  }).catch((err: unknown) => {
+    if (isDatabaseBusy(err))
+      return fail('The ledger is busy. Retry with the same change IDs.', 503, 'ledger_busy');
+    throw err;
   });
 }
 
@@ -1435,7 +1562,7 @@ export async function applyChanges(
     receiptSource,
   }: {
     /** Connected-client receipts also bind the typed currency. Existing app receipts hash the change alone. */
-    receiptSource?: 'record_expense';
+    receiptSource?: 'record_expense' | AgentReceipt;
     /** When it's saved as of: the nightly job's scheduled time */
     now?: number;
     /** Saved by the nightly job */
@@ -1445,12 +1572,17 @@ export async function applyChanges(
   } = {},
 ) {
   const { changes, ids, currencies } = body;
-  if (!Array.isArray(changes) || changes.length === 0 || changes.length > MAX_CHANGES) {
+  const agentReceipt = typeof receiptSource === 'object' ? receiptSource : undefined;
+  if (
+    !Array.isArray(changes) ||
+    (changes.length === 0 && !agentReceipt) ||
+    changes.length > MAX_CHANGES
+  ) {
     return fail(`Send 1-${MAX_CHANGES} changes`, 400);
   }
   if (
     !Array.isArray(ids) ||
-    ids.length !== changes.length ||
+    ids.length !== (changes.length || 1) ||
     !ids.every(isRowId) ||
     new Set(ids).size !== ids.length
   ) {
@@ -1467,33 +1599,87 @@ export async function applyChanges(
   }
 
   // Changes saved before, their answer lost: counted once, and not applied again
+  const groupFingerprint = agentReceipt && (await agentReceiptFingerprint(agentReceipt));
   const prints = await Promise.all(
-    changes.map((change: unknown, i: number) =>
-      changeFingerprint(receiptSource ? [receiptSource, currencies?.[i], change] : change),
+    changeIds.map(async (id, i) =>
+      groupFingerprint
+        ? i === 0
+          ? groupFingerprint
+          : agentChildFingerprint(groupFingerprint, id)
+        : changeFingerprint(
+            receiptSource ? [receiptSource, currencies?.[i], changes[i]] : changes[i],
+          ),
     ),
   );
   const saved = await savedReceipts(db, email, changeIds);
+  // The first receipt identifies a whole tool operation, including conditional groups.
+  if (agentReceipt && saved.get(changeIds[0]) === groupFingerprint) return ok();
   const fresh: number[] = [];
-  for (let i = 0; i < changes.length; i++) {
+  for (let i = 0; i < changeIds.length; i++) {
     const before = saved.get(changeIds[i]);
     if (before == null) fresh.push(i);
     else if (before !== prints[i]) return fail('That change was saved differently before', 409);
   }
   if (fresh.length === 0) return ok();
+  if (agentReceipt && fresh.length !== changeIds.length) {
+    return fail('That change was saved differently before', 409);
+  }
 
   // Another copy can commit between reading receipts and either validating or writing its rows.
   async function concurrentReceipt(): Promise<Response | null> {
     const receipts = await savedReceipts(db, email, changeIds);
+    if (agentReceipt && receipts.get(changeIds[0]) === groupFingerprint) return ok();
     if (fresh.every((i) => receipts.get(changeIds[i]) === prints[i])) return ok();
     if (fresh.some((i) => receipts.has(changeIds[i]) && receipts.get(changeIds[i]) !== prints[i]))
       return fail('That change was saved differently before', 409);
     return null;
   }
 
+  if (changes.length === 0) {
+    try {
+      await db.batch([
+        ...(agentReceipt?.guard ? [agentReceipt.guard.statement] : []),
+        ensureProfileStatement(db, email),
+        ...receiptStatements(db, email, [{ id: changeIds[0], fingerprint: prints[0] }], now),
+      ]);
+    } catch (err) {
+      if (!isConstraintError(err)) throw err;
+      const receipt = await concurrentReceipt();
+      if (receipt) return receipt;
+      if (agentReceipt?.guard && !(await agentReceipt.guard.agrees()))
+        return fail(agentReceipt.guard.message, 409);
+      throw err;
+    }
+    return ok();
+  }
+
+  const revision = agentReceipt?.revision;
+  const revisionRead =
+    revision == null
+      ? undefined
+      : db
+          .prepare(
+            `SELECT ${transactionSnapshot('t')} AS snapshot FROM transactions t
+         WHERE t.email = ?1 AND t.id = ?2`,
+          )
+          .bind(email, revision.transactionId);
+  const snapshot = await revisionRead?.first<string>('snapshot');
+  if (
+    revision &&
+    (snapshot == null || (await transactionRevision(snapshot)) !== revision.expectedRevision)
+  ) {
+    return (
+      (await concurrentReceipt()) ??
+      fail('This transaction changed. Find it again before editing or deleting it.', 409)
+    );
+  }
+
   // While the person's amounts convert into a new home currency, nothing changes: the app
   // keeps the changes and sends them again (a 503)
   const home = await readHome(db, email);
   if (home.converting != null) return converting(home.converting);
+  if (agentReceipt?.expectedHomeCurrency && home.currency !== agentReceipt.expectedHomeCurrency)
+    return fail('The provided currency does not match the ledger currency.', 409);
 
   // The transactions the batch names, and how many each account it adds to holds
   const named = new Set<string>();
@@ -1509,7 +1695,8 @@ export async function applyChanges(
     if (op.endsWith('Recurring')) repeating = true;
     if (op === 'setBudget') budgeting = true;
     // An account or category brought back may make its items ask first
-    if (op === 'archiveAccount' || op === 'archiveCategory') askingToday = true;
+    if (op === 'archiveAccount' || op === 'archiveCategory' || op === 'adjustBalance')
+      askingToday = true;
     // An entry brought back from Scheduled names its item
     if (
       op === 'addTransaction' &&
@@ -1600,6 +1787,7 @@ export async function applyChanges(
           .bind(email, JSON.stringify([...importIds]))
           .all<OpeningRead & { id: string; undoneAt: number | null; accountId: string | null }>(),
   ]);
+  const monthSettings = budgeting ? await readMonthSettings(db, email) : null;
   const model: Model = {
     accounts: new Map(
       accounts.results.map((r) => [r.id, { name: r.name, archived: r.archived === 1 }]),
@@ -1625,7 +1813,8 @@ export async function applyChanges(
       ]),
     ),
     // A budget is set from the person's month (shared/period.ts)
-    monthStart: budgeting ? await readMonthStart(db, email) : 1,
+    monthStart: monthSettings?.start ?? 1,
+    budgetTimeZone: monthSettings?.zone ?? null,
     today: repeating || askingToday ? await readToday(db, email, now) : utcDay(now),
     posting,
     currency: home.currency,
@@ -1665,7 +1854,7 @@ export async function applyChanges(
       statements.push(...changeStatements(db, email, model, change, now));
     } catch (err) {
       if (err instanceof Refused) {
-        if (err.status === 409) {
+        if (agentReceipt || err.status === 409) {
           const receipt = await concurrentReceipt();
           if (receipt) return receipt;
         }
@@ -1701,6 +1890,20 @@ export async function applyChanges(
            ) OR COALESCE((SELECT currency FROM user_settings WHERE email = ?1), ?3) IS NOT ?2`,
         )
         .bind(email, home.currency, DEFAULT_SETTINGS.currency),
+      ...(revision == null
+        ? []
+        : [
+            db
+              .prepare(
+                `INSERT INTO change_receipts (email, change_id, fingerprint, saved_at)
+             SELECT ?1, NULL, '', 0 WHERE (
+               SELECT ${transactionSnapshot('t')} FROM transactions t
+               WHERE t.email = ?1 AND t.id = ?2
+             ) IS NOT ?3`,
+              )
+              .bind(email, revision.transactionId, snapshot ?? null),
+          ]),
+      ...(agentReceipt?.guard ? [agentReceipt.guard.statement] : []),
       ensureProfileStatement(db, email),
       ...statements,
       ...receiptStatements(
@@ -1714,6 +1917,13 @@ export async function applyChanges(
     if (!isConstraintError(err)) throw err;
     const receipt = await concurrentReceipt();
     if (receipt) return receipt;
+    if (String(err).includes('Balance adjustment limit'))
+      return fail('These adjustments would exceed the ledger limit.', 409);
+    if (revisionRead && (await revisionRead.first<string>('snapshot')) !== snapshot) {
+      return fail('This transaction changed. Find it again before editing or deleting it.', 409);
+    }
+    if (agentReceipt?.guard && !(await agentReceipt.guard.agrees()))
+      return fail(agentReceipt.guard.message, 409);
     // The currency changed meanwhile: kept and sent again, as above
     const after = await readHome(db, email);
     if (after.converting != null) return converting(after.converting);

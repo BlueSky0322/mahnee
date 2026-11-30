@@ -1,3 +1,5 @@
+import { recurringBudget } from '../../ledger/budgets';
+import { formatMoney } from '../../utils/money';
 import { Switch, TextInput } from '@mantine/core';
 import type { FormEvent } from 'react';
 import { useId, useState } from 'react';
@@ -88,7 +90,7 @@ function Fields({
   kind,
   category,
   categories,
-  budget,
+  budget: effectiveBudget,
   focusBudget,
   onDone,
 }: {
@@ -100,6 +102,7 @@ function Fields({
   focusBudget: boolean;
   onDone: () => void;
 }) {
+  const budget = recurringBudget(effectiveBudget);
   const homeCurrency = useCurrency();
   // A budget set now applies from this month, the person's (shared/period.ts)
   const thisMonth = useThisMonth();
@@ -249,7 +252,11 @@ function Fields({
         <>
           <TextInput
             label="Monthly budget"
-            description="The same every month from this one, until changed. Empty for none."
+            description={
+              effectiveBudget?.period === 'one_month'
+                ? `This month only: ${formatMoney(effectiveBudget.amountCents, homeCurrency)}. The monthly amount resumes afterward.`
+                : 'The same every month from this one, until changed. Empty for none.'
+            }
             inputMode="decimal"
             value={budgetShown}
             onChange={(e) => setBudgetTyped(e.currentTarget.value)}

@@ -130,6 +130,7 @@ export function matchesSearch(
   query: SearchQuery,
   categories: readonly Category[],
 ): boolean {
+  if (t.kind === 'adjustment') return false;
   if (query.kinds != null && !query.kinds.includes(t.kind)) return false;
   if (query.scheduled === true && t.scheduled == null) return false;
   if (query.account != null && !isOnAccount(t, query.account)) return false;

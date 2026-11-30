@@ -21,6 +21,7 @@ For agents:
 - Changed: Claude and Codex show the receiving app and ledger permissions on a connection screen styled like Mahnee Settings [#89]
 - Fixed: a settings save still on its way when the app closes no longer shows its theme, accent or message in the app opened next [#88]
 - Fixed: each day's total lines up with the amounts under it, and every amount in Activity, an account's page, Scheduled and Home says its currency, the main one too [#87]
+- Added: choose which MCP clients can edit entries, import statements, manage accounts and categories, adjust balances, or read and set budgets [#92]
 
 ## 2026-11-27
 
@@ -161,6 +162,7 @@ For agents:
 [#90]: https://github.com/BlueSky0322/mahnee/pull/90
 [#88]: https://github.com/BlueSky0322/mahnee/pull/88
 [#87]: https://github.com/BlueSky0322/mahnee/pull/87
+[#92]: https://github.com/BlueSky0322/mahnee/pull/92
 [#86]: https://github.com/BlueSky0322/mahnee/pull/86
 [#1]: https://github.com/BlueSky0322/mahnee/pull/1
 [#2]: https://github.com/BlueSky0322/mahnee/pull/2

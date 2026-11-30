@@ -8,7 +8,7 @@
 // which bounds the file. Nothing in it is
 // kept or logged here: it goes straight to the person who asked.
 
-import type { ExportRange, ExportSummary, Recurring } from '../../shared/api';
+import type { ExportRange, ExportSummary, Recurring, Transaction } from '../../shared/api';
 import type { ExportAccount, ExportNames } from '../../shared/export';
 import {
   CSV_BOM,
@@ -23,7 +23,6 @@ import {
 import { FIRST_DAY } from '../../shared/ledger';
 import { isCalendarDay } from '../../shared/recurring';
 import { fail } from '../http';
-import type { TransactionKind } from '../../shared/ledger';
 import { MAX_RECURRING } from '../../shared/recurring';
 
 /** How many transactions are read from the database at a time */
@@ -31,7 +30,7 @@ export const EXPORT_PAGE_SIZE = 1000;
 
 interface ExportRow {
   id: string;
-  kind: TransactionKind;
+  kind: Transaction['kind'];
   accountId: string;
   toAccountId: string | null;
   amountCents: number;
@@ -72,9 +71,9 @@ export async function readExportSummary(
   if (range == null) {
     const row = await db
       .prepare(
-        `SELECT (SELECT COUNT(*) FROM transactions WHERE email = ?1) AS transactions,
-                (SELECT MIN(date) FROM transactions WHERE email = ?1) AS firstDate,
-                (SELECT MAX(date) FROM transactions WHERE email = ?1) AS lastDate,
+        `SELECT (SELECT COUNT(*) FROM account_ledger_rows WHERE email = ?1) AS transactions,
+                (SELECT MIN(date) FROM account_ledger_rows WHERE email = ?1) AS firstDate,
+                (SELECT MAX(date) FROM account_ledger_rows WHERE email = ?1) AS lastDate,
                 (SELECT COUNT(*) FROM accounts WHERE email = ?1) AS accounts,
                 (SELECT COUNT(*) FROM categories WHERE email = ?1) AS categories`,
       )
@@ -84,7 +83,7 @@ export async function readExportSummary(
   }
   const row = await db
     .prepare(
-      `WITH t AS (SELECT * FROM transactions WHERE email = ?1 AND date BETWEEN ?2 AND ?3)
+      `WITH t AS (SELECT * FROM account_ledger_rows WHERE email = ?1 AND date BETWEEN ?2 AND ?3)
        SELECT (SELECT COUNT(*) FROM t) AS transactions,
               (SELECT MIN(date) FROM t) AS firstDate,
               (SELECT MAX(date) FROM t) AS lastDate,
@@ -179,7 +178,7 @@ export async function exportTransactions(
           `SELECT id, kind, account_id AS accountId, to_account_id AS toAccountId,
                   amount_cents AS amountCents, category_id AS categoryId, payee, note, date,
                   time, created_at AS createdAt
-           FROM transactions
+           FROM account_ledger_rows
            WHERE email = ? ${range == null ? '' : 'AND date BETWEEN ? AND ?'}
              ${after == null ? '' : 'AND (date, created_at, id) > (?, ?, ?)'}
            ORDER BY date, created_at, id

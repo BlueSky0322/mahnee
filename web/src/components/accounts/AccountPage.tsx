@@ -315,12 +315,13 @@ function EntryRow({
 }) {
   const { title, subtitle, amount, incoming } = entryRow(t, account.id, accounts, categories);
   const currency = account.currency;
+  const Row = t.kind === 'adjustment' ? 'div' : 'button';
   return (
-    <button
-      type="button"
+    <Row
+      type={t.kind === 'adjustment' ? undefined : 'button'}
       className={classes.row}
       aria-label={`${title}, ${subtitle}, ${amountWords(t, amount, amount[0], currency)}`}
-      onClick={() => onOpen(t)}
+      onClick={t.kind === 'adjustment' ? undefined : () => onOpen(t)}
     >
       <EntryTile
         t={t}
@@ -341,7 +342,7 @@ function EntryRow({
           currency={currency}
         />
       </span>
-    </button>
+    </Row>
   );
 }
 

@@ -11,6 +11,7 @@ export default function EntryTile({
   t: Pick<Transaction, 'kind' | 'categoryId'>;
   categories: Category[];
 }) {
+  if (t.kind === 'adjustment') return <Tile name="Balance adjustment">±</Tile>;
   if (t.kind === 'transfer') {
     return (
       <Tile>

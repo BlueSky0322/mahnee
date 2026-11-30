@@ -23,11 +23,10 @@
 // top-level spending categories, and, to work out what each month before left, their
 // spending by month (the person's, grouped by periodMonthSql) and top-level category since
 // the first budget, subcategories rolled up by their parent as it is now. Read in the same
-// batch as the totals, and only for a month up to the one holding tomorrow in UTC (the
-// latest a budget can be set from): a month still to come
-// has no budgets. So the chain runs from the first budget (2000 at the earliest) to this
-// month at most, about 330 months in 2027, and the spending read is at most one row per
-// such month and category.
+// batch as the totals, and only through the current financial month. Before a zone is
+// known we allow the period holding tomorrow in UTC. The chain runs from the first
+// budget (2000 at the earliest) to this month, and the spending read is at most one row
+// per month and category.
 //
 // And the entries from Scheduled in the month (owner decision D8), for "Added this month"
 // and the amounts to check: one row per item (at most MAX_RECURRING) with how many and the
@@ -37,11 +36,12 @@
 import { DEFAULT_SETTINGS } from '../../shared/api';
 import type { CategoryTotal, DayTotal, MonthSummary, ScheduledInMonth } from '../../shared/api';
 import type { BudgetRow } from '../../shared/budgets';
-import { isBudgetMonth, monthBudgets } from '../../shared/budgets';
+import { isBudgetMonth, monthBudgets, OVERALL_BUDGET_ID } from '../../shared/budgets';
 import { OTHER_EXPENSE_ID, tidyUpFrom } from '../../shared/categories';
-import { isPeriodMonth, periodOf } from '../../shared/period';
+import { isPeriodMonth, periodMonthOf, periodOf } from '../../shared/period';
+import { dayIn } from '../../shared/scheduled';
 import { fail, json } from '../http';
-import { readMonthStart } from './month-start';
+import { readMonthSettings } from './month-start';
 import { periodMonthSql } from './period-sql';
 import { savedIdsStatement } from './receipts';
 
@@ -119,27 +119,15 @@ function monthTotals(results: TotalRow[]) {
   };
 }
 
-/** A personal month's amounts together with the currency those balances currently use. */
-export async function readMonthTotals(db: D1Database, email: string, month: string) {
-  const { firstDay, lastDay } = periodOf(month, await readMonthStart(db, email));
-  // During a home currency change, the accounts keep their old unit until the amounts convert.
-  const [booked, totals] = await db.batch<TotalRow | { currency: string }>([
-    db
-      .prepare(
-        `SELECT COALESCE((SELECT currency FROM accounts WHERE email = ?1 LIMIT 1),
-                       (SELECT currency FROM user_settings WHERE email = ?1), ?2) AS currency`,
-      )
-      .bind(email, DEFAULT_SETTINGS.currency),
-    totalsStatement(db, email, firstDay, lastDay),
-  ]);
-  return {
-    month,
-    firstDay,
-    lastDay,
-    currency: (booked.results[0] as { currency: string }).currency,
-    ...monthTotals(totals.results as TotalRow[]),
-  };
-}
+// Read the denomination alongside the amounts. During a conversion, accounts keep
+// their old booked currency until the amounts are swapped.
+export const bookedCurrencyStatement = (db: D1Database, email: string) =>
+  db
+    .prepare(
+      `SELECT COALESCE((SELECT currency FROM accounts WHERE email = ?1 LIMIT 1),
+                      (SELECT currency FROM user_settings WHERE email = ?1), ?2) AS currency`,
+    )
+    .bind(email, DEFAULT_SETTINGS.currency);
 
 /**
  * GET /api/summary?month=2026-11: the person's spending and income in that month, in
@@ -155,11 +143,11 @@ export async function readSummary(
   const month = params.get('month');
   if (!isPeriodMonth(month)) return fail('Give a month from 2000, like 2026-11', 400);
 
-  const start = await readMonthStart(db, email);
+  const { start, zone } = await readMonthSettings(db, email);
   const { firstDay, lastDay } = periodOf(month, start);
   // Budgets only for a month one can be set in or before (up to the month holding tomorrow
   // in UTC): a month still to come has none, so the chain never walks past this month
-  const withBudgets = isBudgetMonth(month, Date.now(), start);
+  const withBudgets = isBudgetMonth(month, Date.now(), start, zone);
   // In one batch with which of `pending` are saved, and the budgets, so all of it describes
   // the same moment
   const from = tidyUpFrom(month, start);
@@ -230,19 +218,10 @@ export async function readSummary(
     }),
   );
   const saved = pending.length > 0 ? answers[answers.length - 1] : undefined;
-  const spentBefore = new Map(
-    ((budgetSpending?.results ?? []) as SpentRow[]).map((r) => [
-      `${r.month} ${r.categoryId}`,
-      r.cents,
-    ]),
-  );
-  const budgets = monthBudgets(
+  const budgets = effectiveBudgets(
     month,
-    ((budgetRows?.results ?? []) as KeptBudget[]).map((r) => ({
-      ...r,
-      carryOver: r.carryOver === 1,
-    })),
-    (m, categoryId) => spentBefore.get(`${m} ${categoryId}`) ?? 0,
+    (budgetRows?.results ?? []) as KeptBudget[],
+    (budgetSpending?.results ?? []) as SpentRow[],
   );
 
   const tidyRows = tidy.results as TidyRow[];
@@ -282,27 +261,88 @@ function budgetStatements(db: D1Database, email: string, month: string, start: n
   return [
     db
       .prepare(
-        `SELECT b.category_id AS categoryId, b.from_month AS fromMonth,
-                b.amount_cents AS amountCents, b.carry_over = 1 AS carryOver
-         FROM budgets b
-         JOIN categories c ON c.email = b.email AND c.id = b.category_id
-         WHERE b.email = ?1 AND b.from_month <= ?2 AND c.parent_id IS NULL AND c.kind = 'expense'
-         ORDER BY c.position, c.id, b.from_month`,
+        `WITH plans AS (
+           SELECT category_id, from_month, amount_cents, carry_over, 'every_month' AS period
+           FROM budgets WHERE email = ?1 AND from_month <= ?2
+           UNION ALL
+           SELECT category_id, from_month, amount_cents, carry_over, period
+           FROM budget_extensions WHERE email = ?1 AND from_month <= ?2
+             AND (period = 'every_month' OR from_month = ?2)
+         )
+         SELECT b.category_id AS categoryId, b.from_month AS fromMonth,
+                b.amount_cents AS amountCents, b.carry_over AS carryOver, b.period
+         FROM plans b
+         LEFT JOIN categories c ON c.email = ?1 AND c.id = b.category_id
+         WHERE b.category_id = ?3 OR (c.parent_id IS NULL AND c.kind = 'expense')
+         ORDER BY c.position, b.category_id, b.from_month`,
       )
-      .bind(email, month),
+      .bind(email, month, OVERALL_BUDGET_ID),
     db
       .prepare(
-        `SELECT ${periodMonthSql('t.date', '?3')} AS month,
-                COALESCE(c.parent_id, c.id) AS categoryId, SUM(t.amount_cents) AS cents
-         FROM transactions t
-         JOIN categories c ON c.email = t.email AND c.id = t.category_id
-         WHERE t.email = ?1 AND t.kind = 'expense'
-           AND t.date >= date((SELECT MIN(from_month) FROM budgets WHERE email = ?1) || '-01',
-                              '-1 month')
-           AND t.date < ?2
-           AND COALESCE(c.parent_id, c.id) IN (SELECT category_id FROM budgets WHERE email = ?1)
-         GROUP BY month, COALESCE(c.parent_id, c.id)`,
+        `WITH recurring AS (
+           SELECT category_id, from_month FROM budgets WHERE email = ?1
+           UNION ALL
+           SELECT category_id, from_month FROM budget_extensions
+           WHERE email = ?1 AND period = 'every_month'
+         ), by_category AS (
+           SELECT ${periodMonthSql('t.date', '?3')} AS month,
+                  COALESCE(c.parent_id, t.category_id) AS categoryId, SUM(t.amount_cents) AS cents
+           FROM transactions t
+           LEFT JOIN categories c ON c.email = t.email AND c.id = t.category_id
+           WHERE t.email = ?1 AND t.kind = 'expense'
+             AND t.date >= date((SELECT MIN(from_month) FROM recurring) || '-01', '-1 month')
+             AND t.date < ?2
+             AND (EXISTS (SELECT 1 FROM recurring WHERE category_id = ?4)
+               OR COALESCE(c.parent_id, t.category_id) IN (SELECT category_id FROM recurring))
+           GROUP BY month, COALESCE(c.parent_id, t.category_id)
+         )
+         SELECT month, categoryId, cents FROM by_category
+         WHERE categoryId IN (SELECT category_id FROM recurring)
+         UNION ALL
+         SELECT month, ?4, SUM(cents) FROM by_category
+         WHERE EXISTS (SELECT 1 FROM recurring WHERE category_id = ?4)
+         GROUP BY month`,
       )
-      .bind(email, periodOf(month, start).firstDay, start),
+      .bind(email, periodOf(month, start).firstDay, start, OVERALL_BUDGET_ID),
   ];
+}
+
+function effectiveBudgets(month: string, rows: KeptBudget[], previousSpend: SpentRow[]) {
+  const spent = new Map(
+    previousSpend.map(({ month, categoryId, cents }) => [`${month} ${categoryId}`, cents]),
+  );
+  return monthBudgets(
+    month,
+    rows.map((row) => ({ ...row, carryOver: row.carryOver === 1 })),
+    (when, categoryId) => spent.get(`${when} ${categoryId}`) ?? 0,
+  );
+}
+
+export async function readBudgetMonth(db: D1Database, email: string, requestedMonth?: string) {
+  const { start, zone } = await readMonthSettings(db, email);
+  const now = Date.now();
+  const month =
+    requestedMonth ??
+    periodMonthOf(dayIn(zone ?? 'UTC', now) ?? new Date(now).toISOString().slice(0, 10), start);
+  const period = periodOf(month, start);
+  const [booked, categories, totals, plans, previousSpend] = await db.batch([
+    bookedCurrencyStatement(db, email),
+    db
+      .prepare('SELECT id, name, parent_id AS parentId FROM categories WHERE email = ?')
+      .bind(email),
+    totalsStatement(db, email, period.firstDay, period.lastDay),
+    ...(isBudgetMonth(month, now, start, zone) ? budgetStatements(db, email, month, start) : []),
+  ]);
+  const budgets = effectiveBudgets(
+    month,
+    (plans?.results ?? []) as KeptBudget[],
+    (previousSpend?.results ?? []) as SpentRow[],
+  );
+  return {
+    ...period,
+    currency: (booked.results[0] as { currency: string }).currency,
+    categories: categories.results as { id: string; name: string; parentId: string | null }[],
+    budgets,
+    spentByCategory: monthTotals(totals.results as TotalRow[]).spentByCategory,
+  };
 }

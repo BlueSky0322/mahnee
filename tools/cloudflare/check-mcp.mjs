@@ -56,10 +56,19 @@ async function check(path) {
     issuer.registration_endpoint !== `${url.origin}/oauth/register` ||
     !issuer.revocation_endpoint ||
     !issuer.code_challenge_methods_supported?.includes('S256') ||
-    !['ledger:read', 'ledger:write'].every((scope) => scopes.includes(scope))
+    ![
+      'ledger:read',
+      'ledger:write',
+      'transactions:manage',
+      'accounts:manage',
+      'balances:adjust',
+      'statements:import',
+      'budgets:read',
+      'budgets:write',
+    ].every((scope) => scopes.includes(scope))
   ) {
     throw new Error(
-      'OAuth discovery must advertise the dedicated issuer and both ledger permissions.',
+      'OAuth discovery must advertise the dedicated issuer and all ledger permissions.',
     );
   }
   console.log(`Verified OAuth discovery at ${url.href}`);

@@ -384,7 +384,8 @@ function Top({
       </button>
       {budget?.amountCents != null && (
         <span className={classes.budget}>
-          {budgetMoney(budget.amountCents, homeCurrency)} a month
+          {budgetMoney(budget.amountCents, homeCurrency)}{' '}
+          {budget.period === 'one_month' ? 'this month only' : 'a month'}
         </span>
       )}
       {reordering ? (

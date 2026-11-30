@@ -2,7 +2,14 @@ import 'fake-indexeddb/auto';
 import { describe, expect, test } from 'vitest';
 import type { Transaction } from '@shared/api';
 import type { Coverage } from './history-store';
-import { changeEntries, keepAccountPage, readCoverage, readEntries } from './history-store';
+import {
+  accountEntries,
+  changeEntries,
+  holdsAny,
+  keepAccountPage,
+  readCoverage,
+  readEntries,
+} from './history-store';
 
 // The history kept on the device, as two tabs write it: what's written never goes back
 
@@ -64,4 +71,21 @@ describe('two tabs writing', () => {
     const held = await readEntries(EMAIL, { by: 'account', accountId: CASH });
     expect(held.find((t) => t.id === entry(2).id)?.payee).toBe('Changed here');
   });
+});
+
+test('a cached correction is visible in the account while Activity waits for its first transaction', async () => {
+  const email = 'journal-only@example.test';
+  const transfer = entry(1, { kind: 'transfer', toAccountId: 'b'.repeat(16) });
+  const correction = entry(2, { id: 'j0000000000000002', kind: 'adjustment', amountCents: -99 });
+  await changeEntries(email, new Map([[correction.id, correction]]), mine);
+  expect(await holdsAny(email)).toBe(false);
+  expect(await accountEntries(email, CASH, null, 1)).toEqual([correction]);
+
+  await changeEntries(email, new Map([[transfer.id, transfer]]), mine);
+  expect(await holdsAny(email)).toBe(true);
+  expect(await accountEntries(email, CASH, '2026-09-01__2_j0000000000000002', 1)).toEqual([
+    transfer,
+  ]);
+  await changeEntries(email, new Map([[transfer.id, null]]), mine);
+  expect(await holdsAny(email)).toBe(false);
 });

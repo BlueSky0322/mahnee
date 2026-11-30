@@ -14,9 +14,8 @@ import { MAX_POSTED_PER_ITEM, MAX_POSTED_PER_RUN, dayIn, dueThrough } from '@sha
 // so they change nothing. Logging one moves it from still due into the balance, so the
 // total holds; skipping it raises the total.
 //
-// Every total is exact: balances are at most 5e15 cents, and at most MAX_RECURRING items,
-// each due at most once a week since 2000 (about 1,400 times) at most MAX_TRANSACTION_CENTS,
-// add at most about 2.8e14 more, well under the 9e15 a number holds exactly.
+// The balance limits in shared/ledger.ts leave 1e15 cents for forecasts. Even 200 maximum
+// weekly items outstanding since 2000 add under 3e14 cents as of 2026.
 
 /** One occurrence still due this month, and how it moves the total (below zero for a bill) */
 export interface StillDue {
@@ -196,8 +195,7 @@ export interface NextDays {
  * occurrence overdue (waiting on Home, or before the server's next run) counts as today's.
  * Spending that isn't scheduled isn't counted.
  *
- * Every figure is exact: an account holds under 1e14 cents (MAX_TRANSACTIONS_PER_ACCOUNT of
- * at most MAX_TRANSACTION_CENTS), and the occurrences add at most what monthEndForecast's do.
+ * The same balance limits and forecast allowance apply as for monthEndForecast.
  */
 export function nextThirtyDays(ledger: Ledger, today: string): NextDays {
   const until = dayAfter(today, 30);

@@ -7,7 +7,7 @@ import type {
   Transaction,
   TransactionPage,
 } from '@shared/api';
-import { MAX_TRANSACTIONS_PER_ACCOUNT, isOnAccount } from '@shared/ledger';
+import { MAX_ACCOUNT_HISTORY_ENTRIES, isOnAccount } from '@shared/ledger';
 import type { SearchQuery } from '@shared/search';
 import { categoriesIn, matchesSearch, searchParams } from '@shared/search';
 import { ApiError, CLIENT_ID, NetworkError, api } from '../api';
@@ -65,8 +65,8 @@ import {
 const PAGE = 200;
 /** A look for new entries at the top asks for fewer */
 const TOP_UP_PAGE = 50;
-/** An account holds at most MAX_TRANSACTIONS_PER_ACCOUNT, so at most this many pages */
-const MAX_PAGES = Math.ceil(MAX_TRANSACTIONS_PER_ACCOUNT / PAGE) + 1;
+/** An account holds at most MAX_ACCOUNT_HISTORY_ENTRIES, so at most this many pages */
+const MAX_PAGES = Math.ceil(MAX_ACCOUNT_HISTORY_ENTRIES / PAGE) + 1;
 /** An account's page holds this many unless asked (worker/ledger/read.ts PAGE_SIZE) */
 export const ACCOUNT_PAGE = 50;
 /**
@@ -280,7 +280,7 @@ async function downloadPage(coverage: Coverage, stillMine: () => boolean): Promi
   const first = page.transactions[0];
   const last = page.transactions.at(-1);
   const rows = coverage.rows + page.transactions.length;
-  const complete = page.nextBefore == null || rows >= MAX_TRANSACTIONS_PER_ACCOUNT;
+  const complete = page.nextBefore == null || rows >= MAX_ACCOUNT_HISTORY_ENTRIES;
   const after: Coverage = {
     ...coverage,
     next: page.nextBefore,

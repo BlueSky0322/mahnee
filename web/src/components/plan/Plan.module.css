@@ -515,7 +515,8 @@
 }
 
 .table thead,
-.table tbody {
+.table tbody,
+.table tfoot {
   display: block;
 }
 

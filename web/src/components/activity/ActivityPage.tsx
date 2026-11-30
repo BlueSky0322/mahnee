@@ -1,9 +1,9 @@
-import { Button, TextInput } from '@mantine/core';
+import { Button, Popover, TextInput } from '@mantine/core';
 import { useCurrency } from '../../profile/ProfileContext';
 import { useNetwork } from '@mantine/hooks';
 import { CloudSlash } from '@phosphor-icons/react';
-import { ActivityIcon, DownIcon, SearchIcon } from '../ui/icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIcon, CloseIcon, DownIcon, KeyboardIcon, SearchIcon } from '../ui/icons';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { Account, Category, Transaction } from '@shared/api';
 import { MAX_BULK_TRANSACTIONS } from '@shared/ledger';
@@ -24,6 +24,8 @@ import {
 import type { Found as Totals } from '../../ledger/search-totals';
 import { clockText, dayHeading, toDateInput } from '../../utils/date-input';
 import { useBottomBar } from '../../utils/bottom-bars';
+import { categoryColour } from '../../utils/category-colour';
+import { inField } from '../../utils/fields';
 import { showRefusal } from '../../utils/notify';
 import EntryTile from '../common/EntryTile';
 import MainAmount from '../common/MainAmount';
@@ -82,11 +84,13 @@ const TOO_MANY = `You can change up to ${MAX_BULK_TRANSACTIONS} transactions at 
 // are found and what they came to count all of them, loaded or not (ledger/search-totals.ts).
 // Phones and tablets list them by day, each day with its total; tapping one opens it in a
 // sheet to change, and Select (or a long press) ticks several, with what's ticked at the
-// foot. A computer shows a register, every row with a tick box and the open one beside it,
-// moved through with J and K, ticked with X, recategorised with C; one too narrow for both
-// (under 1200px) opens the row in a dialog instead, Enter opening the row J and K moved to. Change category and
-// Delete act on what's ticked, up to MAX_BULK_TRANSACTIONS at once, each one change
-// through the ledger with Undo. With nothing yet, or nothing found, it says so.
+// foot. A computer shows a register to read first: a click (or Enter on the row J, K or the
+// arrows moved to) opens the row beside it, or in a dialog where both don't fit (under
+// 1200px). Select, X, Shift-, Ctrl- or Cmd-click, or a drag starts ticking rows, with what's
+// ticked and its actions in a bar at the foot, until Done or Esc; C changes the category of
+// what's ticked, or of the row the keys are on. Change category and Delete act on what's
+// ticked, up to MAX_BULK_TRANSACTIONS at once, each one change through the ledger with Undo.
+// With nothing yet, or nothing found, it says so.
 export default function ActivityPage({ query }: { query: string }) {
   const isDesktop = useIsDesktop();
   // A computer too narrow for the editor beside the register opens it in a dialog
@@ -180,7 +184,11 @@ export default function ActivityPage({ query }: { query: string }) {
     filters.days.kind === 'month' &&
     totals?.anywhere !== true &&
     (totals?.elsewhere ?? 0) === 0;
+  // A phone or tablet selecting (its own header and foot), or a computer ticking rows in
+  // the register (`&select` either way)
   const selecting = !isDesktop && filters.select;
+  const deskSelecting = isDesktop === true && filters.select;
+  const selectMode = selecting || deskSelecting;
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [moving, setMoving] = useState<Transaction[] | null>(null);
   const [sheet, setSheet] = useState<Transaction | null>(null);
@@ -192,13 +200,15 @@ export default function ActivityPage({ query }: { query: string }) {
   const editor = useRef<EditorControl | null>(null);
   const [dirty, setDirty] = useState(false);
   const [kept, setKept] = useState<Transaction | null>(null);
+  // None is open until one is picked: a computer's register is read first
   const open =
     (rows ?? []).find((t) => t.id === openId) ??
     (kept != null && kept.id === openId ? kept : null) ??
-    rows?.[0] ??
     null;
-  // What would lose those changes, asked about first: another row (null for the first
-  // found), leaving Activity, or closing the sheet
+  // The row J, K and the arrows are on, which Enter opens and X and C act on
+  const [cursor, setCursor] = useState<string | null>(null);
+  // What would lose those changes, asked about first: another row (null to close the
+  // pane), leaving Activity, or closing the sheet
   const [ask, setAsk] = useState<Ask | null>(null);
   /** Opens a row beside the register; with changes not saved, asks first */
   const openRow = (id: string) => {
@@ -276,6 +286,14 @@ export default function ActivityPage({ query }: { query: string }) {
       setSheet(null);
     }
   };
+  /** The pane beside the register closes, or asks first when it has changes */
+  const closePane = () => {
+    if (dirty) setAsk({ kind: 'row', id: null });
+    else {
+      setKept(null);
+      setOpenId(null);
+    }
+  };
   /** The sheet closes, or asks first when it has changes */
   const closeSheet = () => {
     if (dirty) setAsk({ kind: 'sheet' });
@@ -292,7 +310,12 @@ export default function ActivityPage({ query }: { query: string }) {
   const order = useMemo(() => (rows ?? []).map((t) => t.id), [rows]);
   /** The row picked last, which a range is ticked from */
   const pickFrom = (id: string) => (range.current = { anchor: id, base: null, last: id });
+  /** A computer starts selecting with the first row ticked, however it was ticked */
+  const startTicking = () => {
+    if (isDesktop && !latest.current.select) setFilters({ select: true });
+  };
   const toggle = (id: string) => {
+    startTicking();
     pickFrom(id);
     setTicked((now) => {
       const next = new Set(now);
@@ -313,6 +336,7 @@ export default function ActivityPage({ query }: { query: string }) {
     const anchor = now.anchor ?? open?.id ?? to;
     const base = now.base ?? new Set(ticked);
     range.current = { anchor, base, last: to };
+    startTicking();
     setTicked(withAll(base, between(order, anchor, to)));
   };
   const clearTicked = () => {
@@ -361,7 +385,7 @@ export default function ActivityPage({ query }: { query: string }) {
     selected: isDesktop || selecting ? ticked : new Set(),
     onRange: (next) => {
       setTicked(next);
-      if (!isDesktop && !latest.current.select) setFilters({ select: true });
+      if (!latest.current.select) setFilters({ select: true });
     },
     onEnd: (anchor, base) => (range.current = { anchor, base, last: null }),
     enabled: rows != null && rows.length > 0,
@@ -378,15 +402,19 @@ export default function ActivityPage({ query }: { query: string }) {
   const [breakdown, setBreakdown] = useState(false);
   // A phone's selection bar is at the foot of the screen: messages show above it
   const selectionBar = useBottomBar<HTMLDivElement>();
-  // Esc lets what's ticked go, and stops selecting
+  // Esc (once the app's messages are put away) stops selecting and lets what's ticked go;
+  // with nothing ticked, it closes the pane. While typing in a field, Esc is the field's own
+  const paneOpen = inPane && open != null;
   useShortcuts(
     {
       Escape: () => {
-        if (selecting) stopSelecting();
-        else clearTicked();
+        if (inField(document.activeElement)) return;
+        if (selectMode) stopSelecting();
+        else if (ticked.size > 0) clearTicked();
+        else if (paneOpen) closePane();
       },
     },
-    ticked.size > 0 || selecting,
+    ticked.size > 0 || selectMode || paneOpen,
   );
 
   /** Opens Change category for `those`, unless one change can't take them */
@@ -407,7 +435,7 @@ export default function ActivityPage({ query }: { query: string }) {
     const gone = chosen;
     change({ op: 'removeTransactions', ids: gone.map((t) => t.id) });
     // Everything ticked is gone: a phone or tablet stops selecting, as Done does, rather
-    // than showing "0 selected" with nothing to act on
+    // than showing "0 selected" with nothing to act on; a computer stays ready to tick more
     if (selecting) stopSelecting();
     else clearTicked();
     // Undo adds each again, with its own id; deletes in a row add up in one message, whose
@@ -421,22 +449,27 @@ export default function ActivityPage({ query }: { query: string }) {
     });
   };
 
-  // A computer's keys: J and K move the open row, X ticks it, C changes the category
+  // A computer's keys: J and K (or the arrows) move to the next row and the one before,
+  // the first from nowhere; with the pane open, it shows the row moved to. X ticks the row,
+  // C changes the category of what's ticked, or of the row
+  const at = cursor ?? open?.id ?? null;
   const step = (by: number) => {
     if (rows == null || rows.length === 0) return;
-    const at = Math.max(
-      0,
-      rows.findIndex((t) => t.id === open?.id),
-    );
-    openRow(rows[Math.min(rows.length - 1, Math.max(0, at + by))].id);
-    if (inDialog) setMoved((n) => n + 1);
+    const from = rows.findIndex((t) => t.id === at);
+    const next = rows[from === -1 ? 0 : Math.min(rows.length - 1, Math.max(0, from + by))];
+    setCursor(next.id);
+    setMoved((n) => n + 1);
+    if (paneOpen) openRow(next.id);
   };
   useShortcuts(
     {
       j: () => step(1),
       k: () => step(-1),
-      x: () => open != null && toggle(open.id),
-      c: () => changeCategory(chosen.length > 0 ? chosen : open == null ? [] : [open]),
+      x: () => at != null && toggle(at),
+      c: () => {
+        const row = rows?.find((t) => t.id === at);
+        changeCategory(chosen.length > 0 ? chosen : row == null ? [] : [row]);
+      },
     },
     isDesktop && rows != null && rows.length > 0,
   );
@@ -452,6 +485,12 @@ export default function ActivityPage({ query }: { query: string }) {
     open == null || accounts == null || categories == null
       ? null
       : rowText(open, { accounts, categories, q: '', selecting: false, today }).title;
+  const selectAllOrNone = () =>
+    ticked.size > 0 && ticked.size >= count ? setTicked(new Set()) : void selectAll();
+  // A computer's bar of what's ticked floats at the foot of the window, as wide as the
+  // register over it
+  const resultsBox = useRef<HTMLElement | null>(null);
+  const barSides = useSidesOf(resultsBox, deskSelecting);
 
   return (
     <div
@@ -475,16 +514,28 @@ export default function ActivityPage({ query }: { query: string }) {
         ) : (
           <>
             <h1 className={classes.title}>Activity</h1>
-            {!isDesktop && !nothingYet && (
+            {deskSelecting ? (
               <Button
                 variant="light"
                 size="xs"
                 className={classes.quiet}
-                onClick={() => startSelecting()}
+                onClick={stopSelecting}
               >
-                Select
+                Done
               </Button>
+            ) : (
+              !nothingYet && (
+                <Button
+                  variant="light"
+                  size="xs"
+                  className={classes.quiet}
+                  onClick={() => startSelecting()}
+                >
+                  Select
+                </Button>
+              )
             )}
+            {isDesktop && !nothingYet && <ShortcutsHelp />}
           </>
         )}
         {!selecting && !(nothingYet && !isDesktop) && (
@@ -560,6 +611,7 @@ export default function ActivityPage({ query }: { query: string }) {
 
       <div className={classes.body}>
         <section
+          ref={resultsBox}
           className={classes.results}
           aria-label="Results"
         >
@@ -688,31 +740,25 @@ export default function ActivityPage({ query }: { query: string }) {
               categories={categories}
               today={today}
               q={filters.q}
+              selecting={deskSelecting}
               ticked={ticked}
-              count={count}
-              openId={open?.id ?? null}
+              allTicked={chosen.length > 0 && chosen.length >= count}
+              openId={(inPane ? open?.id : sheet?.id) ?? null}
+              cursor={cursor}
+              onCursor={setCursor}
               onOpen={(id) => {
                 pickFrom(id);
+                setCursor(id);
                 if (inDialog) openInDialog(id);
                 else openRow(id);
               }}
+              onStep={step}
               onExtend={extend}
               onDragFrom={dragFrom}
-              picked={
-                <PickedTotals
-                  picked={picked}
-                  currency={currency}
-                />
-              }
               inDialog={inDialog}
               moved={moved}
               onToggle={toggle}
-              onSelectAll={() =>
-                ticked.size > 0 && ticked.size >= count ? setTicked(new Set()) : void selectAll()
-              }
-              onChangeCategory={changeCategory}
-              onDelete={remove}
-              chosen={chosen}
+              onSelectAll={selectAllOrNone}
             />
           ) : (
             <DayList
@@ -749,6 +795,17 @@ export default function ActivityPage({ query }: { query: string }) {
               open.time != null ? `, ${clockText(open.time)}` : ''
             }`}
           >
+            <Button
+              variant="subtle"
+              color="gray"
+              size="compact-sm"
+              className={classes.paneClose}
+              aria-label="Close"
+              title="Close (Esc)"
+              onClick={closePane}
+            >
+              <CloseIcon size={16} />
+            </Button>
             <EntryEditor
               key={open.id}
               transaction={open}
@@ -771,6 +828,55 @@ export default function ActivityPage({ query }: { query: string }) {
           </aside>
         )}
       </div>
+
+      {deskSelecting && (
+        <div
+          ref={selectionBar}
+          className={classes.deskBar}
+          style={barSides ?? undefined}
+          role="region"
+          aria-label="Selected"
+        >
+          <div className={classes.barLine}>
+            <strong className={classes.barCount}>{chosen.length} selected</strong>
+            <Button
+              size="xs"
+              disabled={chosen.length === 0}
+              onClick={() => changeCategory(chosen)}
+            >
+              Change category
+            </Button>
+            <Button
+              size="xs"
+              variant="default"
+              className="sf-danger-outline"
+              disabled={chosen.length === 0}
+              onClick={remove}
+            >
+              Delete {chosen.length}
+            </Button>
+            <Button
+              size="xs"
+              variant="subtle"
+              onClick={selectAllOrNone}
+            >
+              Select all {count}
+            </Button>
+          </div>
+          <div className={classes.barLine}>
+            {chosen.length > 0 ? (
+              <PickedTotals
+                picked={picked}
+                currency={currency}
+              />
+            ) : (
+              <span className={classes.muted}>
+                Tick rows, drag over them, or Shift-click to tick a range
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {selecting && (
         <div
@@ -1186,128 +1292,197 @@ function DayList({
   );
 }
 
+/** Where a box sits across the window, while `on`, kept as the window or the box resizes */
+function useSidesOf(box: React.RefObject<HTMLElement | null>, on: boolean) {
+  const [sides, setSides] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!on || el == null) return;
+    const measure = () => {
+      const { left, width } = el.getBoundingClientRect();
+      setSides((now) => (now?.left === left && now.width === width ? now : { left, width }));
+    };
+    measure();
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    watch?.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [box, on]);
+  return on ? sides : null;
+}
+
+/** The register's keys, a click away in its header rather than always on show */
+const SHORTCUTS: [React.ReactNode, string][] = [
+  [
+    <>
+      <Key>J</Key> <Key>K</Key> or <Key>↓</Key> <Key>↑</Key>
+    </>,
+    'Move between entries',
+  ],
+  [<Key key="enter">Enter</Key>, 'Open the entry'],
+  [<Key key="x">X</Key>, 'Tick it, to change or delete several'],
+  [<Key key="c">C</Key>, 'Change the category of it, or of what’s ticked'],
+  [
+    <>
+      <Key>Shift</Key> or <Key>Ctrl</Key>-click
+    </>,
+    'Tick a range, or one',
+  ],
+  [<Key key="esc">Esc</Key>, 'Stop selecting, or close the entry'],
+  [<Key key="slash">/</Key>, 'Search'],
+  [<Key key="n">N</Key>, 'New entry'],
+];
+
+function ShortcutsHelp() {
+  const [opened, setOpened] = useState(false);
+  // Esc puts the list away, wherever the keyboard is
+  useEffect(() => {
+    if (!opened) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpened(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [opened]);
+  return (
+    <Popover
+      opened={opened}
+      onChange={setOpened}
+      position="bottom-end"
+      offset={6}
+      width={340}
+      returnFocus
+    >
+      <Popover.Target>
+        <Button
+          variant="subtle"
+          size="xs"
+          className={classes.quiet}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts"
+          aria-haspopup="dialog"
+          aria-expanded={opened}
+          onClick={() => setOpened((o) => !o)}
+        >
+          <KeyboardIcon size={18} />
+        </Button>
+      </Popover.Target>
+      <Popover.Dropdown aria-label="Keyboard shortcuts">
+        <dl className={classes.shortcuts}>
+          {SHORTCUTS.map(([keys, does]) => (
+            <div key={does}>
+              <dt>{keys}</dt>
+              <dd>{does}</dd>
+            </div>
+          ))}
+        </dl>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
+/** "Nov 30", and under it the time when one was given (none at midnight, as imports give) */
+function DayCell({ t, today }: { t: Transaction; today: string }) {
+  const time = t.time != null && t.time !== '00:00' ? clockText(t.time) : null;
+  return (
+    <td className={classes.dateCell}>
+      <span className={classes.day}>{shortDay(t.date, today)}</span>
+      {time != null && (
+        <span className={classes.time}>
+          <span className={classes.srOnly}>, </span>
+          {time}
+        </span>
+      )}
+    </td>
+  );
+}
+
 function Register({
   rows,
   accounts,
   categories,
   today,
   q,
+  selecting,
   ticked,
-  chosen,
-  count,
+  allTicked,
   openId,
+  cursor,
+  onCursor,
   onOpen,
+  onStep,
   inDialog,
   moved,
   onToggle,
   onExtend,
   onDragFrom,
-  picked,
   onSelectAll,
-  onChangeCategory,
-  onDelete,
 }: {
   rows: Transaction[];
   accounts: Account[];
   categories: Category[];
   today: string;
   q: string;
+  /** Ticking rows: each with its tick box */
+  selecting: boolean;
   ticked: Set<string>;
-  chosen: Transaction[];
-  count: number;
+  allTicked: boolean;
+  /** The row open beside the register, or in a dialog over it, if one is */
   openId: string | null;
+  /** The row the keys are on */
+  cursor: string | null;
+  onCursor: (id: string) => void;
   onOpen: (id: string) => void;
+  /** The arrows: the next row (1) or the one before (-1) */
+  onStep: (by: number) => void;
   /** The row opens in a dialog, not beside the register */
   inDialog: boolean;
-  /** Counts J and K's moves, after each of which a dialog's row takes the focus */
+  /** Counts the keys' moves, after each of which the row moved to takes the focus */
   moved: number;
   onToggle: (id: string) => void;
   /** Ticks from the row picked last to `to`; from `from` when the keys moved there */
   onExtend: (to: string, from?: string) => void;
   /** A mouse or a pen pressed on a row, which may become a drag over the rows */
   onDragFrom: (e: React.PointerEvent) => void;
-  /** What the ticked rows add up to */
-  picked: React.ReactNode;
   onSelectAll: () => void;
-  onChangeCategory: (those: Transaction[]) => void;
-  onDelete: () => void;
 }) {
   const currency = useCurrency();
+  const body = useRef<HTMLTableSectionElement | null>(null);
   const opened = useRef<HTMLTableRowElement | null>(null);
-  // Kept in view as J and K move it: a block, so what scrolling answers (a Promise, in
-  // Chromium) is never taken for the effect's cleanup
+  // The open row is kept in view as the keys move it: a block, so what scrolling answers (a
+  // Promise, in Chromium) is never taken for the effect's cleanup
   useEffect(() => {
     opened.current?.scrollIntoView({ block: 'nearest' });
   }, [openId]);
+  // The row the keys moved to takes the focus, so Enter opens it
   useEffect(() => {
-    if (moved > 0) opened.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (moved === 0 || cursor == null) return;
+    const row = body.current?.querySelector<HTMLElement>(`[${ROW_ATTR}="${cursor}"]`);
+    row?.querySelector('button')?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only after the keys moved
   }, [moved]);
-  const allTicked = chosen.length > 0 && chosen.length >= count;
   return (
-    <>
-      {/* Two lines whatever is ticked, so the rows under a drag never move: what's ticked
-          and its actions over what it adds up to, or Select all over the keys */}
-      <div
-        className={classes.bar}
-        role={chosen.length > 0 ? 'region' : undefined}
-        aria-label={chosen.length > 0 ? 'Selected' : undefined}
+    <div className={classes.tableWrap}>
+      <table
+        className={classes.table}
+        aria-label="Transactions"
+        data-selecting={selecting || undefined}
       >
-        <div className={classes.barLine}>
-          {chosen.length > 0 && (
-            <>
-              <strong className={classes.barCount}>{chosen.length} selected</strong>
-              <Button
-                size="xs"
-                onClick={() => onChangeCategory(chosen)}
-              >
-                Change category
-              </Button>
-              <Button
-                size="xs"
-                variant="default"
-                className="sf-danger-outline"
-                onClick={onDelete}
-              >
-                Delete {chosen.length}
-              </Button>
-            </>
-          )}
-          <Button
-            size="xs"
-            variant="subtle"
-            onClick={onSelectAll}
-          >
-            Select all {count}
-          </Button>
-        </div>
-        <div className={classes.barLine}>
-          {chosen.length > 0 ? (
-            picked
-          ) : (
-            <span className={classes.hints}>
-              <Key>J</Key>
-              <Key>K</Key> move {inDialog && <Key>Enter</Key>}
-              {inDialog && ' open '}
-              <Key>X</Key> tick <Key>C</Key> category
-            </span>
-          )}
-        </div>
-      </div>
-      <div className={classes.tableWrap}>
-        <table
-          className={classes.table}
-          aria-label="Transactions"
-        >
-          <colgroup>
-            <col className={classes.colTick} />
-            <col className={classes.colDate} />
-            <col className={classes.colPayee} />
-            <col className={classes.colCategory} />
-            <col />
-            <col className={classes.colAmount} />
-          </colgroup>
-          <thead>
-            <tr>
+        <colgroup>
+          {selecting && <col className={classes.colTick} />}
+          <col className={classes.colDate} />
+          <col />
+          <col className={classes.colCategory} />
+          <col className={classes.colAccount} />
+          <col className={classes.colAmount} />
+        </colgroup>
+        <thead>
+          <tr>
+            {selecting && (
               <th scope="col">
                 <input
                   type="checkbox"
@@ -1317,132 +1492,147 @@ function Register({
                   onChange={onSelectAll}
                 />
               </th>
-              <th scope="col">Date</th>
-              <th scope="col">Payee and note</th>
-              <th scope="col">Category</th>
-              <th scope="col">Account</th>
-              <th
-                scope="col"
-                className={classes.right}
+            )}
+            <th scope="col">Date</th>
+            <th scope="col">Payee and note</th>
+            <th scope="col">Category</th>
+            <th scope="col">Account</th>
+            <th
+              scope="col"
+              className={classes.right}
+            >
+              Amount
+            </th>
+          </tr>
+        </thead>
+        <tbody
+          ref={body}
+          onPointerDown={onDragFrom}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            const from = (e.target as Element).closest(`[${ROW_ATTR}]`);
+            const id = from?.getAttribute(ROW_ATTR);
+            const at = rows.findIndex((t) => t.id === id);
+            if (id == null || at === -1) return;
+            e.preventDefault();
+            // The arrows move as J and K do
+            if (!e.shiftKey) return onStep(e.key === 'ArrowDown' ? 1 : -1);
+            // Shift with the arrows ticks from the focused row to the next one
+            const next = rows[at + (e.key === 'ArrowDown' ? 1 : -1)];
+            if (next == null) return;
+            onExtend(next.id, id);
+            onCursor(next.id);
+            body.current?.querySelector<HTMLElement>(`[${ROW_ATTR}="${next.id}"] button`)?.focus();
+          }}
+        >
+          {rows.map((t) => {
+            const { title, subtitle } = rowText(t, {
+              accounts,
+              categories,
+              q,
+              selecting: false,
+              today,
+            });
+            const transfer = t.kind === 'transfer';
+            const nameOf = (id: string | null) =>
+              accounts.find((a) => a.id === id)?.name ?? 'another account';
+            const what = transfer
+              ? `${nameOf(t.accountId)} to ${nameOf(t.toAccountId)}`
+              : nameOf(t.accountId);
+            const isOpen = t.id === openId;
+            const category = categoryName(categories, t.categoryId);
+            const note = scheduledNote(t);
+            const name = `${title}, ${subtitle}, ${amountWords(t, listAmount(t, currency), SIGNS[t.kind], currency)}`;
+            return (
+              <tr
+                key={t.id}
+                aria-label={name}
+                ref={isOpen ? opened : undefined}
+                aria-selected={isOpen}
+                data-ticked={ticked.has(t.id) || undefined}
+                data-cursor={t.id === cursor || undefined}
+                {...{ [ROW_ATTR]: t.id }}
+                className={classes.registerRow}
+                onFocus={() => onCursor(t.id)}
+                // Shift-click selects no text
+                onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+                onClick={(e) => {
+                  // Shift-click ticks a range, Ctrl- or Cmd-click one row, neither opening it
+                  if (e.shiftKey) return onExtend(t.id);
+                  if (e.ctrlKey || e.metaKey) return onToggle(t.id);
+                  // A dialog's focus comes back to the row it was opened from
+                  if (inDialog) e.currentTarget.querySelector('button')?.focus();
+                  onOpen(t.id);
+                }}
               >
-                Amount
-              </th>
-            </tr>
-          </thead>
-          <tbody
-            onPointerDown={onDragFrom}
-            onKeyDown={(e) => {
-              // Shift with the arrows ticks from the focused row to the next one
-              if (!e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
-              const from = (e.target as Element).closest(`[${ROW_ATTR}]`);
-              const id = from?.getAttribute(ROW_ATTR);
-              const at = rows.findIndex((t) => t.id === id);
-              const next = rows[at + (e.key === 'ArrowDown' ? 1 : -1)];
-              if (id == null || at === -1 || next == null) return;
-              e.preventDefault();
-              onExtend(next.id, id);
-              from?.parentElement
-                ?.querySelector<HTMLElement>(`[${ROW_ATTR}="${next.id}"] button`)
-                ?.focus();
-            }}
-          >
-            {rows.map((t) => {
-              const { title, subtitle } = rowText(t, {
-                accounts,
-                categories,
-                q,
-                selecting: false,
-                today,
-              });
-              const transfer = t.kind === 'transfer';
-              const nameOf = (id: string | null) =>
-                accounts.find((a) => a.id === id)?.name ?? 'another account';
-              const what = transfer
-                ? `${nameOf(t.accountId)} to ${nameOf(t.toAccountId)}`
-                : nameOf(t.accountId);
-              const isOpen = t.id === openId;
-              return (
-                <tr
-                  key={t.id}
-                  ref={isOpen ? opened : undefined}
-                  aria-selected={isOpen}
-                  data-ticked={ticked.has(t.id) || undefined}
-                  {...{ [ROW_ATTR]: t.id }}
-                  className={classes.registerRow}
-                  // Shift-click selects no text
-                  onMouseDown={(e) => e.shiftKey && e.preventDefault()}
-                  onClick={(e) => {
-                    // Shift-click ticks a range, Ctrl- or Cmd-click one row, neither opening it
-                    if (e.shiftKey) return onExtend(t.id);
-                    if (e.ctrlKey || e.metaKey) return onToggle(t.id);
-                    // A dialog's focus comes back to the row it was opened from
-                    if (inDialog) e.currentTarget.querySelector('button')?.focus();
-                    onOpen(t.id);
-                  }}
-                >
+                {selecting && (
                   <td>
                     <input
                       type="checkbox"
                       className={`sf-tick ${classes.tick}`}
-                      aria-label={`${title}, ${subtitle}, ${amountWords(t, listAmount(t, currency), SIGNS[t.kind], currency)}`}
+                      aria-label={name}
                       checked={ticked.has(t.id)}
                       onClick={(e) => e.stopPropagation()}
                       onChange={() => onToggle(t.id)}
                     />
                   </td>
-                  <td className={classes.muted}>
-                    {shortDay(t.date, today)}
-                    {t.time != null && `, ${clockText(t.time)}`}
-                  </td>
-                  <td className={classes.payee}>
-                    {/* Opens the row beside the register (or in a dialog), from the keyboard too */}
-                    <button
-                      type="button"
-                      className={classes.payeeButton}
-                      onClick={(e) => {
-                        // With Shift, Ctrl or Cmd, the row ticks instead
-                        if (e.shiftKey || e.ctrlKey || e.metaKey) return;
-                        e.stopPropagation();
-                        onOpen(t.id);
-                      }}
+                )}
+                <DayCell
+                  t={t}
+                  today={today}
+                />
+                <td className={classes.payee}>
+                  {/* Opens the row beside the register (or in a dialog), from the keyboard too */}
+                  <button
+                    type="button"
+                    className={classes.payeeButton}
+                    onClick={(e) => {
+                      // With Shift, Ctrl or Cmd, the row ticks instead
+                      if (e.shiftKey || e.ctrlKey || e.metaKey) return;
+                      e.stopPropagation();
+                      onCursor(t.id);
+                      onOpen(t.id);
+                    }}
+                  >
+                    {[t.payee, t.note].filter(Boolean).join(' · ') || title}
+                  </button>
+                </td>
+                <td className={classes.categoryCell}>
+                  {transfer ? (
+                    <span className={classes.muted}>
+                      Transfer
+                      {note}
+                    </span>
+                  ) : (
+                    // The whole name, on two lines at most, and in full when pointed at
+                    <span
+                      className={classes.category}
+                      title={`${category}${note}`}
                     >
-                      {[t.payee, t.note].filter(Boolean).join(' · ') || title}
-                    </button>
-                  </td>
-                  <td>
-                    {transfer ? (
-                      <span className={classes.muted}>Transfer</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={classes.categoryButton}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onChangeCategory([t]);
-                        }}
-                      >
-                        {categoryName(categories, t.categoryId)}
-                        <DownIcon
-                          size={12}
-                          aria-hidden
-                        />
-                      </button>
-                    )}
-                    {scheduledNote(t)}
-                  </td>
-                  <td className={classes.soft}>{what}</td>
-                  <td className={classes.right}>
-                    <Amount
-                      t={t}
-                      currency={currency}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
+                      <span
+                        className={classes.dot}
+                        style={{ background: categoryColour(categories, t.categoryId ?? '') }}
+                        aria-hidden
+                      />
+                      <span className={classes.categoryText}>
+                        {category}
+                        {note}
+                      </span>
+                    </span>
+                  )}
+                </td>
+                <td className={classes.soft}>{what}</td>
+                <td className={classes.right}>
+                  <Amount
+                    t={t}
+                    currency={currency}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

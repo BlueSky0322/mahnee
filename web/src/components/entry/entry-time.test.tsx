@@ -217,6 +217,10 @@ describe('entries with a time', () => {
     const server = withWallet(true);
     seed(server, 'Dinner', '20:12');
     renderApp(server, '/?activity', { size: 'desktop' });
+    // The register shows its time under its day, and a click opens it beside
+    const row = await screen.findByRole('row', { name: /^Dinner, / });
+    expect(row.querySelector('td')?.textContent).toBe('Nov 10, 8:12 PM');
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(row);
     const pane = within(
       await screen.findByRole('complementary', { name: 'Dinner, Nov 10, 8:12 PM' }),
     );

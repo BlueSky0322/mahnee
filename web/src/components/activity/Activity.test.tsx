@@ -161,7 +161,7 @@ const listRows = () =>
     .queryAllByRole('button')
     .map((b) => b.getAttribute('aria-label') ?? '')
     .filter((name) => name.includes(', '));
-/** A computer's register, each row's cells after the tick box */
+/** A computer's register, each row's cells (after its tick box, while ticking) */
 const registerRows = () =>
   within(screen.getByRole('table', { name: 'Transactions' }))
     .getAllByRole('row')
@@ -169,7 +169,7 @@ const registerRows = () =>
     .map((row) =>
       within(row)
         .getAllByRole('cell')
-        .slice(1)
+        .filter((cell) => cell.querySelector('input[type="checkbox"]') == null)
         .map((cell) => cell.textContent?.trim()),
     );
 /** What's found, newest first, each by its title (its payee, else its note) */
@@ -274,16 +274,18 @@ describe('the page', () => {
     expect(lines('0 found')).toHaveLength(0);
   });
 
-  test('on a computer: a register, with the first entry open beside it, and its keys', async () => {
-    await open(withMonth(), 'desktop', ALL_KINDS);
+  test('on a computer: a register to read, an entry opening beside it when clicked', async () => {
+    const user = await open(withMonth(), 'desktop', ALL_KINDS);
     await waitFor(() => hasLine(FOUND));
     const table = screen.getByRole('table', { name: 'Transactions' });
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent?.trim()),
-    ).toEqual(['', 'Date', 'Payee and note', 'Category', 'Account', 'Amount']);
-    expect(within(table).getByRole('checkbox', { name: 'Select all' })).toBeTruthy();
+    ).toEqual(['Date', 'Payee and note', 'Category', 'Account', 'Amount']);
+    // Read first: no tick boxes and nothing open until a row is clicked
+    expect(within(table).queryAllByRole('checkbox')).toHaveLength(0);
+    expect(within(screen.getByRole('main')).queryByRole('complementary')).toBeNull();
     expect(registerRows()).toEqual([
       ['Nov 10', 'Kedai Ali', 'Food', 'Cash', '−RM 7.25'],
       ['Nov 10', 'Kopitiam', 'Food › Coffee', 'Bank', '−RM 4.60'],
@@ -293,6 +295,7 @@ describe('the page', () => {
       ['Nov 4', 'top-up', 'Transfer', 'Bank to Cash', 'RM 75.00'],
       ['Nov 3', 'Petronas', 'Transport', 'Cash', '−RM 5.50'],
     ]);
+    await user.click(within(table).getByRole('button', { name: 'Kedai Ali' }));
     const pane = within(screen.getByRole('complementary', { name: 'Kedai Ali, Nov 10' }));
     expect(pane.getByRole('heading', { name: 'Kedai Ali' })).toBeTruthy();
     expect(pane.getByText('Tue, Nov 10')).toBeTruthy();
@@ -304,8 +307,9 @@ describe('the page', () => {
     expect(way.getAllByRole('radio')).toHaveLength(3);
     expect(pane.getByRole('button', { name: 'Delete' })).toBeTruthy();
     expect(pane.getByRole('button', { name: 'Save' })).toBeTruthy();
-    // The keys, as R-Desk-Activity says them
-    hasLine('JK move X tick C category');
+    // The keys aren't spelled out, only a click away
+    expect(screen.queryByText('JK move X tick C category')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Keyboard shortcuts' })).toBeTruthy();
   });
 
   test('on a tablet: the list by day, Select, and a sheet to change one', async () => {

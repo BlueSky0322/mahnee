@@ -78,8 +78,8 @@ describe('Activity on a smaller laptop', () => {
     await start();
     expect(within(screen.getByRole('main')).queryByRole('complementary')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
-    // The first row is the one to open, as on a wider computer
-    expect(selectedRow()).toContain('Kiosk');
+    // None is open until one is clicked, as on a wider computer
+    expect(screen.queryByRole('row', { selected: true })).toBeNull();
   });
 
   test('clicking a row opens it in a dialog, whose payee, amount and day are fields', async () => {
@@ -108,7 +108,6 @@ describe('Activity on a smaller laptop', () => {
       ),
     );
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Bread shop'));
-    expect(document.activeElement?.closest('tr')?.getAttribute('aria-selected')).toBe('true');
   });
 
   test('closing it with changes not saved asks first, and Keep editing keeps them', async () => {
@@ -132,14 +131,15 @@ describe('Activity on a smaller laptop', () => {
 
   test('J and K move the row, Enter opens it, and Esc brings focus back to it', async () => {
     const user = await start();
+    // From nowhere, J goes to the first row
     await user.keyboard('j');
-    expect(selectedRow()).toContain('Bakery');
-    await user.keyboard('j');
-    expect(selectedRow()).toContain('Florist');
+    expect(document.activeElement).toBe(rowButton('Kiosk'));
+    await user.keyboard('jj');
+    expect(document.activeElement).toBe(rowButton('Florist'));
     await user.keyboard('k');
-    expect(selectedRow()).toContain('Bakery');
-    // The moved-to row takes the focus, so Enter opens it
+    // The moved-to row takes the focus, so Enter opens it; none opens before
     expect(document.activeElement).toBe(rowButton('Bakery'));
+    expect(screen.queryByRole('dialog')).toBeNull();
     await user.keyboard('{Enter}');
     await screen.findByRole('dialog', { name: 'Bakery' });
     await user.keyboard('{Escape}');
@@ -192,6 +192,8 @@ describe('Activity on a smaller laptop', () => {
     renderApp(withThree(), '/?activity', { size: 'desktop' });
     await screen.findByRole('table', { name: 'Transactions' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    // Nothing is open until a row is clicked
+    await user.click(rowButton('Kiosk'));
     const pane = within(within(screen.getByRole('main')).getByRole('complementary'));
     await user.type(pane.getByRole('textbox', { name: 'Note' }), 'for the office');
 
@@ -216,6 +218,7 @@ describe('Activity on a smaller laptop', () => {
       renderApp(withThree(), '/?activity', { size: 'desktop' });
       await screen.findByRole('table', { name: 'Transactions' });
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(rowButton('Kiosk'));
       const pane = within(within(screen.getByRole('main')).getByRole('complementary'));
       await user.type(pane.getByRole('textbox', { name: 'Note' }), 'for the office');
 

@@ -677,9 +677,12 @@ describe('entries in another currency', () => {
       },
     });
     renderApp(server, '/?activity', { size });
-    if (size === 'phone') {
-      await userEvent.setup().click(await screen.findByRole('button', { name: /^Night market, / }));
-    }
+    // A phone's row is a button; a computer's opens beside the register when clicked
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole(size === 'phone' ? 'button' : 'row', { name: /^Night market, / }),
+      );
     const editor = within(
       size === 'desktop'
         ? await screen.findByRole('complementary', { name: /^Night market/ })
@@ -693,10 +696,10 @@ describe('entries in another currency', () => {
     withThbEntry(server);
     renderApp(server, '/?activity', { size });
     const user = userEvent.setup();
-    if (size === 'phone') {
-      await user.click(await screen.findByRole('button', { name: /^Night market, / }));
-    }
-    // A computer opens the first entry beside the register
+    // A phone's row is a button; a computer's opens beside the register when clicked
+    await user.click(
+      await screen.findByRole(size === 'phone' ? 'button' : 'row', { name: /^Night market, / }),
+    );
     const editor = within(
       size === 'desktop'
         ? await screen.findByRole('complementary', { name: /^Night market/ })
@@ -765,9 +768,12 @@ describe.each(['Pacific/Kiritimati', 'Pacific/Auckland'])('rate days in %s', (zo
       },
     });
     renderApp(server, '/?activity', { size });
-    if (size === 'phone') {
-      await userEvent.setup().click(await screen.findByRole('button', { name: /^Night market, / }));
-    }
+    // A phone's row is a button; a computer's opens beside the register when clicked
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole(size === 'phone' ? 'button' : 'row', { name: /^Night market, / }),
+      );
     const editor = within(
       size === 'desktop'
         ? await screen.findByRole('complementary', { name: /^Night market/ })

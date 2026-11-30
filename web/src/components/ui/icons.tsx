@@ -214,6 +214,18 @@ export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7.5" />, 2.2);
 /** Getting started's done step: a heavier tick */
 export const DoneIcon = icon(<path d="M5 12l5 5 9-10" />, 3);
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
+export const KeyboardIcon = icon(
+  <>
+    <rect
+      x="3"
+      y="6"
+      width="18"
+      height="12"
+      rx="2.5"
+    />
+    <path d="M7 10h.01M11 10h.01M15 10h.01M17 14H7" />
+  </>,
+);
 export const AlertIcon = icon(
   <>
     <path d="M12 8v5M12 16.5h.01" />

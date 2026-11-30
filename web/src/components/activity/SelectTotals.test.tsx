@@ -123,12 +123,18 @@ const table = () => within(screen.getByRole('table', { name: 'Transactions' }));
 const cell = (note: string) => {
   const row = table().getByText(note).closest('tr');
   if (row == null) throw new Error(`No row for ${note}`);
-  return row.querySelectorAll('td')[1];
+  return [...row.querySelectorAll('td')].find((td) => td.querySelector('button, input') == null)!;
 };
+/** A row's tick box, shown while selecting */
 const box = (note: string) =>
   table().getByText(note).closest('tr')!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 const tickedNotes = () =>
-  ['coffee', 'bus', 'pay', 'top up', 'thai', 'snack'].filter((note) => box(note).checked);
+  ['coffee', 'bus', 'pay', 'top up', 'thai', 'snack'].filter((note) =>
+    table().queryAllByRole('checkbox').length === 0 ? false : box(note).checked,
+  );
+/** Select, in the header: the tick boxes show */
+const select = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Select' }));
 /** The entry open beside the register, by its name ("coffee, Nov 9") */
 const openPane = () =>
   screen
@@ -144,13 +150,14 @@ const moveTo = (note: string, y = 300) =>
 const release = (target: Element, y = 300) =>
   fireEvent.pointerUp(target, { ...mouse, clientX: 200, clientY: y });
 
-/** The bar above the register, where the count, the totals and the actions are */
+/** The bar at the foot, where the count, the totals and the actions are, while selecting */
 const bar = () => within(screen.getByRole('region', { name: 'Selected' }));
 
 describe('a computer: drag to select', () => {
   test('a drag ticks the rows under it, grows and shrinks, and the release opens nothing', async () => {
     const user = await openRegister();
-    expect(openPane()).toMatch(/^coffee,/);
+    // Nothing open, nothing ticked: the register is read first
+    expect(openPane()).toBe('');
     press('bus', 300);
     moveTo('bus', 302);
     // A couple of pixels is still a click
@@ -168,7 +175,7 @@ describe('a computer: drag to select', () => {
     release(cell('coffee'), 260);
     fireEvent.click(cell('coffee'));
     expect(tickedNotes()).toEqual(['coffee', 'bus']);
-    expect(openPane()).toMatch(/^coffee,/);
+    expect(openPane()).toBe('');
     // The bulk actions act on what was dragged over
     await user.click(bar().getByRole('button', { name: 'Delete 2' }));
     expect(await screen.findByText('Deleted 2 entries')).toBeTruthy();
@@ -187,6 +194,7 @@ describe('a computer: drag to select', () => {
 
   test('a drag from a row already ticked keeps what was ticked and adds the range', async () => {
     const user = await openRegister();
+    await select(user);
     await user.click(box('snack'));
     await user.click(box('bus'));
     press('bus');
@@ -200,8 +208,9 @@ describe('a computer: drag to select', () => {
     expect(tickedNotes()).toEqual(['coffee', 'bus', 'snack']);
   });
 
-  test('a drag starts on the row, not on its payee, category or tick box', async () => {
-    await openRegister();
+  test('a drag starts on the row, not on its payee or tick box', async () => {
+    const user = await openRegister();
+    await select(user);
     const payee = table().getByRole('button', { name: 'bus' });
     fireEvent.pointerDown(payee, { ...mouse, clientX: 200, clientY: 300 });
     moveTo('pay', 340);
@@ -307,14 +316,16 @@ describe('a computer: clicks and keys', () => {
 describe('a filter changed', () => {
   test('a computer: what was ticked is let go, so the count, the totals and Select all agree', async () => {
     const user = await openRegister();
+    await select(user);
     await user.click(box('coffee'));
     await user.click(box('bus'));
     await user.click(box('pay'));
     expect(bar().getByText('3 selected')).toBeTruthy();
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'coffee');
     await waitFor(() => expect(table().queryByText('bus')).toBeNull());
-    expect(screen.queryByRole('region', { name: 'Selected' })).toBeNull();
-    expect(screen.queryByText(/selected$/)).toBeNull();
+    // Still selecting, with nothing ticked
+    expect(bar().getByText('0 selected')).toBeTruthy();
+    expect(bar().getByRole('button', { name: 'Select all 1' })).toBeTruthy();
     expect(box('coffee').checked).toBe(false);
     expect(screen.getByRole('checkbox', { name: 'Select all' })).toHaveProperty('checked', false);
   });
@@ -385,6 +396,7 @@ describe('what the selection adds up to', () => {
       seed(server, { date: '2026-10-01', amountCents: 100, note: `older ${i}` });
     }
     const user = await openRegister(server, '/?activity&kind=all&dates=all');
+    await select(user);
     await user.click(screen.getByRole('button', { name: 'Select all 236' }));
     expect(await screen.findByText('236 selected', undefined, { timeout: 10_000 })).toBeTruthy();
     hasLine('Expenses RM 252.80');

@@ -27,8 +27,8 @@ import {
 // Add, redesigned (R-Add, R-Desk-Add, R-Add-Pick, R-Desk-Add-Pick; digest 3.5, 4.7, 4.8;
 // owner decisions D9 and D10): a full-screen form on phones and tablets with the keypad,
 // a dialog on computers typed into from the keyboard; the amount worked out in whole
-// cents; From and For; recent categories; the Payee field (and a Note under its own
-// button, tested in add-layout.test.tsx); Today and Repeat; a draft kept on close; a new category made from Add with the
+// cents; From and For; recent categories; the Payee picker (and the Note in the card,
+// tested in add-layout.test.tsx and desk-entry.test.tsx); Today and Repeat; a draft kept on close; a new category made from Add with the
 // payee's hint; and a Save label that says what it will do. Saving goes through the
 // ledger's change() and the outbox as before. The figures and names are made up.
 
@@ -352,13 +352,13 @@ describe('the amount', () => {
     expect(saveButton(form).textContent).toMatch(/^Save RM 2,501\.50/);
   });
 
-  test('on a computer, keys typed in the note are the note’s, not the amount’s', async () => {
+  test('on a computer, keys typed for the payee are the payee’s, not the amount’s', async () => {
     renderApp(withAccounts(), '/?accounts');
     const user = userEvent.setup();
     const form = await openAdd(user);
     await user.keyboard('3');
-    await user.click(form.getByLabelText<HTMLInputElement>('Payee'));
-    await user.keyboard('7-Eleven');
+    await user.click(form.getByRole('button', { name: 'Payee' }));
+    await user.keyboard('7-Eleven{Enter}');
     expect(payeeShown(form)).toBe('7-Eleven');
     expect(amount(form)).toBe('Amount, RM 3.00');
   });

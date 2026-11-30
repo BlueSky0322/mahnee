@@ -1,11 +1,10 @@
-import { Modal } from '@mantine/core';
+import { Modal, Popover } from '@mantine/core';
 import {
   CalendarIcon,
   CheckIcon,
   CloseIcon,
   DownIcon,
   ForwardIcon,
-  NoteIcon,
   PersonIcon,
   RepeatIcon,
   SearchIcon,
@@ -83,11 +82,12 @@ import classes from './AddEntry.module.css';
 // with a keypad that works sums out in whole cents (shared/keypad.ts); on a computer it's a
 // dialog, "New entry", whose figure takes the same sums typed (R-Desk-Add). Which way it went;
 // the account it's From (Into, for income) and the category it's For (From), or for a
-// transfer the two accounts with their balances; the five recent categories as chips; the
-// Payee; Today (the day), Repeat and a Note, folded until wanted. Save says what it will do,
-// or why it can't yet (on a computer, the hint by the amount says it). On a phone the note
-// is typed in the card under From and For, and the day, Repeat and the payee are a row of
-// three under the chips, each saying what it holds and opening its own sheet; a short phone
+// transfer the two accounts with their balances; the note, typed in the card under them; the
+// five recent categories as chips; then the day, Repeat and the payee. Save says what it will
+// do, or why it can't yet (on a computer, the hint by the amount says it). On tablets and
+// computers Today, Repeat and Payee are a row of text buttons, Payee opening the payees used
+// before with a search (a sheet on tablets, a small panel on computers). On a phone they are
+// a row of three cells, each saying what it holds and opening its own sheet; a short phone
 // leaves the chips to For's list, so the amount, From and For, the keypad and Save show
 // together. What's typed is kept as a draft on this device when Add is closed any way but
 // Save, and Add says so, with Discard draft to throw it away. It opens on the amount, or on the categories when the person chose to start with
@@ -262,7 +262,6 @@ function AddForm({
   const [made, setMade] = useState<NewCategory | null>(draft?.newCategory ?? null);
   const [payee, setPayee] = useState(draft?.payee ?? '');
   const [note, setNote] = useState(draft?.note ?? '');
-  const [showNote, setShowNote] = useState(note !== '');
   // A phone's layout (the note in the card, the day, Repeat and payee as a row of three),
   // and a short phone's, without the chips. Both are decided as Add opens, so the browser's
   // bars or the keyboard changing the height never take away a field being typed in;
@@ -271,17 +270,12 @@ function AddForm({
   const shortScreen = useIsShort() === true;
   const [phone] = useState(mobile && !desktop);
   const [short] = useState(mobile && shortScreen && !desktop);
-  const noteField = useRef<HTMLInputElement>(null);
-  // A phone's Payee sheet opens with the keyboard up when there's nothing to pick from
+  // A phone's or tablet's Payee sheet opens with the keyboard up when there's nothing to pick from
   const payeeField = useRef<HTMLInputElement>(null);
+  // A tablet's or computer's Payee button, which focus goes back to as its picker closes
+  const payeeButton = useRef<HTMLButtonElement>(null);
   // A phone's Add, put back in place under its sheets once the keyboard goes
   const phoneRoot = useRef<HTMLDivElement>(null);
-  const focusNote = useRef(false);
-  useEffect(() => {
-    if (!focusNote.current) return;
-    focusNote.current = false;
-    noteField.current?.focus();
-  });
   const [date, setDate] = useState<string | null>(draft?.date ?? null);
   // Ask for a time: the time Add was opened, until another is typed; what the day says is
   // what's saved
@@ -309,7 +303,7 @@ function AddForm({
   // Add account, over a transfer with nowhere to go; the one made is where it goes
   const [addingAccount, setAddingAccount] = useState(false);
   const [showRepeat, setShowRepeat] = useState(false);
-  const ids = { hint: useId(), way: useId(), day: useId(), used: useId() };
+  const ids = { hint: useId(), way: useId(), day: useId(), used: useId(), payee: useId() };
   // A computer's For row, where the category is typed while its list is open
   const [forSlot, setForSlot] = useState<HTMLElement | null>(null);
   // A phone's entry under a list's sheet takes no focus or taps until the sheet closes
@@ -317,6 +311,12 @@ function AddForm({
   useEffect(() => {
     phoneForm.current?.toggleAttribute('inert', picking != null);
   }, [picking]);
+  // Payee's picker closed, however it was, the keyboard carries on from Payee
+  const pickedBefore = useRef<Picking>(picking);
+  useEffect(() => {
+    if (pickedBefore.current === 'payee' && picking == null && !phone) payeeButton.current?.focus();
+    pickedBefore.current = picking;
+  }, [picking, phone]);
 
   // Back closes a phone's list first, then Add
   useBackDismiss(!desktop && picking != null, () => setPicking(null), { tablets: true });
@@ -343,7 +343,6 @@ function AddForm({
   const suggestions = useSuggestions(
     settings?.suggestAsYouType === true ? account?.id ?? null : null,
   );
-  const suggestionsId = useId();
 
   // Categories: a new one being made, else the one picked, else the one used last, else the first
   const transfer = kind === 'transfer';
@@ -895,6 +894,98 @@ function AddForm({
       </div>
     ) : null;
 
+  // The payees used before that hold what's typed, the latest first
+  const typedPayee = payee.trim().toLowerCase();
+  const usedBefore = (suggestions ?? []).filter((name) => name.toLowerCase().includes(typedPayee));
+  // On a computer the search takes the typing at once. Elsewhere, with nothing to pick from,
+  // typing is all there is to do: the keyboard comes up at once; otherwise it waits for a tap
+  // on the field, so the payees used before stay in sight.
+  const typeAtOnce = picking === 'payee' && !desktop && usedBefore.length === 0;
+  useEffect(() => {
+    if (typeAtOnce) payeeField.current?.focus();
+    // Only as the sheet opens, not as what's typed narrows the list to nothing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picking]);
+  const payeeSearch = (
+    <label className={classes.searchBox}>
+      <SearchIcon
+        size={18}
+        aria-hidden
+      />
+      <input
+        ref={payeeField}
+        className={classes.sheetSearch}
+        aria-label="Payee"
+        placeholder="Who was paid"
+        value={payee}
+        maxLength={MAX_PAYEE}
+        autoComplete="off"
+        autoCapitalize="words"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        data-autofocus={desktop || undefined}
+        onChange={(e) => setPayee(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          // Done (Enter) takes what's typed back to the entry
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            setPicking(null);
+          }
+        }}
+      />
+    </label>
+  );
+  const payeeList = usedBefore.length > 0 && (
+    <section className={classes.pickSection}>
+      <p
+        id={ids.used}
+        className={classes.pickLabel}
+      >
+        Used before
+      </p>
+      <div
+        role="group"
+        aria-labelledby={ids.used}
+        className={classes.pickCard}
+      >
+        {usedBefore.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className={`${classes.option} ${
+              name.toLowerCase() === typedPayee ? classes.optionOn : ''
+            }`}
+            onClick={() => {
+              setPayee(name);
+              setPicking(null);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+  // A tablet's or computer's Payee, beside Today and Repeat: the payee chosen, or Payee
+  const payeeOption = (
+    <button
+      ref={payeeButton}
+      type="button"
+      className={classes.opt}
+      aria-label={payee.trim() === '' ? 'Payee' : `Payee ${payee.trim()}`}
+      aria-haspopup="dialog"
+      aria-expanded={picking === 'payee'}
+      onClick={() => setPicking(picking === 'payee' ? null : 'payee')}
+    >
+      <PersonIcon
+        size={16}
+        aria-hidden
+      />
+      <span className={classes.optText}>{payee.trim() === '' ? 'Payee' : payee.trim()}</span>
+    </button>
+  );
+
   const options = (
     <>
       <div className={classes.options}>
@@ -923,45 +1014,40 @@ function AddForm({
           />
           {REPEATS.find((r) => r.value === repeat && r.value !== '')?.label ?? 'Repeat'}
         </button>
-        <button
-          type="button"
-          className={classes.opt}
-          aria-expanded={showNote}
-          onClick={() => {
-            // A note typed is never hidden away unseen: Note goes back to it
-            if (note.trim() !== '') noteField.current?.focus();
-            else {
-              focusNote.current = !showNote;
-              setShowNote(!showNote);
-            }
-          }}
-        >
-          <NoteIcon
-            size={16}
-            aria-hidden
-          />
-          Note
-        </button>
+        {desktop ? (
+          <Popover
+            opened={picking === 'payee'}
+            onChange={(opened) => setPicking(opened ? 'payee' : null)}
+            // Over the row, from Payee's edge, so it stays inside the dialog
+            position="top-start"
+            offset={6}
+            width={320}
+            withinPortal={false}
+            trapFocus
+            returnFocus={false}
+            closeOnEscape={false}
+            // Open at once, so what's typed straight after goes into its search
+            transitionProps={{ duration: 0 }}
+          >
+            <Popover.Target>{payeeOption}</Popover.Target>
+            <Popover.Dropdown
+              aria-labelledby={ids.payee}
+              className={classes.payeePop}
+            >
+              <h2
+                id={ids.payee}
+                className="sr-only"
+              >
+                Payee
+              </h2>
+              {payeeSearch}
+              {payeeList}
+            </Popover.Dropdown>
+          </Popover>
+        ) : (
+          payeeOption
+        )}
       </div>
-      {showNote && (
-        <label className={classes.dateRow}>
-          <span>Note</span>
-          <input
-            ref={noteField}
-            className={`${classes.input} ${classes.noteInput}`}
-            aria-label="Note"
-            placeholder="Optional"
-            value={note}
-            maxLength={MAX_NOTE}
-            autoComplete="off"
-            onChange={(e) => setNote(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              // Enter saves, as in any form, but only what can be saved
-              if (e.key === 'Enter' && !savable) e.preventDefault();
-            }}
-          />
-        </label>
-      )}
       {dateShown && (
         <label className={classes.dateRow}>
           <span>Date</span>
@@ -1068,37 +1154,7 @@ function AddForm({
     </div>
   );
 
-  const payeeRow = (
-    <label className={classes.row}>
-      <span className={classes.k}>Payee</span>
-      <input
-        className={classes.note}
-        aria-label="Payee"
-        placeholder="Optional"
-        value={payee}
-        maxLength={MAX_PAYEE}
-        autoComplete="off"
-        list={suggestions == null ? undefined : suggestionsId}
-        onChange={(e) => setPayee(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          // Enter in the payee saves, as in any form, but only what can be saved
-          if (e.key === 'Enter' && !savable) e.preventDefault();
-        }}
-      />
-      {suggestions != null && (
-        <datalist id={suggestionsId}>
-          {suggestions.map((name) => (
-            <option
-              key={name}
-              value={name}
-            />
-          ))}
-        </datalist>
-      )}
-    </label>
-  );
-
-  // A phone's note: typed in the card, under From and For
+  // The note: typed in the card, under From and For
   const noteRow = (
     <label className={classes.row}>
       <span className={classes.k}>Note</span>
@@ -1113,11 +1169,11 @@ function AddForm({
         enterKeyHint="done"
         onChange={(e) => setNote(e.currentTarget.value)}
         onKeyDown={(e) => {
-          // Enter saves, as in any form, but only what can be saved; else it puts the
-          // keyboard away
+          // Enter saves, as in any form, but only what can be saved; else, on a touch
+          // screen, it puts the keyboard away
           if (e.key === 'Enter' && !savable) {
             e.preventDefault();
-            e.currentTarget.blur();
+            if (!desktop) e.currentTarget.blur();
           }
         }}
       />
@@ -1170,17 +1226,6 @@ function AddForm({
     </div>
   );
 
-  // The payees used before that hold what's typed, the latest first
-  const typedPayee = payee.trim().toLowerCase();
-  const usedBefore = (suggestions ?? []).filter((name) => name.toLowerCase().includes(typedPayee));
-  // With nothing to pick from, typing is all there is to do: the keyboard comes up at once.
-  // Otherwise it waits for a tap on the field, so the payees used before stay in sight.
-  const typeAtOnce = picking === 'payee' && usedBefore.length === 0;
-  useEffect(() => {
-    if (typeAtOnce) payeeField.current?.focus();
-    // Only as the sheet opens, not as what's typed narrows the list to nothing
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picking]);
   const daySheet = (
     <Picker
       page
@@ -1278,67 +1323,9 @@ function AddForm({
       phone
       title="Payee"
       onBack={() => setPicking(null)}
-      top={
-        <label className={classes.searchBox}>
-          <SearchIcon
-            size={18}
-            aria-hidden
-          />
-          <input
-            ref={payeeField}
-            className={classes.sheetSearch}
-            aria-label="Payee"
-            placeholder="Who was paid"
-            value={payee}
-            maxLength={MAX_PAYEE}
-            autoComplete="off"
-            autoCapitalize="words"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="done"
-            onChange={(e) => setPayee(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              // Done (Enter) takes what's typed back to the entry
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                setPicking(null);
-              }
-            }}
-          />
-        </label>
-      }
+      top={payeeSearch}
     >
-      {usedBefore.length > 0 && (
-        <section className={classes.pickSection}>
-          <p
-            id={ids.used}
-            className={classes.pickLabel}
-          >
-            Used before
-          </p>
-          <div
-            role="group"
-            aria-labelledby={ids.used}
-            className={classes.pickCard}
-          >
-            {usedBefore.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className={`${classes.option} ${
-                  name.toLowerCase() === typedPayee ? classes.optionOn : ''
-                }`}
-                onClick={() => {
-                  setPayee(name);
-                  setPicking(null);
-                }}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      {payeeList}
     </Picker>
   );
   // A phone's sheets for its row of three, else the lists every layout has
@@ -1419,7 +1406,7 @@ function AddForm({
           {(picking === 'currency' || picking === 'today') && pickerShown}
           <div className={classes.fields}>
             {rows}
-            {payeeRow}
+            {noteRow}
           </div>
           {picking === 'category' && pickerShown}
           {chips}
@@ -1472,7 +1459,7 @@ function AddForm({
         {lines}
         <div className={classes.fields}>
           {rows}
-          {phone ? noteRow : payeeRow}
+          {noteRow}
         </div>
         {phone ? (
           <>

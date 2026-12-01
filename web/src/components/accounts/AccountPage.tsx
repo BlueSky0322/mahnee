@@ -6,7 +6,6 @@ import type { Account, Category, Transaction } from '@shared/api';
 import { goUp } from '../../hooks/useRoute';
 import { useAccountTransactions, useAccounts, useCategories } from '../../ledger/useLedger';
 import { dayHeading, dayText, toDateInput } from '../../utils/date-input';
-import EntryTile from '../common/EntryTile';
 import EntrySheet, { type OpenEntry } from '../entry/EntrySheet';
 import Skeleton, { Loading } from '../ui/Skeleton';
 import AccountForm from './AccountForm';
@@ -323,10 +322,6 @@ function EntryRow({
       aria-label={`${title}, ${subtitle}, ${amountWords(t, amount, amount[0], currency)}`}
       onClick={t.kind === 'adjustment' ? undefined : () => onOpen(t)}
     >
-      <EntryTile
-        t={t}
-        categories={categories}
-      />
       <span className={classes.rowMain}>
         <span className={classes.rowTitle}>{title}</span>
         <span className={classes.rowSub}>{subtitle}</span>

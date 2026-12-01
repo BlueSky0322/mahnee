@@ -266,10 +266,10 @@ describe('the page', () => {
       'top-up, Bank to Cash, RM 75.00',
       'Petronas, Transport · Cash, −RM 5.50',
     ]);
-    // Each day's rows are its own list, each row with its category's letter
+    // Each day's rows are its own list, each row starting with its words, no letter tile
     const today = within(screen.getByRole('list', { name: 'Today' }));
     expect(today.getAllByRole('listitem')).toHaveLength(2);
-    expect(within(today.getByRole('button', { name: /^Kedai Ali, / })).getByText('F')).toBeTruthy();
+    expect(today.getByRole('button', { name: /^Kedai Ali, / }).textContent).toMatch(/^Kedai Ali/);
     // "0 found" is a computer's alone
     expect(lines('0 found')).toHaveLength(0);
   });

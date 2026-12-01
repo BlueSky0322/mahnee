@@ -12,6 +12,10 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-01
+
+- Changed: entries on Activity, Home, an account's page and Scheduled no longer start with a lettered tile; each row starts with its name [#96]
+
 ## 2026-11-30
 
 - Changed: on a computer, Activity opens as a plain list to read; clicking an entry opens it, and Select (or X, Shift-click or a drag) ticks several to change or delete [#95]
@@ -246,3 +250,4 @@ For agents:
 [#85]: https://github.com/BlueSky0322/mahnee/pull/85
 [#81]: https://github.com/BlueSky0322/mahnee/pull/81
 [#89]: https://github.com/BlueSky0322/mahnee/pull/89
+[#96]: https://github.com/BlueSky0322/mahnee/pull/96

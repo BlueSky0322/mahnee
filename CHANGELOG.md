@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-12-01
 
+- Changed: on phones and tablets, each entry's amount on Activity is smaller than its day's total [#97]
 - Changed: entries on Activity, Home, an account's page and Scheduled no longer start with a lettered tile; each row starts with its name [#96]
 
 ## 2026-11-30
@@ -251,3 +252,4 @@ For agents:
 [#81]: https://github.com/BlueSky0322/mahnee/pull/81
 [#89]: https://github.com/BlueSky0322/mahnee/pull/89
 [#96]: https://github.com/BlueSky0322/mahnee/pull/96
+[#97]: https://github.com/BlueSky0322/mahnee/pull/97

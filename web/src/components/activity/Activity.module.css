@@ -324,6 +324,16 @@
   color: var(--ink);
 }
 
+/* In a day's list an entry's amount sits under its day's total, so it's smaller than it
+   (owner request 2026-12-01); what it came to in the home currency smaller still */
+.list .amount {
+  font-size: 0.75rem;
+}
+
+.list .amount > span {
+  font-size: 0.6875rem;
+}
+
 .amount[data-kind='expense'],
 .headline[data-kind='expense'] {
   color: var(--expense);

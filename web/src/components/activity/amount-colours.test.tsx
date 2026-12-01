@@ -3,7 +3,15 @@ import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_CATEGORIES } from '@shared/categories';
 import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
-import { TOKENS, addStyles, moduleCss, readBeside, textColour, tokensCss } from '../../testing/css';
+import {
+  TOKENS,
+  addStyles,
+  computed,
+  moduleCss,
+  readBeside,
+  textColour,
+  tokensCss,
+} from '../../testing/css';
 import activityCss from './Activity.module.css';
 
 // R-System's "Amounts say which way", on Activity: spending in ink with a minus, income
@@ -91,4 +99,13 @@ describe.each(['phone', 'desktop'] as const)('amounts on Activity (%s)', (size) 
     expect(await colourOf('+RM 3,250.00')).toBe(TOKENS.light['--pos']);
     expect(await colourOf('RM 75.00')).toBe(TOKENS.light['--ink-3']);
   });
+});
+
+test("on a phone, an entry's amount is smaller than its day's total", async () => {
+  renderApp(withEach(), '/?activity&kind=all', { size: 'phone' });
+  const results = within(await screen.findByRole('region', { name: 'Results' }));
+  const amount = (await results.findByText('−RM 7.25')).closest('[data-kind]')!;
+  const day = results.getByRole('heading', { name: /^Yesterday/ });
+  const px = (el: Element) => parseFloat(computed(el, 'font-size'));
+  expect(px(amount)).toBeLessThan(px(day));
 });

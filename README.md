@@ -21,7 +21,7 @@ view your finances, add expenses or manage your ledger.
 | `worker/`     | The API: a Hono app on Cloudflare Workers that also serves `dist/`           |
 | `shared/`     | Code both use: money and exchange-rate arithmetic, and the API's data shapes |
 | `migrations/` | D1 (SQLite) schema changes, applied in order on deploy                       |
-| `docs/`       | Where each feature lives, the data model, and security and recovery          |
+| `docs/`       | Where each feature lives, the data model, security, and connecting a client  |
 | `tools/`      | Repository checks (imports, doc links, git conventions) and the icon maker   |
 
 `web/` and `worker/` never import each other; anything both need lives in `shared/`,

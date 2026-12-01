@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-12-01
 
+- Changed: wherever entries are listed, each day's or group's total is larger than the amounts under it, and the summary above leads both [#?]
 - Changed: entries on Activity, Home, an account's page and Scheduled no longer start with a lettered tile; each row starts with its name [#96]
 
 ## 2026-11-30

@@ -55,6 +55,17 @@
   color-scheme: dark;
 }
 
+/* Amounts where entries are listed, largest first: the summary over the list, then a day's
+   or group's total, then each entry's own, a little under its name (owner request
+   2026-12-01) */
+:root {
+  --amount-summary-size: 0.875rem;
+  --amount-total-size: 0.84375rem;
+  --amount-total-weight: 500;
+  --amount-row-size: 0.8125rem;
+  --amount-row-weight: 400;
+}
+
 /* The accent chosen in Look and start (cobalt above, until another is): its colour and
    tint on each theme, the same shades as ACCENT_RAMPS in shared/accents.ts (6 and 1 light,
    4 and 8 dark; settings/LookPage.test.tsx checks them against the swatches) */

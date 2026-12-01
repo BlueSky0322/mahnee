@@ -32,10 +32,12 @@ const [OTHER, FOOD, TRANSPORT, GROCERIES] = ['Other', 'Food', 'Transport', 'Groc
   categoryId,
 );
 
+/** Tuesday 10 November 2026, in the device's own time */
+const NOW = () => new Date(2026, 10, 10, 10, 0, 0);
+
 beforeEach(() => {
-  // Tuesday 10 November 2026, in the device's own time
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
-  vi.setSystemTime(new Date(2026, 10, 10, 10, 0, 0));
+  vi.setSystemTime(NOW());
   return () => vi.useRealTimers();
 });
 
@@ -166,9 +168,10 @@ function lessMotion() {
   onTestFinished(() => spy.mockRestore());
 }
 
-/** Seconds of the message's clock, skipped */
+/** Seconds of the message's clock, skipped; still 10 November, so "this month" stays put */
 function skippableClock() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  vi.setSystemTime(NOW());
   onTestFinished(() => void vi.useRealTimers());
 }
 

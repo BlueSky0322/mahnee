@@ -27,7 +27,6 @@ import { useBottomBar } from '../../utils/bottom-bars';
 import { categoryColour } from '../../utils/category-colour';
 import { inField } from '../../utils/fields';
 import { showRefusal } from '../../utils/notify';
-import EntryTile from '../common/EntryTile';
 import MainAmount from '../common/MainAmount';
 import { amountWords, leavesOutText, typedAmount } from '../common/typed-amount';
 import { categoryName } from '../common/category-name';
@@ -1101,10 +1100,6 @@ function Placeholders() {
           key={i}
           className={classes.row}
         >
-          <Skeleton
-            width={36}
-            height={36}
-          />
           <span className={classes.rowText}>
             <Skeleton
               width={i % 2 === 0 ? 110 : 80}
@@ -1237,10 +1232,6 @@ function DayList({
               onOpen(t);
             }}
           >
-            <EntryTile
-              t={t}
-              categories={categories}
-            />
             {body}
           </button>
         )}

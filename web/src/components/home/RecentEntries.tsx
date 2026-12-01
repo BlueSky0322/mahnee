@@ -9,7 +9,6 @@ import { isOffline } from '../../offline/network';
 import { useCurrency } from '../../profile/ProfileContext';
 import { dayHeading, monthHeading } from '../../utils/date-input';
 import { SIGNS, headlineAmount, onDeviceLine, rowText } from '../activity/activity-text';
-import EntryTile from '../common/EntryTile';
 import MainAmount from '../common/MainAmount';
 import { amountWords, typedAmount } from '../common/typed-amount';
 import EntrySheet, { type OpenEntry } from '../entry/EntrySheet';
@@ -87,6 +86,7 @@ export default function RecentEntries({
         <LoadingRows
           label="Loading recent activity"
           rows={4}
+          icons={false}
           className={classes.recentLoading}
         />
       );
@@ -177,10 +177,6 @@ function LatestRow({
       aria-label={`${title}, ${subtitle}, ${day}, ${amountWords(t, shown, SIGNS[t.kind], currency)}`}
       onClick={onOpen}
     >
-      <EntryTile
-        t={t}
-        categories={categories}
-      />
       <span className={classes.latestText}>
         <span className={classes.latestTitle}>{title}</span>
         <span className={classes.latestLine}>{subtitle}</span>

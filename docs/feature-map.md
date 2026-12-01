@@ -426,9 +426,9 @@ sends them in order, one request at a time, in batches of at most `MAX_CHANGES` 
   [AccountForm.tsx](../web/src/components/accounts/AccountForm.tsx) (adding and
   changing one, in a `ResponsiveDialog`);
   [account-text.ts](../web/src/components/accounts/account-text.ts) reads balances, totals,
-  the archived day and entries out and opening balances in;
-  [common/EntryTile.tsx](../web/src/components/common/EntryTile.tsx) is an entry's tile, as
-  Activity draws it. The old list under Home's (then Plan's) month is gone; Accounts is the
+  the archived day and entries out and opening balances in. Entry rows start with their
+  words, no tile (owner request 2026-12-01), as on Activity. The old list under Home's (then
+  Plan's) month is gone; Accounts is the
   one list of balances. Undo is
   [components/common/undo-toast.tsx](../web/src/components/common/undo-toast.tsx), the
   design's toast (ink, an underlined Undo, gone after 6 seconds). Every message (Undo,
@@ -1222,7 +1222,7 @@ calendar and the budgets. The full lists live in Activity, Plan and Accounts.
   when Getting started or Coming up take that room): "Recent activity" on this month, the 8
   newest of all, whatever month they're in, so the newest show however early in the month it
   is; "Latest in October" on an earlier month, that month's last 8. Each row is Activity's:
-  the category's tile, what it was ("Kedai Ali", or the category) over "Food · Cash" (a
+  what it was ("Kedai Ali", or the category) over "Food · Cash" (a
   transfer's "Maybank to Cash"), its day ("Today", "Yesterday", "Mon, Nov 23") and its amount
   signed and coloured as Activity's; it's a button read out as "Kedai Ali, Food · Cash,
   Today, −RM 30.00" and opens the entry (EntrySheet, as Activity does on a computer too
@@ -1474,7 +1474,7 @@ when income is found) counts everything found, loaded or not. Amounts say which 
 always their currency, the main one too: spending "−RM 8.50" in ink, income "+RM 50.00"
 green, a transfer "RM 100.00" grey with no sign; each day's total too ("−RM 11.85"). Each
 day's heading is inset by its card's border and padding, so the day lines up with the
-tiles and its total with the amounts under it (the same on an account's page and Scheduled).
+rows' words and its total with the amounts under it (the same on an account's page and Scheduled).
 
 On phones and tablets the list is grouped by day, each day with its total (received less
 spent; none for a day of transfers alone); tapping one opens it in a sheet to change or
@@ -1716,7 +1716,7 @@ changing it (its first due date the next one after the person's own today).
 - **Scheduled** (`?plan=scheduled`; R-Bills, R-Desk-Bills, R-Empty-Bills): Expenses and
   Income, each with what it comes to in the person's month ("RM 1,443.90 a month": a monthly
   item once, a weekly one each time it falls in the month), and Transfers ("not an
-  expense"), in the order set up; each row its tile, name (income by its category; a
+  expense"), in the order set up; each row its name (income by its category; a
   transfer "Top-up to Touch 'n Go"), day ("1st · Maybank Savings", "20th · amount
   changes"; on a computer "1st of the month" and "Next Nov 20 · amount changes about"),
   signed amount and "Next Dec 1" (one asking first "Was due Nov 1"). A listed card owed
@@ -1727,9 +1727,9 @@ changing it (its first due date the next one after the person's own today).
   `?activity&scheduled`. Nothing scheduled: "Rent, bills and pay, added on their day.",
   Schedule something and the common ones (Rent, Salary, Phone bill, Netflix, Car loan),
   each filling in a new schedule. A phone heads a group on the page with its items in a card
-  under it; a computer has every group in one card (tile, name, day, next date, amount,
-  chevron) with the card notes and "added this month" beside it. Each tile is the item's
-  category letter in its colour (a transfer's arrows), as Activity's. A phone's header has
+  under it; a computer has every group in one card (name, day, next date, amount,
+  chevron) with the card notes and "added this month" beside it. No row has a tile, as on
+  Activity. A phone's header has
   Schedule once something is (the month while nothing is); a computer's always has
   Schedule something.
 - **Next 30 days** (owner decision D12; not drawn, its wording proposed for the owner to

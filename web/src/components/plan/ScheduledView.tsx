@@ -11,7 +11,6 @@ import { useMonths } from '../../ledger/month-start';
 import { useMonthSummary, useWholeLedger } from '../../ledger/useLedger';
 import { toDateInput } from '../../utils/date-input';
 import { formatMoney } from '../../utils/money';
-import EntryTile from '../common/EntryTile';
 import PageLink from '../home/PageLink';
 import { AlertIcon, ForwardIcon, ScheduledIcon } from '../ui/icons';
 import { LoadingRows } from '../ui/Skeleton';
@@ -58,6 +57,7 @@ export default function ScheduledView({ onOpen }: { onOpen: (opened: Opened) => 
       <LoadingRows
         label="Loading Scheduled"
         rows={5}
+        icons={false}
       />
     );
   }
@@ -196,7 +196,7 @@ function Group({ title, aside, children }: { title: string; aside: string; child
   );
 }
 
-/** One item: its tile, name and day, its next date and amount; it opens to change */
+/** One item: its name and day, its next date and amount; it opens to change */
 function Row({
   item: r,
   ledger,
@@ -224,13 +224,6 @@ function Row({
       {signedAmount(r, homeCurrency)}
     </span>
   );
-  // The item's category letter in its colour, or a transfer's arrows
-  const tile = (
-    <EntryTile
-      t={r}
-      categories={categories}
-    />
-  );
   if (isDesktop) {
     return (
       <li>
@@ -239,7 +232,6 @@ function Row({
           className={classes.deskRow}
           onClick={onOpen}
         >
-          {tile}
           <span className={classes.deskName}>{title}</span>
           <span className={classes.deskWhen}>{whenText(r, true)}</span>
           <span className={classes.rowNext}>
@@ -266,7 +258,6 @@ function Row({
         className={classes.row}
         onClick={onOpen}
       >
-        {tile}
         <span className={classes.rowText}>
           <span className={classes.rowTitle}>{title}</span>
           <span

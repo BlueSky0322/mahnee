@@ -251,6 +251,13 @@
   white-space: nowrap;
 }
 
+/* An entry's amount, by day or in the register, the size entries' amounts are everywhere */
+.days .rowAmount,
+.table .rowAmount {
+  font-size: var(--amount-row-size);
+  font-weight: var(--amount-row-weight);
+}
+
 /* Income in green; spending in ink (or red, as chosen in Look and start); transfers in ink */
 .rowAmount[data-incoming] {
   color: var(--pos);
@@ -688,11 +695,6 @@
 .table th:last-child,
 .table td:last-child {
   padding-right: 20px;
-}
-
-.table .rowAmount {
-  font-size: 0.875rem;
-  font-weight: 400;
 }
 
 .table th > span {

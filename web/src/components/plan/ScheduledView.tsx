@@ -189,7 +189,7 @@ function Group({ title, aside, children }: { title: string; aside: string; child
         >
           {title}
         </h2>
-        <span className={classes.groupAside}>{aside}</span>
+        <span className={`${classes.groupAside} ${classes.groupTotal}`}>{aside}</span>
       </div>
       <ul className={classes.rows}>{children}</ul>
     </section>

@@ -104,10 +104,11 @@
   padding: 4px 4px 0;
 }
 
+/* What's found leads every amount under it */
 .found {
   margin: 0;
-  font-size: 0.8125rem;
-  color: var(--ink-3);
+  font-size: var(--amount-summary-size);
+  color: var(--ink-2);
 }
 
 .muted {
@@ -243,6 +244,13 @@
   color: var(--ink);
 }
 
+/* The day's total, above its entries' amounts */
+.dayTitle > span:last-child:not(:first-child) {
+  font-size: var(--amount-total-size);
+  font-weight: var(--amount-total-weight);
+  color: var(--ink-2);
+}
+
 .list {
   /* Activity's tiles are a shade deeper than elsewhere, as drawn */
   --tile-tint: 16%;
@@ -318,8 +326,8 @@
 /* Amounts say which way (R-System): spending in ink (or red, as chosen in Look and start),
    income green, a transfer grey */
 .amount {
-  font-size: 0.9375rem;
-  font-weight: 500;
+  font-size: var(--amount-row-size);
+  font-weight: var(--amount-row-weight);
   white-space: nowrap;
   color: var(--ink);
 }
@@ -481,12 +489,6 @@
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 0.875rem;
-}
-
-/* A register's amounts are the table's own size and weight */
-.table .amount {
-  font-size: inherit;
-  font-weight: 400;
 }
 
 .table th,
@@ -1080,6 +1082,7 @@
 
 .picked .amount {
   font-size: inherit;
+  font-weight: 500;
 }
 
 .picked[data-stacked] {

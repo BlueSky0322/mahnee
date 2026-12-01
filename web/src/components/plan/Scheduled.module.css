@@ -122,6 +122,19 @@
   white-space: nowrap;
 }
 
+/* What a group comes to, above its items' amounts, each the size entries' amounts are
+   everywhere */
+.groupTotal {
+  color: var(--ink-2);
+  font-size: var(--amount-total-size);
+  font-weight: var(--amount-total-weight);
+}
+
+.rows .amount {
+  font-size: var(--amount-row-size);
+  font-weight: var(--amount-row-weight);
+}
+
 .amount[data-kind='income'] {
   color: var(--pos);
 }
@@ -207,8 +220,6 @@
 }
 
 .deskRow .amount {
-  font-size: 14px;
-  font-weight: 400;
   text-align: right;
 }
 

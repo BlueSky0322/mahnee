@@ -1475,6 +1475,10 @@ always their currency, the main one too: spending "−RM 8.50" in ink, income "+
 green, a transfer "RM 100.00" grey with no sign; each day's total too ("−RM 11.85"). Each
 day's heading is inset by its card's border and padding, so the day lines up with the
 rows' words and its total with the amounts under it (the same on an account's page and Scheduled).
+Wherever entries are listed (Activity, an account's page, Scheduled, Home), figures that sum
+others are larger than what they sum: the summary line first, then a day's or group's total
+(medium weight, in ink-2), then each entry's amount (regular weight, a little under its name),
+from the `--amount-*` sizes in `theme/tokens.css`.
 
 On phones and tablets the list is grouped by day, each day with its total (received less
 spent; none for a day of transfers alone); tapping one opens it in a sheet to change or
@@ -1664,6 +1668,8 @@ breakdown, Back and Done), the entry waiting for a rate selected in
 [ActivityKeys.test.tsx](../web/src/components/activity/ActivityKeys.test.tsx),
 [activity-text.test.ts](../web/src/components/activity/activity-text.test.ts),
 [amount-colours.test.tsx](../web/src/components/activity/amount-colours.test.tsx),
+[amount-scale.test.tsx](../web/src/components/common/amount-scale.test.tsx) (the summary,
+day and group totals, and entry amounts in that order of size on every list of entries),
 [search-totals.test.ts](../web/src/ledger/search-totals.test.ts),
 [shared/search.test.ts](../shared/search.test.ts),
 [search-stand-in.test.tsx](../web/src/testing/search-stand-in.test.tsx),

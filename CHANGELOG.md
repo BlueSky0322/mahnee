@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-12-01
 
+- Changed: wherever entries are listed, each day's or group's total is larger than the amounts under it, and the summary above leads both [#98]
 - Changed: entries on Activity, Home, an account's page and Scheduled no longer start with a lettered tile; each row starts with its name [#96]
 
 ## 2026-11-30
@@ -165,6 +166,7 @@ For agents:
 
 - Added: working rules for branches, commits and pull requests, checked by hooks and CI [#1]
 
+[#98]: https://github.com/BlueSky0322/mahnee/pull/98
 [#95]: https://github.com/BlueSky0322/mahnee/pull/95
 [#94]: https://github.com/BlueSky0322/mahnee/pull/94
 [#91]: https://github.com/BlueSky0322/mahnee/pull/91

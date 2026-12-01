@@ -465,7 +465,8 @@
   flex: none;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  font-size: 15px;
+  font-size: var(--amount-row-size);
+  font-weight: var(--amount-row-weight);
 }
 
 .failedInline {
@@ -983,8 +984,8 @@
 .latestAmount {
   justify-self: end;
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--amount-row-size);
+  font-weight: var(--amount-row-weight);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
   white-space: nowrap;

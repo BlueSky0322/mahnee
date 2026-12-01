@@ -63,9 +63,14 @@ with`, no session links. This overrides any default your tools have for adding t
   see). Write it for someone who doesn't read code: behaviour, not implementation; no
   file links. A boundary, invariant or dependency change says why, and what checked it,
   under Solution.
-- Tools that append a footer to a new pull request's description: create it with the
-  body `placeholder`, then set the real body with an update, which adds nothing. The
-  conventions check fails while the body is still `placeholder`.
+- Open, edit and merge pull requests, and comment on them, only through the GitHub MCP
+  connector (`create_pull_request`, `update_pull_request`, `merge_pull_request`), never
+  `gh` or `gh api`. In cloud sessions, `gh` writes go through a proxy that appends an AI
+  footer to every description and comment, including edits, and the conventions check
+  then fails. If the connector is missing or refuses a write, stop and tell the owner;
+  don't fall back to `gh`. A `403 Resource not accessible by integration` means the
+  Claude Github MCP Connector app isn't installed on this repository. Pushing branches
+  with `git` is unaffected.
 - For notable changes, add a line to `CHANGELOG.md` under today's date before finishing.
   Follow the short format at the top of that file. Every pull request that changes what a
   person sees or can do (`feat`, `fix`, `perf`, `refactor`) must touch it; the check

@@ -122,6 +122,14 @@
   text-overflow: ellipsis;
 }
 
+/* What the net leaves out, under the figures */
+.overallNotes {
+  width: 100%;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
 /* A phone's search is the whole width, under the heading */
 .search {
   flex: 1 1 100%;
@@ -166,6 +174,7 @@
 
 .foundRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1148,45 +1157,8 @@
   font-weight: 500;
 }
 
-.picked[data-stacked] {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 4px;
-  width: 100%;
-  padding: 0 4px;
-  white-space: normal;
-}
-
-/* A phone's breakdown: each name on the left, its amount on the right */
-.picked[data-stacked] > span {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .pickedNote {
   color: var(--ink-3);
-}
-
-.pickedSummary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.pickedSummary[aria-expanded='true'] .pickedCaret {
-  transform: rotate(180deg);
 }
 
 .srOnly {

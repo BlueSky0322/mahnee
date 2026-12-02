@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-12-02
 
+- Changed: on a phone or tablet, selecting on Activity shows what's ticked as income, expenses and net at the top; the bar at the foot keeps only Delete and Change category [#104]
 - Changed: on a phone, a category with nothing under it is picked with one tap; one with subcategories shows them, and a second tap picks it [#102]
 - Changed: on a phone or tablet, selecting on Activity keeps the day layout, adding a tick to each row [#102]
 - Changed: on a phone or tablet, Activity shows income, expenses and net at the top, with search and filters behind an icon in the header [#102]
@@ -260,3 +261,4 @@ For agents:
 [#89]: https://github.com/BlueSky0322/mahnee/pull/89
 [#96]: https://github.com/BlueSky0322/mahnee/pull/96
 [#102]: https://github.com/BlueSky0322/mahnee/pull/102
+[#104]: https://github.com/BlueSky0322/mahnee/pull/104

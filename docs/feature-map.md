@@ -714,97 +714,62 @@ expected, not a fault.
 
 ## Search and changing many
 
-**What it is.** Activity (`?activity`; the old `?search` still opens it) is the one list of
-every entry, newest first, 200 at a time with Load more. Words match the payee, the note
-and the category's name or its parent's, ignoring the case of A to Z; words that read as an
-amount also match that exact amount. Filters narrow it by account (transfers into it too),
-category (with its subcategories), days and kind (transfers left out until asked for);
-`&scheduled` keeps only entries added from Scheduled. The summary counts everything found,
-loaded or not. On phones and tablets it's grouped by day, and a row opens in a sheet; on a
-computer it's a register read first, a row opening beside it (or in a dialog under 1200px,
-`useIsWide`), with keys (J, K, Enter, X, C). Selecting (`&select`, or a long press, X,
-modifier clicks or a drag) ticks rows to change their category or delete them, with Undo;
-what's ticked adds up live. Leaving an entry with unsaved changes asks first (`EditorControl`
-and `onDirty` in `EntryEditor.tsx`; `useLeaveGuard` in `hooks/useRoute.ts`). Offline it
-searches the history on the device, found, ordered and counted as the server would, and
-says which days it holds.
+**What it is.** Activity (`?activity`; the old `?search` still opens it) lists every entry,
+newest first, 200 at a time. Words match the payee, the note and the category (or its
+parent), case-insensitive for A to Z; words that read as an amount match that amount.
+Filters narrow by account, category (with subcategories), days and kind; `&scheduled` keeps
+entries added from Scheduled. Selecting ticks rows to change their category or delete them,
+with Undo. Leaving an entry with unsaved changes asks first (`EditorControl` and `onDirty`
+in `EntryEditor.tsx`, `useLeaveGuard` in `hooks/useRoute.ts`). Offline it searches the
+device's history the way the server would and says which days it holds.
 
-**Owner.** [ledger/ledger.ts](../web/src/ledger/ledger.ts): a search's results are a list
-of transactions like an account's, keyed by the search (`searchTransactionsKey`), so a
-change shows in them at once, a page fetched while a batch was saved gets it on top, and
-they're fetched again once nothing is left to send. Whether a changed transaction still
-belongs is asked of `matchesSearch`. Screens read through `useSearch(query)` in
-[ledger/useLedger.ts](../web/src/ledger/useLedger.ts), which also loads the rest for
-Select all (`loadAll`) and works out the figures
-([ledger/search-totals.ts](../web/src/ledger/search-totals.ts)): the rows as shown plus
-what the server says matches beyond the last page loaded (`rest`, `restOfLastDay`), so
-nothing is counted twice and no `alreadySaved` is needed. An add still to send beyond the
-last row loaded, while more are to come, isn't shown (`applyToPages`) and counts once the
-server holds it. A change to many is one `change()`: `recategoriseTransactions` { ids,
-categoryId } or `removeTransactions` { ids }, one request, all or nothing, counted once by
-its id; [ledger/apply.ts](../web/src/ledger/apply.ts) (`oneByOne`) makes it the same change
-to each transaction, so balances, lists and months' totals move at once. Undo of a move is
-one `recategoriseTransactions` per category they came from; Undo of a delete adds each again
-with its own id. The filters live in the address
-([components/activity/address.ts](../web/src/components/activity/address.ts)), not in state.
+**Owner.** [ledger/ledger.ts](../web/src/ledger/ledger.ts): results are a transaction list
+keyed by the search (`searchTransactionsKey`), so changes show in them at once;
+`matchesSearch` decides whether a changed entry still belongs. Screens read through
+`useSearch(query)` in [ledger/useLedger.ts](../web/src/ledger/useLedger.ts), which also
+loads everything for Select all (`loadAll`). Totals
+([ledger/search-totals.ts](../web/src/ledger/search-totals.ts)) are the loaded rows plus
+what the server reports beyond the last page (`rest`, `restOfLastDay`), so nothing counts
+twice. A change to many is one `change()`: `recategoriseTransactions` or
+`removeTransactions` { ids }, all or nothing, applied to each entry by
+[ledger/apply.ts](../web/src/ledger/apply.ts) (`oneByOne`). Filters live in the address
+([components/activity/address.ts](../web/src/components/activity/address.ts)), not state.
 
 **Parts.**
 
 - UI: [components/activity/ActivityPage.tsx](../web/src/components/activity/ActivityPage.tsx),
-  [select-gestures.ts](../web/src/components/activity/select-gestures.ts) (drag, long
-  press, ranges), [Filters.tsx](../web/src/components/activity/Filters.tsx),
-  [ui/FilterChoices.tsx](../web/src/components/ui/FilterChoices.tsx) (shared with the
-  account register), [ChangeCategory.tsx](../web/src/components/activity/ChangeCategory.tsx),
-  [EntryEditor.tsx](../web/src/components/activity/EntryEditor.tsx) (one entry, in the pane
-  or the sheet) and [activity-text.ts](../web/src/components/activity/activity-text.ts)
-  (words, signs, `pickedOf` for what's ticked).
-- API: `GET /api/search?q=&account=&category=&from=&to=&kind=&scheduled=1&before=&limit=`
-  (`searchTransactions` in [worker/ledger/read.ts](../worker/ledger/read.ts):
-  `instr(lower(...))`, no pattern, so no wildcards; paged by the same cursor as
-  `/api/transactions`). Every page answers `rest` and `restOfLastDay` when there's more; the
-  first page of a search for days answers `elsewhere`; `rowsOnly=1` (Home) leaves the
-  figures out. Each is built from the same conditions as the page, email first.
+  [select-gestures.ts](../web/src/components/activity/select-gestures.ts),
+  [Filters.tsx](../web/src/components/activity/Filters.tsx),
+  [ChangeCategory.tsx](../web/src/components/activity/ChangeCategory.tsx),
+  [EntryEditor.tsx](../web/src/components/activity/EntryEditor.tsx) and
+  [activity-text.ts](../web/src/components/activity/activity-text.ts).
+- API: `GET /api/search` (`searchTransactions` in
+  [worker/ledger/read.ts](../worker/ledger/read.ts); `instr(lower(...))`, so no wildcards;
+  same cursor as `/api/transactions`; `rowsOnly=1` skips the figures).
   `recategoriseTransactions` and `removeTransactions` in
-  [worker/ledger/changes.ts](../worker/ledger/changes.ts) (`readBulk`), each one UPDATE or
-  DELETE over the ids.
+  [worker/ledger/changes.ts](../worker/ledger/changes.ts), one UPDATE or DELETE each.
 - Shared: [shared/search.ts](../shared/search.ts) (`readSearch`, `matchesSearch`,
-  `searchAmount`, `MAX_SEARCH_TEXT`, the kind filter), which the Worker's SQL mirrors and the
-  test stand-in uses; `SearchPage`, `SearchTotals` and the change shapes in
-  [shared/api.ts](../shared/api.ts); `MAX_BULK_TRANSACTIONS` in
-  [shared/ledger.ts](../shared/ledger.ts).
+  `searchAmount`, `MAX_SEARCH_TEXT`), which the Worker's SQL and the test stand-in mirror;
+  `MAX_BULK_TRANSACTIONS` in [shared/ledger.ts](../shared/ledger.ts).
 
 **Invariants.**
 
-- Only the signed-in person's transactions are found and counted; someone else's account
-  or category as a filter is answered as missing (404). Words are at most
-  `MAX_SEARCH_TEXT` characters; days are real calendar days; kinds are known and each named
-  once (400).
-- Every figure is exact and bounded: one aggregate row per page, sums under 5e15 cents by
-  `MAX_ACCOUNTS` x `MAX_TRANSACTIONS_PER_ACCOUNT` x `MAX_TRANSACTION_CENTS`. What's ticked
-  sums loaded rows only (Select all loads them all), in whole cents, in the main currency;
-  transfers are counted but never in Net, and an entry waiting for a rate is left out and
-  said so. Another search or filter lets go of what was ticked.
-- A change to many names 1 to `MAX_BULK_TRANSACTIONS` (500) transactions, each once, every
-  one the person's (else 404), saved all or nothing with the rest of its batch. A move's
-  category is the person's, listed, and of every transaction's kind (409); a transfer is
-  never given one (400). The app refuses more than 500 first; the Worker is the authority.
-  500 ids are about 9 KB, inside one request (`MAX_CHANGES_BYTES`).
-- Only entries dated in the budget month shown move that month's budget in Change
-  category's preview.
+- Only the signed-in person's entries are found and counted; someone else's account or
+  category as a filter is a 404. Words are at most `MAX_SEARCH_TEXT` characters; days are
+  real calendar days; kinds are known and named once (400).
+- Every figure is exact: sums stay under 5e15 cents by `MAX_ACCOUNTS` ×
+  `MAX_TRANSACTIONS_PER_ACCOUNT` × `MAX_TRANSACTION_CENTS`. What's ticked sums loaded rows
+  in whole cents in the main currency; transfers never count in Net, and an entry waiting
+  for a rate is left out and said so.
+- A change to many names 1 to `MAX_BULK_TRANSACTIONS` (500) entries, each once and each the
+  person's (else 404), saved all or nothing. A move's category is the person's, listed and of
+  every entry's kind (409); a transfer is never given one (400). The Worker is the authority.
 
-**Tests.** [activity-read-first.test.tsx](../web/src/components/activity/activity-read-first.test.tsx),
-[Activity.test.tsx](../web/src/components/activity/Activity.test.tsx),
-[ChangingMany.test.tsx](../web/src/components/activity/ChangingMany.test.tsx),
-[SelectTotals.test.tsx](../web/src/components/activity/SelectTotals.test.tsx),
-[ActivityKeys.test.tsx](../web/src/components/activity/ActivityKeys.test.tsx),
-[activity-text.test.ts](../web/src/components/activity/activity-text.test.ts),
-[amount-colours.test.tsx](../web/src/components/activity/amount-colours.test.tsx),
-[amount-scale.test.tsx](../web/src/components/common/amount-scale.test.tsx),
+**Tests.** The tests in [components/activity/](../web/src/components/activity/),
 [search-totals.test.ts](../web/src/ledger/search-totals.test.ts),
 [shared/search.test.ts](../shared/search.test.ts),
-[search-stand-in.test.tsx](../web/src/testing/search-stand-in.test.tsx),
-[apply.test.ts](../web/src/ledger/apply.test.ts) and the search and changing-many cases in
-[worker/test/api.test.ts](../worker/test/api.test.ts).
+[search-stand-in.test.tsx](../web/src/testing/search-stand-in.test.tsx) and the search
+cases in [worker/test/api.test.ts](../worker/test/api.test.ts).
 
 ## Repeating bills and month end
 
@@ -1228,118 +1193,68 @@ the 0012 cases in [worker/test/migrations.test.ts](../worker/test/migrations.tes
 ## Offline start and installing
 
 **What it is.** The app installs and opens offline or on a bad connection, showing what
-this device last loaded with the changes made since on top. A freshness label always says
-how fresh the figures are (up to date, from this device and how old, offline with changes
-waiting, saving, saved, signed out). Changes made offline are kept on the device and saved
-once the connection is back, even with the app closed where the browser has Background
-Sync.
+this device last loaded with later changes on top, and a label saying how fresh it is.
+Changes made offline are kept on the device and saved once back online, even with the app
+closed where the browser has Background Sync.
 
 **Owner.**
 
-- [offline/cache.ts](../web/src/offline/cache.ts): device copies tagged with the signed-in
-  account and when each was kept (`readCacheEntry`), and the marks the service worker and
-  sign-in leave on the page.
-- [ledger/ledger.ts](../web/src/ledger/ledger.ts): which of the ledger and months' totals
-  are shown from the device copy, and when the server last confirmed each (`dataAge`, read
-  through `useDataAge`); a fresh answer clears it, and months shown from the device are
-  fetched again once the ledger comes fresh.
+- [offline/cache.ts](../web/src/offline/cache.ts): device copies, tagged with the account
+  and when each was kept (`readCacheEntry`).
+- [ledger/ledger.ts](../web/src/ledger/ledger.ts): what is shown from the device and when
+  the server last confirmed it (`dataAge`, `useDataAge`).
 - [offline/outbox.ts](../web/src/offline/outbox.ts): each person's unsaved changes
-  (`outbox:<email>`), each write in one transaction (`editOutbox`), the send lock the app
-  and the service worker share (`mahnee-outbox:<email>`, Web Locks or turns within the
-  page), how a queue is split into requests, which failures are kept, and which changes are
-  held with a refused one (`heldWith`).
-- [ledger/history.ts](../web/src/ledger/history.ts): each account's transaction history on
-  the device, read offline by `fetchTransactionPage` and `transactionsSince`. `syncHistory`
-  downloads what's missing after the balances come fresh (not while converting), each
-  account newest first, keeping how far it got (`coverage`) so a stopped download resumes;
-  it checks for new entries at the top at most every `LOOK_AGAIN_MS`. Changes saved here are
-  recorded (`recordSaved`, timestamped, so an older page never undoes them). The server
-  keeps no record of deletions, so each account is checked again in full every `RECHECK_MS`,
-  when its amounts are in another home currency, and after an import is undone. One tab
-  downloads at a time. Reads report how much of the asked days they hold (`onDevice`;
-  `missingBefore` for an import). Stored in
-  [offline/history-store.ts](../web/src/offline/history-store.ts): its own IndexedDB
-  database keyed by [email, id]; coverage by [email, account], which only moves forward.
-- [offline/storage.ts](../web/src/offline/storage.ts): once installed, asks the browser
-  once not to clear what's kept when space runs low.
-- [pwa/install.ts](../web/src/pwa/install.ts): the browser's install prompt, used by
-  [use-install-action.tsx](../web/src/components/common/use-install-action.tsx).
+  (`outbox:<email>`), one transaction per write (`editOutbox`), the send lock shared with
+  the service worker (`mahnee-outbox:<email>`), and what's held with a refused change
+  (`heldWith`).
+- [ledger/history.ts](../web/src/ledger/history.ts) with
+  [offline/history-store.ts](../web/src/offline/history-store.ts): each account's history on
+  the device, downloaded by `syncHistory` newest first and resumable (`coverage`, which only
+  moves forward). The server keeps no record of deletions, so each account is checked again
+  in full every `RECHECK_MS`, after a home currency change and after an import is undone.
+  Reads say how much of the asked days they hold (`onDevice`).
+- [offline/storage.ts](../web/src/offline/storage.ts) asks once for persistent storage;
+  [pwa/install.ts](../web/src/pwa/install.ts) holds the install prompt.
 
 **Parts.**
 
-- [web/public/sw.js](../web/public/sw.js) keeps the page, built files, manifests, icons and
-  web fonts, never anything from `/api`. On background sync (`mahnee-outbox`, registered
-  when a send fails or the app is offline) it sends the signed-in account's outbox under
-  the same lock, as that account, one transaction at a time, halving to find a refused
-  change and marking what's held with it, as the app does. It can't import app code, so
-  the names and limits it shares with `offline/cache.ts`, `offline/outbox.ts` and
-  `shared/api.ts` are copied in it, each naming its twin.
-- [web/build/precache.ts](../web/build/precache.ts) writes `precache.json`, every built
-  file needed offline, lazily loaded pages included.
-- UI: [components/common/Freshness.tsx](../web/src/components/common/Freshness.tsx) with
-  [freshness-text.ts](../web/src/components/common/freshness-text.ts) and
-  `components/common/useSaveTiming.ts`;
-  [components/shell/OfflineNotice.tsx](../web/src/components/shell/OfflineNotice.tsx)
-  (offline, sign in again, can't keep changes, refused ones to review).
-- Start-up and icons: [web/index.html](../web/index.html) paints a first screen in the
-  saved theme before the app loads, removed by
-  [pwa/launch-screen.ts](../web/src/pwa/launch-screen.ts);
-  [web/build/launch-images.ts](../web/build/launch-images.ts) makes iPhone launch images.
-  Each accent has its own manifest and icons; [pwa/install-icons.ts](../web/src/pwa/install-icons.ts)
-  says which, and `showAccent` in [theme/appearance.ts](../web/src/theme/appearance.ts)
-  points the page at them. [tools/icons/make-icons.js](../tools/icons/make-icons.js) makes
-  every icon from [web/public/icon.svg](../web/public/icon.svg).
+- [web/public/sw.js](../web/public/sw.js) keeps the page and built files, never `/api`. On
+  background sync it sends the signed-in account's outbox under the same lock, as the app
+  does. It can't import app code, so names and limits it shares are copied in it, each
+  naming its twin. [web/build/precache.ts](../web/build/precache.ts) lists what it keeps.
+- UI: [components/common/Freshness.tsx](../web/src/components/common/Freshness.tsx) and
+  [components/shell/OfflineNotice.tsx](../web/src/components/shell/OfflineNotice.tsx).
+- Start-up and icons: [web/index.html](../web/index.html) paints a first screen before the
+  app loads; [tools/icons/make-icons.js](../tools/icons/make-icons.js) makes every icon and
+  manifest per accent.
 
-**Flow.** A page load waits up to 3 seconds for the network; offline, slower, a 5xx or a
-non-page answer opens the kept page, marked as opened from the device. When Access
-redirects to sign in and a page is kept, it opens marked signed out (`OPENED_SIGNED_OUT`),
-showing the last account's saved profile, with Sign in offered once online; Sign in carries
-`SIGN_IN_PARAM` so the service worker lets Access answer, and `dropSignInMark` removes it
-after. With nothing kept, a sign-in redirect and any 4xx go to the browser; `/cdn-cgi/` is
-never handled. Opened from the device, the profile waits 2 seconds on `/api/me`, then shows
-the last account's saved copy
-([ProfileContext](../web/src/profile/ProfileContext.tsx)).
+**Flow.** A page load waits up to 3 seconds for the network, then opens the kept page,
+marked as opened from the device. An Access sign-in redirect with a page kept opens it
+marked signed out (`OPENED_SIGNED_OUT`); with nothing kept, sign-in and any 4xx go to the
+browser. `/cdn-cgi/` is never handled. Opened from the device, the profile waits 2 seconds
+on `/api/me`, then shows the last account's copy.
 
 **Invariants.**
 
 - Nothing kept on the device is shown before the signed-in account is known, and one
-  account never sees another's. The last account is assumed only offline or when opened
-  from the device; if the server then names someone else, their copies are dropped (their
-  unsaved changes kept for them, unread and unsent) and the app reloads.
+  account never sees another's. The last account is assumed only offline or opened from the
+  device; if the server then names someone else, their copies are dropped (unsaved changes
+  kept for them, unsent) and the app reloads.
 - Signing out drops everything kept for the account, unsaved changes too, after asking when
-  any wait ([useConfirmSignOut.tsx](../web/src/components/common/useConfirmSignOut.tsx)). It
-  decides only once the outbox and unsent preferences have been read (`deviceChangesRead`,
-  `readUnsent`), asking anyway after 2 s; it never signs out unasked while changes may wait.
-- The device history is read for the signed-in email alone, written only while that email
-  is signed in, and deleted with the device's copies; at most
-  `MAX_TRANSACTIONS_PER_ACCOUNT` per account. Offline, a part is never counted as if it
-  were all.
-- The app and the service worker read a failed send the same way: no answer, non-JSON,
-  401, 429, 5xx and `account_mismatch` are kept; any other 4xx drops the rest.
-- Every write names the account it was made as (`X-Expected-Account`, from `writeAs` in
+  any wait. It never signs out unasked while changes may wait.
+- Device history is read and written only for the signed-in email, at most
+  `MAX_TRANSACTIONS_PER_ACCOUNT` per account. Offline, a part is never counted as the whole.
+- The app and the service worker read a failed send the same way: no answer, non-JSON, 401,
+  429, 5xx and `account_mismatch` are kept; any other 4xx refuses.
+- Every write names its account (`X-Expected-Account`, `writeAs` in
   [api.ts](../web/src/api.ts)); the server refuses one for another account (409
   `account_mismatch`) before changing anything. With `REQUIRE_EXPECTED_ACCOUNT=true`, a
-  write naming no account is refused (503 `client_update_required`).
-- The kept page is replaced only once every file it and `precache.json` name is kept, so
-  a stopped update leaves the old page whole; the newest two pages' files are kept for a
-  tab still on the older one.
+  write naming none is refused (503 `client_update_required`).
+- The kept page is replaced only once every file it names is kept, so a stopped update
+  leaves the old page whole; the newest two pages' files are kept.
 
-**Tests.** [cache.test.ts](../web/src/offline/cache.test.ts),
-[shell.test.ts](../web/src/offline/shell.test.ts),
-[sw.test.ts](../web/src/offline/sw.test.ts),
-[outbox.test.ts](../web/src/offline/outbox.test.ts),
-[start.test.tsx](../web/src/offline/start.test.tsx),
-[history.test.tsx](../web/src/offline/history.test.tsx),
-[history-store.test.ts](../web/src/offline/history-store.test.ts),
-[first-read.test.tsx](../web/src/offline/first-read.test.tsx),
-[storage.test.ts](../web/src/offline/storage.test.ts),
-[Freshness.test.tsx](../web/src/components/common/Freshness.test.tsx),
-[freshness-text.test.ts](../web/src/components/common/freshness-text.test.ts),
-[useSaveTiming.test.ts](../web/src/components/common/useSaveTiming.test.ts),
-[AppLogo.test.tsx](../web/src/components/common/AppLogo.test.tsx),
-[icons.test.ts](../web/src/pwa/icons.test.ts),
-[install-icons.test.tsx](../web/src/pwa/install-icons.test.tsx),
-[launch-screen.test.ts](../web/src/pwa/launch-screen.test.ts) and
+**Tests.** The tests in [offline/](../web/src/offline/) and [pwa/](../web/src/pwa/),
+[Freshness.test.tsx](../web/src/components/common/Freshness.test.tsx) and
 [web/build/precache.test.ts](../web/build/precache.test.ts).
 
 ## Pages, layouts and Back

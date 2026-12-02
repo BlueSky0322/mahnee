@@ -85,6 +85,8 @@ In another terminal, run `codex mcp add mahnee-local --url http://127.0.0.1:8788
 
 ## Hosted deployment
 
-The **Deploy MCP** workflow runs after a successful **Build and Deploy** on `main`. It can also be started manually on `main`. It deploys the dedicated Worker against the existing ledger D1 database. It provisions the OAuth KV namespace and a Cloudflare Access application for `/oauth/authorize` and its descendants, using the browser app's reusable sign-in policies. OAuth discovery, client registration and token exchange are accessible to remote clients. Ledger tools require a bearer token issued for this resource.
+After deploying the app on `main`, **Build and Deploy** calls **Deploy MCP** for the same commit. Documentation-only runs skip both deployments. To redeploy just the connector, run **Deploy MCP** manually on `main`. [Deployment rules](../README.md#deploying).
+
+The dedicated Worker uses the existing ledger D1 database. Its deployment provisions the OAuth KV namespace and a Cloudflare Access application for `/oauth/authorize` and its descendants, using the browser app's reusable sign-in policies. OAuth discovery, client registration and token exchange are accessible to remote clients. Ledger tools require a bearer token issued for this resource.
 
 Deployment uses the repository's `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. The token needs Workers Scripts, Workers KV Storage, and Access Apps and Policies write permissions. The workflow verifies the active deployment before retiring the former reader and writer Access applications. The optional `WISE_TOKEN` secret enables Wise on this Worker. Frankfurter supplies rates when Wise is unavailable. [Deployment workflow](../.github/workflows/mcp.yml) · [Security and recovery](security.md).

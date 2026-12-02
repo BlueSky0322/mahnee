@@ -13,16 +13,36 @@ permissions:
 # Actions are pinned to a commit, so a moved tag can't change what runs with the
 # Cloudflare token. Update them deliberately.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Every main push gets its turn, including a code change followed by docs-only pushes.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  queue: max
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: build-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check which files changed
+        id: changes
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          CHANGE_RANGE: ${{ github.event_name == 'pull_request' && format('{0}...{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+        run: |
+          # --no-renames checks both paths when code moves into or out of the docs.
+          if git diff --quiet --no-renames "$CHANGE_RANGE" -- . \
+            ':(exclude,top,glob)*.md' ':(exclude,top,glob)docs/**/*.md' \
+            ':(exclude,top).github/pull_request_template.md' ':(exclude,top,glob).claude/skills/**/*.md'; then
+            echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -30,20 +50,28 @@ jobs:
           cache: 'yarn'
 
       - run: yarn install --frozen-lockfile
+      - name: Check documentation links
+        if: steps.changes.outputs.docs_only == 'true'
+        run: yarn vitest run tools/docs/links.test.js
       - run: yarn typecheck
+        if: steps.changes.outputs.docs_only != 'true'
       - run: yarn lint
+        if: steps.changes.outputs.docs_only != 'true'
       - run: yarn vitest run
+        if: steps.changes.outputs.docs_only != 'true'
       # yarn build is tsc -p web then vite build; yarn typecheck above has done the tsc
       - run: yarn vite build web
+        if: steps.changes.outputs.docs_only != 'true'
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           name: dist
           path: dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -77,3 +105,10 @@ jobs:
       - name: Deploy
         env: *cloudflare
         run: npx wrangler deploy
+
+  deploy-mcp:
+    needs: deploy
+    uses: ./.github/workflows/mcp.yml
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

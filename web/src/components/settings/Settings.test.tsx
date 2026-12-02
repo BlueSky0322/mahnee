@@ -7,12 +7,12 @@ import { trackInstall } from '../../pwa/install';
 import type { FakeServer } from '../../testing/app';
 import { addEntry, fakeServer, renderApp, setupAppTests } from '../../testing/app';
 
-// Settings (R-Settings, R-Set-Account, R-Desk-Settings, R-Set-Search, R-Desk-Set-Search):
-// reached from the round initial on Home (phones and tablets) or the sidebar (computers).
-// A phone's index lists who's signed in, then each section with what it's set to, then
-// Sign out; a computer's Settings covers the page with the sections down the left and the
-// open one beside them, My account first. Search finds a setting by its name, its line or
-// words that aren't on it, and opens its section with that setting in view.
+// Me, the settings (R-Settings, R-Set-Account, R-Desk-Settings, R-Set-Search,
+// R-Desk-Set-Search): a place in the tab bar and sidebar. A phone's index lists who's signed
+// in, Accounts, then each section with what it's set to, then Sign out; a computer's Me has
+// the sections down the left and the open one beside them, My account first. Search finds a
+// setting by its name, its line or words that aren't on it, and opens its section with that
+// setting in view.
 
 setupAppTests();
 
@@ -68,43 +68,47 @@ function offerInstall() {
   return prompt;
 }
 
-/** Opens Settings from the initial on Home's header */
-async function openFromHome() {
+/** Opens Me from the tab bar */
+async function openMe() {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('link', { name: 'You and settings' }));
-  await pageTitle('Settings');
+  const places = await screen.findByRole('navigation', { name: 'Main' });
+  await user.click(within(places).getByRole('link', { name: 'Me' }));
+  await pageTitle('Me');
   return user;
 }
 
 describe('Settings on phones and tablets', () => {
   test.each(['phone', 'tablet'] as const)(
-    "opens from the initial on Home's header and goes back Home (%s)",
+    'Me is a place in the tab bar, with no way back of its own (%s)',
     async (size) => {
-      renderApp(withWallet(), '/', { size });
-      const initial = await screen.findByRole('link', { name: 'You and settings' });
-      expect(initial.textContent).toBe('R');
-      const user = await openFromHome();
+      renderApp(withWallet(), '/?overview', { size });
+      // Overview's header has no initial: Me is in the tab bar
+      await screen.findByRole('navigation', { name: 'Main' });
+      expect(screen.queryByRole('link', { name: 'You and settings' })).toBeNull();
+      await openMe();
       expect(window.location.search).toBe('?settings');
-
-      await user.click(screen.getByRole('button', { name: 'Home' }));
-      expect(await screen.findByRole('link', { name: 'You and settings' })).toBeTruthy();
-      expect(window.location.search).toBe('');
+      const places = screen.getByRole('navigation', { name: 'Main' });
+      expect(within(places).getByRole('link', { name: 'Me' }).getAttribute('aria-current')).toBe(
+        'page',
+      );
+      expect(screen.queryByRole('button', { name: 'Home' })).toBeNull();
     },
   );
 
-  test('lists who is signed in, each section with what it is set to, then Sign out', async () => {
-    renderApp(withWallet(), '/', { size: 'phone' });
-    await openFromHome();
+  test('lists who is signed in, Accounts, each section with what it is set to, then Sign out', async () => {
+    renderApp(withWallet(), '/?overview', { size: 'phone' });
+    await openMe();
     expect(screen.getByRole('searchbox', { name: 'Search settings' })).toHaveProperty(
       'placeholder',
       'Search settings',
     );
     const me = await screen.findByRole('link', { name: /^Ryan ryan@example\.com/ });
     expect(text(me)).toBe('R Ryan ryan@example.com');
+    await waitFor(() => expect(linksIn('Money')).toEqual(['Accounts 1 account · RM 100.00']));
     expect(linksIn('App')).toEqual([
       'Money MYR · month from the 1st',
       'Adding entries Amount first · suggestions on',
-      'Look and start Match phone · opens on Home',
+      'Look and start Match phone · Cobalt',
       'Budgets and reminders Carry over on · daily at 9:00 PM',
     ]);
     // Nothing saved yet: the default categories, and no import
@@ -116,7 +120,7 @@ describe('Settings on phones and tablets', () => {
     );
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(await screen.findByText('Mahnee · Up to date')).toBeTruthy();
-    // No close button: that's the computer's
+    // A place: nothing to close
     expect(screen.queryByRole('button', { name: 'Close settings' })).toBeNull();
   });
 
@@ -128,7 +132,7 @@ describe('Settings on phones and tablets', () => {
       startWith: 'category',
       suggestAsYouType: false,
       theme: 'dark',
-      startScreen: 'plan',
+      accent: 'plum',
       carryOverDefault: false,
       dailyReminder: false,
     };
@@ -155,12 +159,12 @@ describe('Settings on phones and tablets', () => {
       },
     );
     renderApp(server, '/?settings', { size: 'phone' });
-    await pageTitle('Settings');
+    await pageTitle('Me');
     await waitFor(() =>
       expect(linksIn('App')).toEqual([
         'Money MYR · month from the 25th',
         'Adding entries Category first · suggestions off',
-        'Look and start Dark · opens on Plan',
+        'Look and start Dark · Plum',
         'Budgets and reminders Carry over off · no daily reminder',
       ]),
     );
@@ -173,7 +177,7 @@ describe('Settings on phones and tablets', () => {
   });
 
   test.each(['phone', 'tablet'] as const)(
-    'each section opens with Settings to go back to (%s)',
+    'each section opens with Me to go back to (%s)',
     async (size) => {
       renderApp(withWallet(), '/?settings', { size });
       const user = userEvent.setup();
@@ -186,8 +190,8 @@ describe('Settings on phones and tablets', () => {
         await user.click(await screen.findByRole('link', { name: new RegExp(`^${section} `) }));
         expect(await pageTitle(section)).toBeTruthy();
         expect(window.location.search).toBe(address);
-        await user.click(screen.getByRole('button', { name: 'Settings' }));
-        expect(await pageTitle('Settings')).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'Me' }));
+        expect(await pageTitle('Me')).toBeTruthy();
         expect(window.location.search).toBe('?settings');
       }
     },
@@ -196,28 +200,44 @@ describe('Settings on phones and tablets', () => {
   test("the initial is the first letter of the person's name, or of their email", async () => {
     const server = withWallet();
     server.me.displayName = 'mei';
-    renderApp(server, '/', { size: 'phone' });
-    const initial = await screen.findByRole('link', { name: 'You and settings' });
-    await waitFor(() => expect(initial.textContent).toBe('M'));
+    renderApp(server, '/?settings', { size: 'phone' });
+    await waitFor(async () =>
+      expect(text(await screen.findByRole('link', { name: /ryan@example\.com/ }))).toBe(
+        'M mei ryan@example.com',
+      ),
+    );
   });
 
   test('without a display name, the email names them', async () => {
     const server = withWallet();
     server.me.displayName = null;
-    renderApp(server, '/', { size: 'phone' });
-    const initial = await screen.findByRole('link', { name: 'You and settings' });
-    expect(initial.textContent).toBe('R');
-    await openFromHome();
+    renderApp(server, '/?overview', { size: 'phone' });
+    await openMe();
     expect(text(await screen.findByRole('link', { name: /ryan@example\.com/ }))).toBe(
       'R ryan ryan@example.com',
     );
   });
 
+  test('Accounts opens from Me, an account from it, each going back up', async () => {
+    renderApp(withWallet(), '/?overview', { size: 'phone' });
+    const user = await openMe();
+    await user.click(await screen.findByRole('link', { name: /^Accounts / }));
+    expect(await pageTitle('Accounts')).toBeTruthy();
+    expect(window.location.search).toBe('?accounts');
+    await user.click(await screen.findByRole('link', { name: /^Wallet, Cash,/ }));
+    expect(await screen.findByRole('heading', { name: 'Wallet', level: 1 })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    expect(await pageTitle('Accounts')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Me' }));
+    expect(await pageTitle('Me')).toBeTruthy();
+    expect(window.location.search).toBe('?settings');
+  });
+
   test.each(['phone', 'desktop'] as const)(
-    'Home no longer lists the ways out, or who is signed in (%s)',
+    'Overview lists no ways out, or who is signed in (%s)',
     async (size) => {
-      renderApp(withWallet(), '/', { size });
-      // Home is showing, its figures loaded
+      renderApp(withWallet(), '/?overview', { size });
+      // Overview is showing, its figures loaded
       await screen.findByText('Expected at month end');
       expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
       expect(screen.queryByRole('link', { name: 'Categories' })).toBeNull();
@@ -228,25 +248,25 @@ describe('Settings on phones and tablets', () => {
     },
   );
 
-  test('Categories opens from Settings and goes back up to it', async () => {
-    renderApp(withWallet(), '/', { size: 'phone' });
-    const user = await openFromHome();
+  test('Categories opens from Me and goes back up to it', async () => {
+    renderApp(withWallet(), '/?overview', { size: 'phone' });
+    const user = await openMe();
     await user.click(await screen.findByRole('link', { name: /^Categories / }));
     expect(await pageTitle('Categories')).toBeTruthy();
     expect(window.location.search).toBe('?settings=categories');
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(await pageTitle('Settings')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Me' }));
+    expect(await pageTitle('Me')).toBeTruthy();
     expect(window.location.search).toBe('?settings');
   });
 
-  test('Import and export opens from Settings and goes back up to it', async () => {
-    renderApp(withWallet(), '/', { size: 'phone' });
-    const user = await openFromHome();
+  test('Import and export opens from Me and goes back up to it', async () => {
+    renderApp(withWallet(), '/?overview', { size: 'phone' });
+    const user = await openMe();
     await user.click(await screen.findByRole('link', { name: /^Import and export / }));
     expect(await pageTitle('Import and export')).toBeTruthy();
     expect(window.location.search).toBe('?settings=data');
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(await pageTitle('Settings')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Me' }));
+    expect(await pageTitle('Me')).toBeTruthy();
   });
 });
 
@@ -275,8 +295,8 @@ describe('My account', () => {
       'M Mei ryan@example.com Change name Change picture',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(await pageTitle('Settings')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Me' }));
+    expect(await pageTitle('Me')).toBeTruthy();
     expect(screen.getByRole('link', { name: /^Mei ryan@example\.com/ })).toBeTruthy();
   });
 
@@ -325,11 +345,9 @@ describe('My account', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     onTestFinished(() => onLine.mockRestore());
     act(() => void window.dispatchEvent(new Event('offline')));
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Settings' }));
-    await pageTitle('Settings');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Home' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Me' }));
+    await pageTitle('Me');
     await addEntry('8');
-    await userEvent.setup().click(await screen.findByRole('link', { name: 'You and settings' }));
     await userEvent
       .setup()
       .click(await screen.findByRole('link', { name: /^Ryan ryan@example\.com/ }));
@@ -354,11 +372,11 @@ describe('My account', () => {
   );
 
   test.each(['phone', 'tablet', 'desktop'] as const)(
-    'the page Settings opens on offers to install, without opening My account (%s)',
+    'the page Me opens on offers to install, without opening My account (%s)',
     async (size) => {
       const prompt = offerInstall();
       renderApp(withWallet(), '/?settings', { size });
-      // A computer's Settings opens on My account; a phone's and a tablet's on the index
+      // A computer's Me opens on My account; a phone's and a tablet's on the index
       const install = await screen.findByRole('button', {
         name: size === 'desktop' ? 'Install' : 'Install the app Opens offline',
       });
@@ -369,7 +387,7 @@ describe('My account', () => {
   );
 
   test.each(['phone', 'desktop'] as const)(
-    'opened as the installed app, Settings offers no install (%s)',
+    'opened as the installed app, Me offers no install (%s)',
     async (size) => {
       Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
       onTestFinished(() => {
@@ -382,21 +400,24 @@ describe('My account', () => {
     },
   );
 
-  // Its one home now: Home's card goes (R-Home, R-Desk-Home, R-FirstRun draw none)
+  // Its one home: Overview and the first run draw none (R-Home, R-Desk-Home, R-FirstRun)
   test.each([
     ['phone', true],
     ['desktop', true],
     ['phone', false],
     ['desktop', false],
-  ] as const)('Home draws no install offer (%s, with an account: %s)', async (size, account) => {
-    offerInstall();
-    renderApp(account ? withWallet() : fakeServer(), '/', { size });
-    await screen.findByText(account ? 'Expected at month end' : 'Where do you keep your money?');
-    expect(screen.queryByRole('button', { name: /Install/ })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Get the app' })).toBeNull();
-  });
+  ] as const)(
+    'Overview draws no install offer (%s, with an account: %s)',
+    async (size, account) => {
+      offerInstall();
+      renderApp(account ? withWallet() : fakeServer(), '/?overview', { size });
+      await screen.findByText(account ? 'Expected at month end' : 'Where do you keep your money?');
+      expect(screen.queryByRole('button', { name: /Install/ })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Get the app' })).toBeNull();
+    },
+  );
 
-  test("on a computer, it's what Settings opens on, and says This computer", async () => {
+  test("on a computer, it's what Me opens on, and says This computer", async () => {
     renderApp(withWallet(), '/?settings');
     expect(await pageTitle('My account')).toBeTruthy();
     expect(await screen.findByRole('heading', { name: 'Ryan', level: 2 })).toBeTruthy();
@@ -407,37 +428,31 @@ describe('My account', () => {
   });
 });
 
-describe('Settings on computers', () => {
-  test('opens from the sidebar over the page it came from, and closes back to it', async () => {
-    renderApp(withWallet(), '/?activity');
+describe('Me on computers', () => {
+  test('is a place in the sidebar, a page like the others with nothing to close', async () => {
+    renderApp(withWallet(), '/?overview');
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('link', { name: 'Settings: you, categories, import and export' }),
-    );
+    const places = await screen.findByRole('navigation', { name: 'Main' });
+    await user.click(within(places).getByRole('link', { name: 'Me' }));
     expect(await pageTitle('My account')).toBeTruthy();
     expect(window.location.search).toBe('?settings');
-    // Settings covers the places; it has no back to Home
-    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Home' })).toBeNull();
-
-    const close = screen.getByRole('button', { name: 'Close settings' });
-    expect(within(close).getByText('Esc')).toBeTruthy();
-    await user.click(close);
-    expect(await pageTitle('Activity')).toBeTruthy();
-    expect(window.location.search).toBe('?activity');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Main' }))
+        .getByRole('link', { name: 'Me' })
+        .getAttribute('aria-current'),
+    ).toBe('page');
+    expect(screen.queryByRole('button', { name: 'Close settings' })).toBeNull();
   });
 
   test('lists its sections down the left, the open one marked, and moves between them', async () => {
-    renderApp(withWallet(), '/?activity');
+    renderApp(withWallet(), '/?settings');
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('link', { name: 'Settings: you, categories, import and export' }),
-    );
     const nav = within(await screen.findByRole('navigation', { name: 'Settings' }));
     expect(nav.getByRole('searchbox', { name: 'Search settings' })).toBeTruthy();
     expect(nav.getByText('Ctrl K')).toBeTruthy();
     expect(nav.getAllByRole('link').map(text)).toEqual([
       'My account',
+      'Accounts',
       'Money',
       'Adding entries',
       'Look and start',
@@ -449,17 +464,21 @@ describe('Settings on computers', () => {
     expect(nav.getByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(await nav.findByText('Mahnee · Up to date')).toBeTruthy();
 
+    const before = window.history.length;
     await user.click(nav.getByRole('link', { name: 'Categories' }));
     expect(await pageTitle('Categories')).toBeTruthy();
     expect(window.location.search).toBe('?settings=categories');
     expect(nav.getByRole('link', { name: 'Categories' }).getAttribute('aria-current')).toBe('page');
     expect(nav.getByRole('link', { name: 'My account' }).getAttribute('aria-current')).toBeNull();
-    // Moving between sections isn't somewhere Close goes back through
-    await user.click(nav.getByRole('link', { name: 'Import and export' }));
-    expect(await pageTitle('Import and export')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Close settings' }));
-    expect(await pageTitle('Activity')).toBeTruthy();
-    expect(window.location.search).toBe('?activity');
+
+    // Accounts: the list with the first account beside it
+    await user.click(nav.getByRole('link', { name: 'Accounts' }));
+    expect(await pageTitle('Accounts')).toBeTruthy();
+    expect(window.location.search).toBe('?accounts');
+    expect(await screen.findByRole('heading', { name: 'Wallet', level: 2 })).toBeTruthy();
+    expect(nav.getByRole('link', { name: 'Accounts' }).getAttribute('aria-current')).toBe('page');
+    // Moving between sections isn't kept in history
+    expect(window.history.length).toBe(before);
   });
 
   test.each([
@@ -504,25 +523,17 @@ describe('Settings on computers', () => {
     expect(nav.queryByRole('group')).toBeNull();
   });
 
-  test('opened at its own address, Close goes Home', async () => {
-    renderApp(withWallet(), '/?settings');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Close settings' }));
-    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeTruthy();
-    expect(window.location.search).toBe('');
-  });
-
-  test("Home's header has no initial: the sidebar holds Settings", async () => {
-    renderApp(withWallet(), '/');
-    await screen.findByRole('navigation', { name: 'Main' });
-    expect(screen.queryByRole('link', { name: 'You and settings' })).toBeNull();
-  });
-
   // The first run keeps the initial, so Settings (and Sign out) is still there
-  test('before there is an account, Home keeps the initial, so Settings is still there', async () => {
+  test('before there is an account, the first run keeps the initial, so Me is still there', async () => {
     renderApp(fakeServer(), '/');
     expect(await screen.findByText('Where do you keep your money?')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'You and settings' })).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('link', { name: 'You and settings' }));
+    expect(await pageTitle('My account')).toBeTruthy();
+    // No places yet, so Me has its own way back
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('Where do you keep your money?')).toBeTruthy();
   });
 });
 
@@ -539,7 +550,7 @@ describe('searching settings', () => {
     expect(found.map(withMarks)).toEqual([
       'Month starts on Money',
       'Main currency Money · "the month end"',
-      'Home shows Look and start · "the month-end figure"',
+      'Overview shows Look and start · "the month-end figure"',
     ]);
     expect(found.map((a) => a.querySelector('mark')?.textContent)).toEqual([
       'Month',
@@ -554,7 +565,7 @@ describe('searching settings', () => {
     expect(await pageTitle('Look and start')).toBeTruthy();
     expect(window.location.search).toBe('?settings=look&setting=homeShows');
     // The setting found is the one in view, with the keyboard on it
-    await waitFor(() => expect(text(document.activeElement!)).toMatch(/^Home shows /));
+    await waitFor(() => expect(text(document.activeElement!)).toMatch(/^Overview shows /));
   });
 
   test('clears with ×, back to the sections', async () => {
@@ -596,7 +607,7 @@ describe('searching settings', () => {
     expect(found.map(withMarks)).toEqual([
       'Month starts on Money',
       'Main currency Money · "the month end"',
-      'Home shows Look and start · "the month-end figure"',
+      'Overview shows Look and start · "the month-end figure"',
     ]);
     expect(found.map((a) => a.getAttribute('aria-current'))).toEqual(['true', null, null]);
     expect(nav.queryByRole('link', { name: 'Categories' })).toBeNull();

@@ -3,8 +3,8 @@ import classes from './YouLink.module.css';
 import YouPicture from './YouPicture';
 import { useYou } from './you';
 
-// The round initial (or the person's picture) on Home's header: Settings, and who's signed in. Computers have
-// Settings in the sidebar instead.
+// The round initial (or the person's picture) on the first run, before there are places: the
+// way to Me (Settings) and who's signed in. Everywhere else Me is a place of its own.
 export default function YouLink() {
   const you = useYou();
   if (you == null) return null;

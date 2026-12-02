@@ -1,0 +1,12 @@
+/* The round initial, drawn in the icon's place */
+.me {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 600;
+}

@@ -109,7 +109,7 @@ describe("a month's totals kept on the device", () => {
     await reloadApp(server, EXPENSES, { size: 'phone' });
     expect(await screen.findByRole('heading', { name: 'All expenses' })).toBeTruthy();
     expect(await within(await chart()).findByText(/8\.00/)).toBeTruthy();
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     const month = await screen.findByRole('link', { name: /^Expenses so far/ });
     expect(month.textContent).toContain('RM 8.00');
   });
@@ -130,7 +130,7 @@ describe("a month's totals kept on the device", () => {
   test('a reply counting the acknowledged FX expense keeps the settled amount offline', async () => {
     const server = withWallet();
     server.rates.set('THBMYR', 0.25);
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     await screen.findByRole('link', { name: /^Expenses so far/ });
     await settle();
 
@@ -161,7 +161,7 @@ describe("a month's totals kept on the device", () => {
       await settle();
     });
 
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     const month = await screen.findByRole('link', { name: /^Expenses so far/ });
     expect(month.textContent).toContain('RM 10.00');
   });

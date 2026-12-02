@@ -80,7 +80,7 @@ import { applyToSummary, applyToTrend } from './summary';
 // with the figures): those are never counted on top of that copy again.
 //
 // What's shown from this device's copies rather than fresh from the server is noted with
-// when the server last confirmed it (dataAge), so Home can say how old it is.
+// when the server last confirmed it (dataAge), so Overview can say how old it is.
 
 export const LEDGER_KEY = ['ledger'] as const;
 /** Versioned like the other saved copies: one in an older shape is never read */
@@ -98,11 +98,11 @@ let savedCount = 0;
 /** A fresh ledger came from the server since this page started (or its cache was emptied) */
 let ledgerFetched = false;
 
-/** Every list of transactions: one account's, a search's, Home's latest, or a month's */
+/** Every list of transactions: one account's, a search's, the phone glance's, or a month's */
 export const TRANSACTIONS_KEY = ['transactions'] as const;
 export type TransactionsKey = readonly [
   'transactions',
-  'account' | 'month' | 'search' | 'recent' | 'glance',
+  'account' | 'month' | 'search' | 'glance',
   string,
 ];
 /** One account's transactions, newest first */
@@ -119,17 +119,12 @@ export const searchTransactionsKey = (query: SearchQuery): TransactionsKey => [
 ];
 /** A page of a search holds this many, the most the server sends at once */
 const SEARCH_PAGE_SIZE = 200;
-/** How many of a search's newest entries a computer's Home lists, and all it asks for */
-export const RECENT_ENTRIES = 8;
-/** Home's two row-only lists use separate keys for their different page sizes. */
-export const homeTransactionsKey = (query: SearchQuery, latest: boolean): TransactionsKey => [
+/** The phone glance's rows on Overview: a search's rows alone, without its figures */
+export const homeTransactionsKey = (query: SearchQuery): TransactionsKey => [
   'transactions',
-  latest ? 'recent' : 'glance',
+  'glance',
   new URLSearchParams(searchParams(query)).toString(),
 ];
-/** How many a list asks for at a time: a search 200, Home's latest RECENT_ENTRIES */
-const searchPageSize = (by: TransactionsKey[1]) =>
-  by === 'recent' ? RECENT_ENTRIES : SEARCH_PAGE_SIZE;
 
 /** Every account's transactions in a month (2026-11), newest first */
 export const monthTransactionsKey = (month: string): TransactionsKey => [
@@ -262,7 +257,7 @@ function savedTransaction(id: string): Transaction | undefined {
 
 /**
  * Transactions this page saved lately, as saved, for one no list on screen holds (a repeating
- * item logged from Home), so deleting it again (Undo) moves the balance at once. At most
+ * item logged from Overview), so deleting it again (Undo) moves the balance at once. At most
  * RECENTLY_SAVED, the oldest let go first.
  */
 const recentlySaved = new Map<string, Transaction>();
@@ -568,7 +563,7 @@ export const subscribeDataAge = (listener: () => void) => {
 };
 
 /**
- * When the server last confirmed what Home shows for `month`, when any of it (the
+ * When the server last confirmed what Overview shows for `month`, when any of it (the
  * balances, or that month's totals) came from this device's copy rather than fresh from
  * the server: the oldest such time, 0 when it isn't known, null when all of it is fresh
  */
@@ -632,7 +627,7 @@ export async function forgetMonthTotals(): Promise<void> {
 
 /**
  * The 12 months' totals shown from the device, by the month they end at: fetched again
- * once the server answers. Not part of how old Home says its figures are (dataAge).
+ * once the server answers. Not part of how old Overview says its figures are (dataAge).
  */
 const trendsFromDevice = new Set<string>();
 
@@ -766,9 +761,9 @@ export async function fetchTransactionPage(
   try {
     page =
       by === 'search'
-        ? await api.search(value, before, searchPageSize(by))
-        : by === 'recent' || by === 'glance'
-          ? await api.searchRows(value, before, searchPageSize(by))
+        ? await api.search(value, before, SEARCH_PAGE_SIZE)
+        : by === 'glance'
+          ? await api.searchRows(value, before, SEARCH_PAGE_SIZE)
           : await api.getTransactions(
               by === 'account' ? { account: value, before } : { month: value, before },
             );
@@ -838,7 +833,7 @@ async function pageOnDevice(key: TransactionsKey, before: string | null) {
     accounts,
     homeCurrency(),
     before,
-    searchPageSize(by),
+    SEARCH_PAGE_SIZE,
     by !== 'search',
   );
 }
@@ -1113,7 +1108,7 @@ export function shownTrend(trend: MonthTrend, pending: Queued[]) {
 
 /**
  * Shows the month's totals kept on this device while fresh ones load, unless something is
- * showing already, so Home and Plan draw at once on a start; marked as from the device
+ * showing already, so Overview and Plan draw at once on a start; marked as from the device
  * (dataAge) until the server's come
  */
 export function showKeptSummary(month: string) {

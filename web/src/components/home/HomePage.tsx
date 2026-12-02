@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { SearchIcon, TidyIcon } from '../ui/icons';
+import { TidyIcon } from '../ui/icons';
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { Account, Category, Ledger, MonthSummary, WeekStart } from '@shared/api';
 import { OTHER_EXPENSE_ID, categoriesOrDefaults } from '@shared/categories';
@@ -14,7 +14,6 @@ import { useProfile, useCurrency } from '../../profile/ProfileContext';
 import { addMonths, monthHeading } from '../../utils/date-input';
 import { balanceText } from '../accounts/account-text';
 import Freshness from '../common/Freshness';
-import YouLink from '../common/YouLink';
 import Skeleton, { Loading } from '../ui/Skeleton';
 import MonthNavigation from '../ui/MonthNavigation';
 import type { ComingUpCheck, ComingUpRow } from './ComingUp';
@@ -22,10 +21,8 @@ import AtAGlance from './AtAGlance';
 import ComingUp from './ComingUp';
 import DayByDay, { type DueOnDay } from './DayByDay';
 import DueItems from './DueItems';
-import FirstRun from './FirstRun';
 import GettingStarted, { type StartedSteps } from './GettingStarted';
 import { isStartedHidden } from './getting-started';
-import Key from '../ui/Key';
 import classes from './Home.module.css';
 import HomeBudgets from './HomeBudgets';
 import {
@@ -39,24 +36,23 @@ import {
   tidyText,
 } from './home-text';
 import PageLink from './PageLink';
-import RecentEntries from './RecentEntries';
 import { recurringName } from './recurring-text';
 import ConversionPending from '../common/ConversionPending';
 
 /** How many scheduled items Coming up lists */
 const COMING_UP = 3;
 
-/** Home's address for `month`: this month's (`current`) names none */
-const homeAddress = (month: string, current: string) => (month >= current ? '' : `?month=${month}`);
+/** Overview's address for `month`: this month's (`current`) names none */
+const overviewAddress = (month: string, current: string) =>
+  month >= current ? '?overview' : `?overview&month=${month}`;
 
-// The first screen, at a glance: where the month will land with the sum under it, spent so far and
-// what came in (each opening its last 12 months), what needs you (what's due now, Tidy up, and on a
-// computer Coming up), a day by day calendar and the budgets with a marker for today. The full lists live in
-// Activity, Plan and Accounts. An earlier month (`month`, ?month=2026-10; null for this one) says
-// what it left instead, with its days and budgets. A computer lists the latest entries beside the
-// calendar (RecentEntries). Until the first account is added, the first run
-// asks where the money is kept.
-const HomePage = ({ month }: { month: string | null }) => {
+// The month at a glance: where it will land with the sum under it, spent so far and what came
+// in (each opening its last 12 months), what needs you (what's due now, Tidy up, and on a
+// computer Coming up), a day by day calendar and the budgets with a marker for today. The
+// entries themselves live in Activity, the first screen. An earlier month (`month`,
+// ?overview&month=2026-10; null for this one) says what it left instead, with its days and
+// budgets. Until the first account is added, the first run takes its place (App.tsx).
+const OverviewPage = ({ month }: { month: string | null }) => {
   const { accounts, failed, retry } = useAccounts();
   const isDesktop = useIsDesktop() === true;
   const { current } = useMonths();
@@ -66,20 +62,16 @@ const HomePage = ({ month }: { month: string | null }) => {
   const later = month != null && month >= current.month;
   const unread = new URLSearchParams(window.location.search).get('month') != null && month == null;
   useEffect(() => {
-    if (known && (later || unread)) navigate('', { replace: true });
+    if (known && (later || unread)) navigate('?overview', { replace: true });
   }, [known, later, unread]);
-  if (accounts?.length === 0) return <FirstRun />;
   // The person's month (shared/period.ts): one named after this one is this one
   const shown = month != null && month < current.month ? month : current.month;
   return (
     <div className={isDesktop ? `${classes.page} ${classes.desktop}` : classes.page}>
-      {/* The same header while the accounts load and after, so what's typed in it stays */}
+      {/* The same header while the accounts load and after */}
       <Header
         month={shown}
         isDesktop={isDesktop}
-        // Until the accounts are known it may yet be the first run, with an initial of its own;
-        // if they can't be loaded, Home keeps its own (Settings, Sign out)
-        known={accounts != null || failed}
       />
       {accounts != null ? (
         <Glance
@@ -98,7 +90,7 @@ const HomePage = ({ month }: { month: string | null }) => {
         </div>
       ) : (
         <Loading
-          label="Loading Home"
+          label="Loading Overview"
           className={classes.loading}
         >
           <Skeleton
@@ -119,9 +111,9 @@ const HomePage = ({ month }: { month: string | null }) => {
   );
 };
 
-export default HomePage;
+export default OverviewPage;
 
-/** What Home works out from the ledger and the month's totals */
+/** What Overview works out from the ledger and the month's totals */
 interface Figures {
   isCurrent: boolean;
   today: string;
@@ -284,17 +276,6 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
   );
 
   if (isDesktop) {
-    const latest = (
-      <RecentEntries
-        month={month}
-        isCurrent={isCurrent}
-        firstDay={figures.firstDay}
-        lastDay={figures.lastDay}
-        today={today}
-        accounts={ledger?.accounts ?? null}
-        categories={categories}
-      />
-    );
     const needs = Boolean(started || comingUp);
     return (
       <>
@@ -312,23 +293,18 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
         {isCurrent && <DueItems />}
         {/* Beside Getting started, Tidy up joins its column rather than crossing the page */}
         {!started && tidy}
-        {/* A first day: Getting started beside the empty budgets and days, three parts to two.
-            The latest entries go under what needs you, or alone to the calendar's right; the
-            column is always drawn here, so they're never read again as what needs you comes */}
+        {/* A first day: Getting started beside the empty budgets and days, three parts to two */}
         <div
           data-home-row
           className={bothEmpty && needs ? `${classes.split} ${classes.splitFirst}` : classes.split}
         >
-          <div
-            className={
-              needs ? classes.needsColumn : `${classes.latestColumn} ${classes.latestAfter}`
-            }
-          >
-            {started && tidy}
-            {started}
-            {comingUp}
-            {latest}
-          </div>
+          {needs && (
+            <div className={classes.needsColumn}>
+              {started && tidy}
+              {started}
+              {comingUp}
+            </div>
+          )}
           {essentials
             ? null
             : bothEmpty
@@ -380,7 +356,7 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
       {failedMonth}
       {isCurrent && <DueItems />}
       {tidy}
-      {/* A phone's Home leaves what's coming up to the calendar's dots and Scheduled, as drawn */}
+      {/* A phone's Overview leaves what's coming up to the calendar's dots and Scheduled */}
       {started}
       {essentials ? null : bothEmpty ? (
         combined
@@ -429,19 +405,11 @@ function dueByDay(ledger: Ledger, categories: Category[], today: string, end: st
   return due;
 }
 
-/** The month's name with arrows to step between months, and on a computer the search */
-function Header({
-  month,
-  isDesktop,
-  known,
-}: {
-  month: string;
-  isDesktop: boolean;
-  known: boolean;
-}) {
+/** The month's name with arrows to step between months */
+function Header({ month, isDesktop }: { month: string; isDesktop: boolean }) {
   const { current: thisOne } = useMonths();
   const current = thisOne.month;
-  const step = (to: string) => navigate(homeAddress(to, current));
+  const step = (to: string) => navigate(overviewAddress(to, current));
   const arrows = (
     <MonthNavigation
       className={classes.monthNav}
@@ -453,16 +421,7 @@ function Header({
       <h1 className={classes.title}>{monthHeading(month, { short: !isDesktop })}</h1>
     </MonthNavigation>
   );
-  if (isDesktop) {
-    return (
-      <header className={classes.header}>
-        {arrows}
-        <div className={classes.headerEnd}>
-          <SearchEverything />
-        </div>
-      </header>
-    );
-  }
+  if (isDesktop) return <header className={classes.header}>{arrows}</header>;
   return (
     <header className={classes.header}>
       <div className={classes.heading}>
@@ -472,42 +431,7 @@ function Header({
           reserve
         />
       </div>
-      <div className={classes.headerEnd}>{known && <YouLink />}</div>
     </header>
-  );
-}
-
-/**
- * Home's search on a computer: Enter looks through everything in Activity, every month, with
- * Activity's own dates there to narrow it
- */
-function SearchEverything() {
-  const [words, setWords] = useState('');
-  return (
-    <form
-      role="search"
-      className={classes.search}
-      onSubmit={(e) => {
-        e.preventDefault();
-        const q = words.trim();
-        navigate(q === '' ? '?activity' : `?activity&q=${encodeURIComponent(q)}&dates=all`, {
-          replace: true,
-        });
-      }}
-    >
-      <SearchIcon
-        size={18}
-        aria-hidden
-      />
-      <input
-        type="search"
-        aria-label="Search everything"
-        placeholder="Search everything"
-        value={words}
-        onChange={(e) => setWords(e.currentTarget.value)}
-      />
-      <Key>/</Key>
-    </form>
   );
 }
 
@@ -531,7 +455,7 @@ function Answers({
   ledger: Ledger | null;
   lines: ReturnType<typeof budgetLines> | null;
   isDesktop: boolean;
-  /** Home shows Essentials: the month end alone, without the two cards */
+  /** Overview shows Essentials: the month end alone, without the two cards */
   essentials: boolean;
   /** Nothing spent and no budgets yet: a computer draws the three smaller */
   quiet?: boolean;
@@ -631,7 +555,7 @@ function Answers({
       </span>
     ));
 
-  // Each card opens its last 12 months, over Home so Back returns
+  // Each card opens its last 12 months, over Overview so Back returns
   const card = (label: string, cents: number | null, sub: string | null, href: string) => (
     <PageLink
       href={href}

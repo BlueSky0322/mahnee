@@ -1,7 +1,7 @@
 import type { Category, MonthBudget, MonthSummary } from '@shared/api';
 import { OVERALL_BUDGET_ID, budgetFigures } from '@shared/budgets';
 
-// A month's budgets as Home shows them: each budgeted top-level spending category with what
+// A month's budgets as Overview shows them: each budgeted top-level spending category with what
 // was set for the month, what carried over from the month before, and what's left once
 // what was spent in it is taken away, its subcategories' spending included (rolled up by
 // the categories as they are now, as derive.ts does). The sum is shared/budgets.ts's, the

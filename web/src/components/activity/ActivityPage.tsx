@@ -2,12 +2,20 @@ import { Button, Popover, TextInput } from '@mantine/core';
 import { useCurrency } from '../../profile/ProfileContext';
 import { useNetwork } from '@mantine/hooks';
 import { CloudSlash } from '@phosphor-icons/react';
-import { ActivityIcon, CloseIcon, KeyboardIcon, SearchIcon } from '../ui/icons';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIcon,
+  BackIcon,
+  CloseIcon,
+  ForwardIcon,
+  KeyboardIcon,
+  SearchIcon,
+} from '../ui/icons';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { Account, Category, Transaction } from '@shared/api';
 import { MAX_BULK_TRANSACTIONS } from '@shared/ledger';
 import { MAX_SEARCH_TEXT } from '@shared/search';
+import { periodMonthOf, shiftMonth } from '@shared/period';
 import { useBackDismiss } from '../../hooks/useBackDismiss';
 import { useIsDesktop, useIsWide } from '../../hooks/useBreakpoints';
 import { navigate, useLeaveGuard } from '../../hooks/useRoute';
@@ -22,7 +30,7 @@ import {
   useSearch,
 } from '../../ledger/useLedger';
 import type { Found as Totals } from '../../ledger/search-totals';
-import { clockText, dayHeading, toDateInput } from '../../utils/date-input';
+import { clockText, dayHeading, monthHeading, toDateInput } from '../../utils/date-input';
 import { useBottomBar } from '../../utils/bottom-bars';
 import { categoryColour } from '../../utils/category-colour';
 import { inField } from '../../utils/fields';
@@ -45,6 +53,7 @@ import {
   foundLine,
   SIGNS,
   listAmount,
+  monthShown,
   noMatchLine,
   onDeviceLine,
   overallParts,
@@ -57,13 +66,19 @@ import {
 } from './activity-text';
 import type { Filters } from './address';
 import {
+  FIRST_MONTH,
   NO_FILTERS,
+  THIS_MONTH,
+  asMonth,
   dayRange,
   isDefaultKinds,
   readFilters,
   searchOf,
+  searchesEveryMonth,
+  shownMonth,
   writeFilters,
 } from './address';
+import { monthSwipe, type SwipePoint } from './month-swipe';
 import classes from './Activity.module.css';
 import ConversionPending from '../common/ConversionPending';
 import { ROW_ATTR, between, useDragSelect, useLongPress, withAll } from './select-gestures';
@@ -77,9 +92,12 @@ const LOADING_ROWS = 5;
 
 const TOO_MANY = `You can change up to ${MAX_BULK_TRANSACTIONS} transactions at once`;
 
-// Activity (?activity; R-Activity, R-Desk-Activity): every entry, this month's on every
-// account unless the filters (in the address, components/activity/address.ts) say
-// otherwise, found by words in the payee, the note, the category or the amount. How many
+// Activity (?activity; R-Activity, R-Desk-Activity): one of the person's months at a time,
+// this one to start, on every account unless the filters (in the address,
+// components/activity/address.ts) say otherwise. The month's header steps to the month
+// before or after (never past this one), as a sideways swipe on a phone or tablet does.
+// Words in the payee, the note, the category or the amount search every month, the found
+// listed under each month's name. How many
 // are found and what they came to count all of them, loaded or not (ledger/search-totals.ts).
 // Phones and tablets list them by day, each day with its total; tapping one opens it in a
 // sheet to change, and Select (or a long press) ticks several, with what's ticked at the
@@ -101,12 +119,15 @@ export default function ActivityPage({ query }: { query: string }) {
   const addEntry = useAddEntry();
   const today = toDateInput(new Date());
   const asked = useMemo(() => readFilters(query), [query]);
+  // Months are the person's (shared/period.ts)
+  const start = useMonthStart();
 
   // An account or category the person doesn't have is left out, once that's known
   const known = accounts != null && categories != null;
   const filters: Filters = useMemo(
     () => ({
       ...asked,
+      days: asMonth(asked.days, today, start),
       account:
         asked.account != null && known && !accounts.some((a) => a.id === asked.account)
           ? null
@@ -116,11 +137,14 @@ export default function ActivityPage({ query }: { query: string }) {
           ? null
           : asked.category,
     }),
-    [asked, known, accounts, categories],
+    [asked, known, accounts, categories, today, start],
   );
   const address = writeFilters(filters);
   // What made no sense, or lost to what wins over it, leaves the address
+  // Opened at the app's own address with nothing narrowed, the address is left as it is
   useEffect(() => {
+    const plain = !new URLSearchParams(window.location.search).has('activity');
+    if (plain && address === '?activity') return;
     if (window.location.search !== address) navigate(address, { replace: true });
   }, [address]);
   // The filters as last drawn, so a change made later (the words, once typing rests) keeps
@@ -151,8 +175,6 @@ export default function ActivityPage({ query }: { query: string }) {
     // Only the words start the wait; setFilters reads the latest filters through `latest`
   }, [text]);
 
-  // Months are the person's (shared/period.ts)
-  const start = useMonthStart();
   const search = useMemo(() => searchOf(filters, today, start), [filters, today, start]);
   const waiting = (filters.account != null || filters.category != null) && !known;
   const found = useSearch(search, { enabled: !waiting });
@@ -161,7 +183,20 @@ export default function ActivityPage({ query }: { query: string }) {
   // Drawn once the rows can be: until then, placeholders the size of what's to come
   const ready = rows != null && accounts != null && categories != null;
   const totals = ready ? found.totals : null;
-  const days = dayRange(filters.days, today, start);
+  // Words look in every month; otherwise the month shown, or the days asked for
+  const everyMonth = searchesEveryMonth(filters);
+  const days = everyMonth ? { from: null, to: null } : dayRange(filters.days, today, start);
+  // The month shown and whether there's one after it, while a month is what's listed
+  const month =
+    filters.days.kind === 'month' && !everyMonth ? shownMonth(filters.days, today, start) : null;
+  const current = periodMonthOf(today, start);
+  /** Steps the month shown `by` months, never past this one nor before the first */
+  const moveMonth = (by: -1 | 1) => {
+    if (month == null) return;
+    const next = shiftMonth(month, by);
+    if (next < FIRST_MONTH || next > current) return;
+    setFilters({ days: next === current ? THIS_MONTH : { kind: 'month', month: next } });
+  };
   // Offline, from a history this device doesn't hold every asked-for day of yet
   const partial = found.onDevice != null && !holdsFrom(found.onDevice, days.from);
   const unavailable = useHistoryUnavailable();
@@ -492,7 +527,12 @@ export default function ActivityPage({ query }: { query: string }) {
   const clearAll = () => {
     setText('');
     typed.current = '';
-    setFilters({ ...NO_FILTERS, q: '', days: { kind: 'month' } });
+    // The month shown stays; days another page asked for go back to the month
+    setFilters({
+      ...NO_FILTERS,
+      q: '',
+      days: filters.days.kind === 'month' ? filters.days : THIS_MONTH,
+    });
     setFindOpen(false);
   };
   const selectAllOrNone = () =>
@@ -501,6 +541,23 @@ export default function ActivityPage({ query }: { query: string }) {
   // register over it
   const resultsBox = useRef<HTMLElement | null>(null);
   const barSides = useSidesOf(resultsBox, deskSelecting);
+  // A phone's or tablet's sideways swipe over the list moves the month, while a month is
+  // listed and nothing is ticked or open over it
+  const swipeFrom = useRef<SwipePoint | null>(null);
+  const swipes = !isDesktop && month != null && !selecting && sheet == null && moving == null;
+  const onTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    swipeFrom.current =
+      swipes && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const from = swipeFrom.current;
+    swipeFrom.current = null;
+    const touch = e.changedTouches[0];
+    if (from == null || touch == null || !swipes || dragging) return;
+    const by = monthSwipe(from, { x: touch.clientX, y: touch.clientY }, window.innerWidth);
+    if (by !== 0) moveMonth(by);
+  };
 
   return (
     <div
@@ -581,6 +638,16 @@ export default function ActivityPage({ query }: { query: string }) {
         )}
       </header>
 
+      {month != null && !nothingYet && !selecting && (
+        <MonthBar
+          month={month}
+          today={today}
+          start={start}
+          isCurrent={month === current}
+          onMove={moveMonth}
+        />
+      )}
+
       <div
         className={classes.chips}
         role="group"
@@ -652,6 +719,8 @@ export default function ActivityPage({ query }: { query: string }) {
           ref={resultsBox}
           className={classes.results}
           aria-label="Results"
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
         >
           {ready && deviceLine != null && (
             <p
@@ -761,7 +830,7 @@ export default function ActivityPage({ query }: { query: string }) {
                     Clear filters
                   </Button>
                 )}
-                {filters.days.kind !== 'all' && (
+                {(filters.days.kind === 'day' || filters.days.kind === 'range') && (
                   <Button
                     variant="default"
                     onClick={() => setFilters({ days: { kind: 'all' } })}
@@ -778,6 +847,7 @@ export default function ActivityPage({ query }: { query: string }) {
               categories={categories}
               today={today}
               q={filters.q}
+              monthsOf={everyMonth ? start : null}
               selecting={deskSelecting}
               ticked={ticked}
               allTicked={chosen.length > 0 && chosen.length >= count}
@@ -806,6 +876,7 @@ export default function ActivityPage({ query }: { query: string }) {
               categories={categories}
               today={today}
               q={filters.q}
+              monthsOf={everyMonth ? start : null}
               currency={currency}
               ticked={selecting ? ticked : null}
               onOpen={setSheet}
@@ -1180,6 +1251,55 @@ function PickedTotals({ picked, currency }: { picked: Picked; currency: string }
   );
 }
 
+/**
+ * The month shown, its name and days, with the month before and the one after (none past
+ * this one) a press away
+ */
+function MonthBar({
+  month,
+  today,
+  start,
+  isCurrent,
+  onMove,
+}: {
+  month: string;
+  today: string;
+  start: number;
+  isCurrent: boolean;
+  onMove: (by: -1 | 1) => void;
+}) {
+  const { title, days } = monthShown(month, today, start);
+  return (
+    <nav
+      className={classes.monthBar}
+      aria-label="Month"
+    >
+      <button
+        type="button"
+        className={classes.monthStep}
+        aria-label="Previous month"
+        disabled={month <= FIRST_MONTH}
+        onClick={() => onMove(-1)}
+      >
+        <BackIcon size={18} />
+      </button>
+      <span className={classes.monthName}>
+        <h2 className={classes.monthHeading}>{title}</h2>
+        <span className={classes.monthDays}>{days}</span>
+      </span>
+      <button
+        type="button"
+        className={classes.monthStep}
+        aria-label="Next month"
+        disabled={isCurrent}
+        onClick={() => onMove(1)}
+      >
+        <ForwardIcon size={18} />
+      </button>
+    </nav>
+  );
+}
+
 function Placeholders() {
   return (
     <Loading
@@ -1233,6 +1353,7 @@ function DayList({
   categories,
   today,
   q,
+  monthsOf,
   currency,
   ticked,
   onOpen,
@@ -1246,6 +1367,8 @@ function DayList({
   categories: Category[];
   today: string;
   q: string;
+  /** The month start day when what's found is listed under each month's name; else null */
+  monthsOf: number | null;
   currency: string;
   /** What's ticked while selecting; null when not selecting */
   ticked: Set<string> | null;
@@ -1340,15 +1463,22 @@ function DayList({
       className={classes.days}
       onPointerDown={onDragFrom}
     >
-      {days.map(({ day, rows: onDay }) => {
+      {days.map(({ day, rows: onDay }, i) => {
         const heading = dayHeading(day);
         const total = totals?.days.get(day);
         const figure = total == null ? null : dayTotal(total, currency);
+        const monthOf = monthsOf == null ? null : periodMonthOf(day, monthsOf);
+        const newMonth =
+          monthOf != null &&
+          (i === 0 || periodMonthOf(days[i - 1].day, monthsOf as number) !== monthOf);
         return (
           <div
             key={day}
             className={classes.day}
           >
+            {newMonth && monthOf != null && (
+              <h2 className={classes.monthTitle}>{monthHeading(monthOf)}</h2>
+            )}
             <h2 className={classes.dayTitle}>
               <span>{heading}</span>
               {figure != null && <span className="sf-tabular">{figure}</span>}
@@ -1480,6 +1610,7 @@ function Register({
   categories,
   today,
   q,
+  monthsOf,
   selecting,
   ticked,
   allTicked,
@@ -1500,6 +1631,8 @@ function Register({
   categories: Category[];
   today: string;
   q: string;
+  /** The month start day when what's found is listed under each month's name; else null */
+  monthsOf: number | null;
   /** Ticking rows: each with its tick box */
   selecting: boolean;
   ticked: Set<string>;
@@ -1599,7 +1732,7 @@ function Register({
             body.current?.querySelector<HTMLElement>(`[${ROW_ATTR}="${next.id}"] button`)?.focus();
           }}
         >
-          {rows.map((t) => {
+          {rows.map((t, i) => {
             const { title, subtitle } = rowText(t, {
               accounts,
               categories,
@@ -1607,6 +1740,11 @@ function Register({
               selecting: false,
               today,
             });
+            // What's found in every month is listed under each month's name
+            const monthOf = monthsOf == null ? null : periodMonthOf(t.date, monthsOf);
+            const newMonth =
+              monthOf != null &&
+              (i === 0 || periodMonthOf(rows[i - 1].date, monthsOf as number) !== monthOf);
             const transfer = t.kind === 'transfer';
             const nameOf = (id: string | null) =>
               accounts.find((a) => a.id === id)?.name ?? 'another account';
@@ -1618,91 +1756,102 @@ function Register({
             const note = scheduledNote(t);
             const name = `${title}, ${subtitle}, ${amountWords(t, listAmount(t, currency), SIGNS[t.kind], currency)}`;
             return (
-              <tr
-                key={t.id}
-                aria-label={name}
-                ref={isOpen ? opened : undefined}
-                aria-selected={isOpen}
-                data-ticked={ticked.has(t.id) || undefined}
-                data-cursor={t.id === cursor || undefined}
-                {...{ [ROW_ATTR]: t.id }}
-                className={classes.registerRow}
-                onFocus={() => onCursor(t.id)}
-                // Shift-click selects no text
-                onMouseDown={(e) => e.shiftKey && e.preventDefault()}
-                onClick={(e) => {
-                  // Shift-click ticks a range, Ctrl- or Cmd-click one row, neither opening it
-                  if (e.shiftKey) return onExtend(t.id);
-                  if (e.ctrlKey || e.metaKey) return onToggle(t.id);
-                  // A dialog's focus comes back to the row it was opened from
-                  if (inDialog) e.currentTarget.querySelector('button')?.focus();
-                  onOpen(t.id);
-                }}
-              >
-                {selecting && (
-                  <td>
-                    <input
-                      type="checkbox"
-                      className={`sf-tick ${classes.tick}`}
-                      aria-label={name}
-                      checked={ticked.has(t.id)}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={() => onToggle(t.id)}
-                    />
-                  </td>
-                )}
-                <DayCell
-                  t={t}
-                  today={today}
-                />
-                <td className={classes.payee}>
-                  {/* Opens the row beside the register (or in a dialog), from the keyboard too */}
-                  <button
-                    type="button"
-                    className={classes.payeeButton}
-                    onClick={(e) => {
-                      // With Shift, Ctrl or Cmd, the row ticks instead
-                      if (e.shiftKey || e.ctrlKey || e.metaKey) return;
-                      e.stopPropagation();
-                      onCursor(t.id);
-                      onOpen(t.id);
-                    }}
-                  >
-                    {[t.payee, t.note].filter(Boolean).join(' · ') || title}
-                  </button>
-                </td>
-                <td className={classes.categoryCell}>
-                  {transfer ? (
-                    <span className={classes.muted}>
-                      Transfer
-                      {note}
-                    </span>
-                  ) : (
-                    // The whole name, on two lines at most, and in full when pointed at
-                    <span
-                      className={classes.category}
-                      title={`${category}${note}`}
+              <Fragment key={t.id}>
+                {newMonth && monthOf != null && (
+                  <tr className={classes.monthRow}>
+                    <th
+                      scope="colgroup"
+                      colSpan={selecting ? 6 : 5}
                     >
-                      <span
-                        className={classes.dot}
-                        style={{ background: categoryColour(categories, t.categoryId ?? '') }}
-                        aria-hidden
+                      {monthHeading(monthOf)}
+                    </th>
+                  </tr>
+                )}
+                <tr
+                  aria-label={name}
+                  ref={isOpen ? opened : undefined}
+                  aria-selected={isOpen}
+                  data-ticked={ticked.has(t.id) || undefined}
+                  data-cursor={t.id === cursor || undefined}
+                  {...{ [ROW_ATTR]: t.id }}
+                  className={classes.registerRow}
+                  onFocus={() => onCursor(t.id)}
+                  // Shift-click selects no text
+                  onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+                  onClick={(e) => {
+                    // Shift-click ticks a range, Ctrl- or Cmd-click one row, neither opening it
+                    if (e.shiftKey) return onExtend(t.id);
+                    if (e.ctrlKey || e.metaKey) return onToggle(t.id);
+                    // A dialog's focus comes back to the row it was opened from
+                    if (inDialog) e.currentTarget.querySelector('button')?.focus();
+                    onOpen(t.id);
+                  }}
+                >
+                  {selecting && (
+                    <td>
+                      <input
+                        type="checkbox"
+                        className={`sf-tick ${classes.tick}`}
+                        aria-label={name}
+                        checked={ticked.has(t.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => onToggle(t.id)}
                       />
-                      <span className={classes.categoryText}>
-                        {category}
+                    </td>
+                  )}
+                  <DayCell
+                    t={t}
+                    today={today}
+                  />
+                  <td className={classes.payee}>
+                    {/* Opens the row beside the register (or in a dialog), from the keyboard too */}
+                    <button
+                      type="button"
+                      className={classes.payeeButton}
+                      onClick={(e) => {
+                        // With Shift, Ctrl or Cmd, the row ticks instead
+                        if (e.shiftKey || e.ctrlKey || e.metaKey) return;
+                        e.stopPropagation();
+                        onCursor(t.id);
+                        onOpen(t.id);
+                      }}
+                    >
+                      {[t.payee, t.note].filter(Boolean).join(' · ') || title}
+                    </button>
+                  </td>
+                  <td className={classes.categoryCell}>
+                    {transfer ? (
+                      <span className={classes.muted}>
+                        Transfer
                         {note}
                       </span>
-                    </span>
-                  )}
-                </td>
-                <td className={classes.soft}>{what}</td>
-                <td className={classes.right}>
-                  <Amount
-                    t={t}
-                    currency={currency}
-                  />
-                </td>
-              </tr>
+                    ) : (
+                      // The whole name, on two lines at most, and in full when pointed at
+                      <span
+                        className={classes.category}
+                        title={`${category}${note}`}
+                      >
+                        <span
+                          className={classes.dot}
+                          style={{ background: categoryColour(categories, t.categoryId ?? '') }}
+                          aria-hidden
+                        />
+                        <span className={classes.categoryText}>
+                          {category}
+                          {note}
+                        </span>
+                      </span>
+                    )}
+                  </td>
+                  <td className={classes.soft}>{what}</td>
+                  <td className={classes.right}>
+                    <Amount
+                      t={t}
+                      currency={currency}
+                    />
+                  </td>
+                </tr>
+              </Fragment>
             );
           })}
         </tbody>

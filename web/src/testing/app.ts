@@ -2144,24 +2144,36 @@ export async function pickCategory(fullName: string) {
 export const queryAddButton = () =>
   screen.queryByRole('button', { name: onComputer() ? 'New entry' : 'Add' });
 
-/** Goes to one of the places (Home, Activity, Plan, Accounts) in the tab bar or sidebar */
-export async function goToPlace(name: 'Home' | 'Activity' | 'Plan' | 'Accounts') {
+/**
+ * Goes to one of the places (Activity, Overview, Plan, Me) in the tab bar or sidebar;
+ * Accounts is a section of Me, opened from there
+ */
+export async function goToPlace(name: 'Activity' | 'Overview' | 'Plan' | 'Me' | 'Accounts') {
   const places = await screen.findByRole('navigation', { name: 'Main' });
-  await userEvent.setup().click(within(places).getByRole('link', { name }));
+  const user = userEvent.setup();
+  if (name !== 'Accounts') {
+    await user.click(within(places).getByRole('link', { name }));
+    return;
+  }
+  await user.click(within(places).getByRole('link', { name: 'Me' }));
+  // A phone's index links to it; a computer's sections are down the left
+  const section = await screen.findByRole('link', { name: /^Accounts/ });
+  await user.click(section);
+  await screen.findByRole('heading', { name: 'Accounts', level: 1 });
 }
 
-/** Opens Settings, from the initial on Home or the sidebar, whichever is showing */
+/** Opens Me (Settings): its place in the tab bar or sidebar, or the first run's initial */
 export async function openSettings() {
   const user = userEvent.setup();
-  const name = /^(You and settings|Settings: you, categories, import and export)$/;
-  // A phone's initial is on Home: from another place, go there first
-  if (
-    screen.queryByRole('link', { name }) == null &&
-    screen.queryByRole('navigation', { name: 'Main' }) != null
-  ) {
-    await goToPlace('Home');
-  }
-  await user.click(await screen.findByRole('link', { name }));
+  // The places, once the accounts are in; the first run's initial before there are any
+  const way = await waitFor(() => {
+    const places = screen.queryByRole('navigation', { name: 'Main' });
+    const initial = screen.queryByRole('link', { name: 'You and settings' });
+    if (places == null && initial == null) throw new Error('No way to Me yet');
+    return places != null ? 'places' : 'initial';
+  });
+  if (way === 'places') await goToPlace('Me');
+  else await user.click(screen.getByRole('link', { name: 'You and settings' }));
   // A phone's index, or a computer's Settings open on My account: both search settings
   await screen.findByRole('searchbox', { name: 'Search settings' });
 }
@@ -2169,7 +2181,7 @@ export async function openSettings() {
 /** Renders the app at `path`, talking to `server` */
 export function renderApp(
   server: FakeServer,
-  path = '/',
+  path = '/?overview',
   { size = 'desktop' }: { size?: typeof screenSize } = {},
 ) {
   screenSize = size;
@@ -2186,7 +2198,7 @@ export function renderApp(
  */
 export async function reloadApp(
   server: FakeServer,
-  path = '/',
+  path = '/?overview',
   options: { size?: typeof screenSize } = {},
 ) {
   cleanup();

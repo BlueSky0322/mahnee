@@ -2,9 +2,9 @@ import { useThisMonth } from '../../ledger/month-start';
 import { Button } from '@mantine/core';
 import BackButton from '../ui/BackButton';
 import {
+  AccountsIcon,
   AddingIcon,
   BellIcon,
-  CloseIcon,
   DataIcon,
   ForwardIcon,
   LookIcon,
@@ -15,11 +15,14 @@ import {
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { SettingsSection } from '../../hooks/useRoute';
-import { closeSettings, goUp, navigate } from '../../hooks/useRoute';
+import { goUp, navigate } from '../../hooks/useRoute';
 import { useIsDesktop } from '../../hooks/useBreakpoints';
 import { useShortcuts } from '../../hooks/useShortcuts';
-import { useCategories, useImports } from '../../ledger/useLedger';
-import { useProfile } from '../../profile/ProfileContext';
+import { useAccounts, useCategories, useImports } from '../../ledger/useLedger';
+import { useProfile, useCurrency } from '../../profile/ProfileContext';
+import AccountPage from '../accounts/AccountPage';
+import AccountsPage from '../accounts/AccountsPage';
+import { accountsSummary } from '../accounts/account-text';
 import { SettingsFooter } from '../common/Freshness';
 import { useConfirmSignOut } from '../common/useConfirmSignOut';
 import YouPicture from '../common/YouPicture';
@@ -47,16 +50,18 @@ import {
 } from './settings-text';
 import classes from './Settings.module.css';
 
-// Settings (?settings, and ?settings=<section>). On phones and tablets, the index lists
-// who's signed in, each section with what it's set to, then Sign out; each section is a
-// page of its own going back up to it, and the index goes back Home. On a computer,
-// Settings covers the page: the sections down the left, the open one beside them (My
-// account first), and Close (or Esc) goes back to the page it was opened over. Search finds
-// a setting by name or by what it's for, and opens its section with that setting in view.
+// Me (?settings, and ?settings=<section>), a place like Activity and Plan. On phones and
+// tablets, the index lists who's signed in, Accounts, each section with what it's set to,
+// then Sign out; each section is a page of its own going back up to it. Accounts is a section
+// at its own address (?accounts), and each account (?account=<id>) a page going back up to
+// it. On a computer the sections are down the left and the open one beside them (My account
+// first); Accounts there is the list with the account picked beside it. Search finds a
+// setting by name or by what it's for, and opens its section with that setting in view.
 
 /** Each section's icon, in the order the sections are listed */
 const ICONS: Record<SettingsSection, ReactNode> = {
   account: <PersonIcon size={18} />,
+  accounts: <AccountsIcon size={18} />,
   money: <MoneyIcon size={18} />,
   adding: <AddingIcon size={18} />,
   look: <LookIcon size={18} />,
@@ -67,16 +72,49 @@ const ICONS: Record<SettingsSection, ReactNode> = {
 
 const APP_SECTIONS = ['money', 'adding', 'look', 'budgets'] as const;
 
-export default function Settings({ section }: { section: SettingsSection | null }) {
+export default function Settings({
+  section,
+  accountId = null,
+}: {
+  section: SettingsSection | null;
+  /** The account open under Accounts (?account=<id>) */
+  accountId?: string | null;
+}) {
   const isDesktop = useIsDesktop();
-  // Leaving Settings sends the changes still in their pause, rather than waiting it out
+  // Leaving Me sends the changes still in their pause, rather than waiting it out
   const { flushSettings } = useProfile();
   useEffect(() => () => void flushSettings(), [flushSettings]);
-  // A computer's Esc closes Settings from any section; a phone's sections go up to Settings
-  useShortcuts({
-    Escape: isDesktop || section == null ? closeSettings : () => goUp('?settings'),
-  });
-  if (isDesktop) return <DesktopSettings section={section ?? 'account'} />;
+  // On phones and tablets, Esc goes up: from an account to Accounts, from a section to Me
+  const up =
+    isDesktop || section == null
+      ? null
+      : accountId != null
+        ? () => goUp('?accounts')
+        : () => goUp('?settings');
+  useShortcuts(up == null ? {} : { Escape: up });
+  if (isDesktop) {
+    return (
+      <DesktopSettings
+        section={section ?? 'account'}
+        accountId={accountId}
+      />
+    );
+  }
+  if (section === 'accounts') {
+    return accountId != null ? (
+      <AccountPage
+        key={accountId}
+        id={accountId}
+      />
+    ) : (
+      <div className={classes.accounts}>
+        <header className={classes.header}>
+          <BackButton onClick={() => goUp('?settings')}>Me</BackButton>
+        </header>
+        <AccountsPage id={null} />
+      </div>
+    );
+  }
   return section == null ? (
     <SettingsIndex />
   ) : (
@@ -88,9 +126,34 @@ export default function Settings({ section }: { section: SettingsSection | null 
   );
 }
 
+/**
+ * Before the first account there are no places to move to, so Me offers its own way back to
+ * the first run, which opened it
+ */
+function FirstRunBack() {
+  const { accounts } = useAccounts();
+  if (accounts?.length !== 0) return null;
+  return (
+    <header className={classes.header}>
+      <BackButton onClick={() => goUp('')}>Back</BackButton>
+    </header>
+  );
+}
+
+/** A section's address: Accounts has its own */
+const sectionAddress = (section: SettingsSection) =>
+  section === 'accounts' ? '?accounts' : `?settings=${section}`;
+
 /** A section's own page, or its pane on a computer */
-function SectionContent({ section }: { section: SettingsSection }) {
+function SectionContent({
+  section,
+  accountId = null,
+}: {
+  section: SettingsSection;
+  accountId?: string | null;
+}) {
   if (section === 'account') return <MyAccount />;
+  if (section === 'accounts') return <AccountsPage id={accountId} />;
   if (section === 'categories') return <CategoriesPage />;
   if (section === 'data') return <DataPage />;
   if (section === 'money') return <MoneyPage />;
@@ -111,6 +174,8 @@ function SettingsIndex() {
   const { profile } = useProfile();
   const { categories } = useCategories();
   const { imports } = useImports();
+  const { accounts } = useAccounts();
+  const homeCurrency = useCurrency();
   const { askToSignOut, dialog } = useConfirmSignOut();
   // Installing, where the browser can and it isn't open as the app already
   const { install, run, stepsDialog } = useInstallAction();
@@ -128,10 +193,8 @@ function SettingsIndex() {
 
   return (
     <div className={classes.page}>
-      <header className={classes.header}>
-        <BackButton onClick={closeSettings}>Home</BackButton>
-      </header>
-      <h1 className={classes.title}>Settings</h1>
+      <FirstRunBack />
+      <h1 className={classes.title}>Me</h1>
       <SettingsSearch
         words={words}
         onChange={setWords}
@@ -209,6 +272,20 @@ function SettingsIndex() {
             </div>
           )}
 
+          <section
+            className={classes.card}
+            aria-label="Money"
+          >
+            <SectionLink
+              section="accounts"
+              summary={
+                accounts == null
+                  ? null
+                  : accountsSummary(accounts, accounts[0]?.currency ?? homeCurrency)
+              }
+            />
+          </section>
+
           <p
             className={classes.eyebrow}
             aria-hidden
@@ -266,7 +343,7 @@ function SettingsIndex() {
 
 /** A section's row on the index: its icon, name and what it's set to, opening its page */
 function SectionLink({ section, summary }: { section: SettingsSection; summary: string | null }) {
-  const address = `?settings=${section}`;
+  const address = sectionAddress(section);
   return (
     <a
       href={address}
@@ -308,11 +385,17 @@ const PARTS: Partial<Record<SettingsSection, [string, string][]>> = {
 };
 
 /**
- * A computer's Settings: the sections down the left with search, and Sign out and how fresh
- * the figures are at the foot; the open section beside them. While search is typed, what it
+ * A computer's Me: the sections down the left with search, and Sign out and how fresh the
+ * figures are at the foot; the open section beside them. While search is typed, what it
  * finds takes the sections' place, and the first one's section is shown with it marked.
  */
-function DesktopSettings({ section }: { section: SettingsSection }) {
+function DesktopSettings({
+  section,
+  accountId,
+}: {
+  section: SettingsSection;
+  accountId: string | null;
+}) {
   // The person's month (shared/period.ts)
   const month = useThisMonth();
   const [words, setWords] = useState('');
@@ -353,14 +436,16 @@ function DesktopSettings({ section }: { section: SettingsSection }) {
               desktop
             />
           ) : (
-            (['account', ...APP_SECTIONS, 'categories', 'data'] as const).map((s, i) => (
-              <NavLink
-                key={s}
-                section={s}
-                current={s === section}
-                gapBefore={i === 1 || i === 5}
-              />
-            ))
+            (['account', 'accounts', ...APP_SECTIONS, 'categories', 'data'] as const).map(
+              (s, i) => (
+                <NavLink
+                  key={s}
+                  section={s}
+                  current={s === section}
+                  gapBefore={i === 2 || i === 6}
+                />
+              ),
+            )
           )}
           <hr className={classes.navRule} />
           <button
@@ -374,18 +459,11 @@ function DesktopSettings({ section }: { section: SettingsSection }) {
         </nav>
       </aside>
       <div className={classes.pane}>
-        <button
-          type="button"
-          className={classes.close}
-          aria-label="Close settings"
-          onClick={closeSettings}
+        <FirstRunBack />
+        <div
+          className={classes.paneBody}
+          data-section={section}
         >
-          <span className={classes.closeIcon}>
-            <CloseIcon size={18} />
-          </span>
-          <span className={classes.closeKey}>Esc</span>
-        </button>
-        <div className={classes.paneBody}>
           {first != null ? (
             <PreviewedSetting.Provider value={first.key}>
               <SectionContent
@@ -395,8 +473,10 @@ function DesktopSettings({ section }: { section: SettingsSection }) {
             </PreviewedSetting.Provider>
           ) : (
             <SectionContent
-              key={window.location.search}
+              // Accounts keeps its list as the account beside it changes
+              key={section === 'accounts' ? 'accounts' : window.location.search}
               section={section}
+              accountId={accountId}
             />
           )}
         </div>
@@ -416,7 +496,7 @@ function NavLink({
   current: boolean;
   gapBefore: boolean;
 }) {
-  const address = section === 'account' ? '?settings' : `?settings=${section}`;
+  const address = section === 'account' ? '?settings' : sectionAddress(section);
   const parts = current ? PARTS[section] : undefined;
   return (
     <>
@@ -477,8 +557,8 @@ function SectionParts({ name, parts }: { name: string; parts: [string, string][]
 }
 
 /**
- * A section's heading: on phones and tablets with Settings to go back to, on a computer
- * alone (Settings' Close is beside it). `actions` sit at the right.
+ * A section's heading: on phones and tablets with Me to go back to, on a computer alone.
+ * `actions` sit at the right.
  */
 export function SectionHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   const isDesktop = useIsDesktop();
@@ -486,7 +566,7 @@ export function SectionHeader({ title, actions }: { title: string; actions?: Rea
     <>
       {!isDesktop && (
         <header className={classes.header}>
-          <BackButton onClick={() => goUp('?settings')}>Settings</BackButton>
+          <BackButton onClick={() => goUp('?settings')}>Me</BackButton>
           {actions != null && <span className={classes.headerActions}>{actions}</span>}
         </header>
       )}

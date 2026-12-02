@@ -169,7 +169,7 @@ function goOffline(server: FakeServer) {
 describe('a phone’s Home at a glance', () => {
   test('the month so far, today against the median, the week’s biggest and the last 7 days', async () => {
     on('2026-11-20');
-    renderApp(aMonthUnderWay(), '/', { size: 'phone' });
+    renderApp(aMonthUnderWay(), '/?overview', { size: 'phone' });
 
     const spent = await spentSoFar();
     await waitFor(() => expect(text(spent)).toBe('Spent so far RM 668.50'));
@@ -237,7 +237,7 @@ describe('a phone’s Home at a glance', () => {
     seed(server, '2026-10-20', 10_000, { payee: 'Before' });
     seed(server, '2026-10-26', 1_000, { payee: 'Warung' });
     seed(server, '2026-11-20', 500, { payee: 'Kopi' });
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const spent = await spentSoFar();
     await waitFor(() => expect(text(spent)).toBe('Spent so far RM 15.00'));
     expect(spent.getAttribute('href')).toBe('?activity&kind=expense&from=2026-10-25&to=2026-11-20');
@@ -256,7 +256,7 @@ describe('a phone’s Home at a glance', () => {
     const server = aServer();
     seed(server, '2026-11-29', 20_000, { payee: 'Last Sunday' });
     seed(server, '2026-11-30', 8_000, { payee: 'Pasar' });
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     await waitFor(async () => expect(text(await spentSoFar())).toBe('Spent so far RM 0.00'));
     expect(text(await todayRow())).toBe('Today RM 0.00 · at median');
     const big = await biggest();
@@ -284,7 +284,7 @@ describe('a phone’s Home at a glance', () => {
       categoryId: SALARY,
       payee: 'Acme',
     });
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const big = await biggest();
     await waitFor(() => expect(text(big)).toBe('Biggest spend this week Nothing spent this week'));
     expect(within(big).queryByRole('button')).toBeNull();
@@ -321,7 +321,7 @@ describe('a phone’s Home at a glance', () => {
   test('an expense made offline moves every figure together, and stays once sent', async () => {
     on('2026-11-20');
     const server = aMonthUnderWay();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     await waitFor(async () => expect(text(await spentSoFar())).toBe('Spent so far RM 668.50'));
     await waitFor(async () => expect(text(await biggest())).toContain('RM 185.00'));
 
@@ -345,13 +345,13 @@ describe('a phone’s Home at a glance', () => {
   test('offline without the week on this device, it never claims a zero or a biggest', async () => {
     on('2026-11-20');
     const server = aMonthUnderWay();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     await waitFor(async () => expect(text(await spentSoFar())).toBe('Spent so far RM 668.50'));
     // Opened again offline, before any history was downloaded
     server.health = 'unreachable';
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     onTestFinished(() => onLine.mockRestore());
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     const big = await biggest();
     await waitFor(() =>
       expect(text(big)).toBe("Biggest spend this week These days aren't on this device yet"),
@@ -369,7 +369,7 @@ describe('a phone’s Home at a glance', () => {
     seed(server, '2026-09-28', 2_000, { payee: 'Kedai' });
     seed(server, '2026-09-30', 500, { payee: 'Kopi' });
     // Opened online, and the history downloaded to the device
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     await screen.findByRole('navigation', { name: 'Main' });
     const { syncHistory } = await import('../../ledger/ledger');
     await act(() => syncHistory());
@@ -398,7 +398,7 @@ describe('a phone’s Home at a glance', () => {
     on('2026-11-20');
     const server = aMonthUnderWay();
     const accounts = holdNext(server, 'GET', '/api/accounts');
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     await new Promise((r) => setTimeout(r, 500));
     expect(screen.queryByText(/another account/)).toBeNull();
     accounts.release();

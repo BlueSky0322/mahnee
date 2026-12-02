@@ -338,17 +338,8 @@ describe('budgets on Plan', () => {
   );
 });
 
-/** Out of Settings from Categories, then to Plan, which has budgets */
+/** From Categories in Me to Plan, which has budgets, a place away */
 async function categoriesToPlan() {
-  const user = userEvent.setup();
-  // A computer's Settings closes at once; a phone goes up to Settings, then Home
-  const close = screen.queryByRole('button', { name: 'Close settings' });
-  if (close != null) await user.click(close);
-  else {
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(await screen.findByRole('button', { name: 'Home' }));
-  }
-  // Budgets are on Plan
   await goToPlace('Plan');
 }
 

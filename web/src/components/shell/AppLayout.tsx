@@ -17,13 +17,13 @@ import TabBar from './TabBar';
 import UpdateNotice from './UpdateNotice';
 
 // The page, with the places around it and what floats over it: being offline or signed
-// out, and a new version to reload into. Home, Activity, Plan, Accounts and an account's
+// out, and a new version to reload into. Activity, Overview, Plan, Accounts and an account's
 // page have the places: a tab bar under phones' and tablets' pages, a sidebar beside a
 // computer's. Settings and Import cover them, and so does the first run, before there's an
 // account, and a category's own page under Plan on a phone or tablet. Add (New entry, or N)
 // opens a new entry, on the account whose page is open; it can't be used while every
 // account is archived. How fresh the figures are shows in the sidebar, and on a phone's or
-// tablet's pages other than Home (which has its own) whenever something is wrong, so
+// tablet's pages other than Overview (which has its own) whenever something is wrong, so
 // changes waiting are never out of sight; its problems are announced once, from here.
 export default function AppLayout({ route, children }: { route: Route; children: ReactNode }) {
   const isDesktop = useIsDesktop();
@@ -56,10 +56,11 @@ export default function AppLayout({ route, children }: { route: Route; children:
     ((route.view === 'activity' && route.select) ||
       (route.view === 'plan' && route.half === 'budgets' && route.category != null));
   const shell = !shown ? undefined : isDesktop ? 'sidebar' : ownPage ? undefined : 'tabs';
-  // Home's open month, this one elsewhere: the person's (shared/period.ts)
+  // Overview's open month, this one elsewhere: the person's (shared/period.ts)
   const { current } = useMonths();
-  const homeMonth = route.view === 'home' ? route.month : null;
-  const month = homeMonth != null && homeMonth < current.month ? homeMonth : current.month;
+  const overviewMonth = route.view === 'overview' ? route.month : null;
+  const month =
+    overviewMonth != null && overviewMonth < current.month ? overviewMonth : current.month;
   // Months kept for the old days go when the day the month starts on changes
   useForgetMonthsWhenTheStartChanges();
   // Each page opens at the top, or where it was left when the person comes back to it
@@ -79,7 +80,7 @@ export default function AppLayout({ route, children }: { route: Route; children:
           />
         )}
         <main className={classes.main}>
-          {shell === 'tabs' && place !== 'home' && (
+          {shell === 'tabs' && place !== 'overview' && (
             <div className={classes.freshness}>
               <Freshness
                 month={month}
@@ -115,7 +116,7 @@ export default function AppLayout({ route, children }: { route: Route; children:
  */
 function pageOf(route: Route, isDesktop: boolean): string {
   switch (route.view) {
-    case 'home':
+    case 'overview':
     case 'activity':
     case 'accounts':
     case 'import':

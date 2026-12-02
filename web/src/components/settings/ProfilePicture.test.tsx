@@ -7,8 +7,8 @@ import type { FakeServer } from '../../testing/app';
 import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
 
 // The profile picture (My account): the round initial, or a picture in its place, drawn
-// the same size and shape wherever the initial is (My account, Settings' profile card, the
-// sidebar, Home's header). It's the Google picture when the sign-in brings one, else the
+// the same size and shape wherever the initial is (My account, Me's profile card, and Me in
+// the tab bar and sidebar). It's the Google picture when the sign-in brings one, else the
 // initial; tapping it in My account lets the person choose a photo (cropped to a square
 // and made small on the device), go back to the Google picture, or to the initial.
 
@@ -108,14 +108,15 @@ describe('the profile picture', () => {
   test('shows the Google picture in place of every initial, at the same size', async () => {
     const server = withWallet();
     server.me = { ...server.me, picture: { source: 'google', version: 5 }, googlePicture: true };
-    renderApp(server, '/');
-    // The sidebar's, inside the circle the initial was drawn in
-    const sidebar = await screen.findByRole('link', { name: /^Settings: you/ });
-    const shown = within(sidebar).getByRole('img', { hidden: true });
+    renderApp(server, '/?overview');
+    // Me's in the sidebar, inside the circle the initial was drawn in
+    const places = await screen.findByRole('navigation', { name: 'Main' });
+    const me = within(places).getByRole('link', { name: 'Me' });
+    const shown = await within(me).findByRole('img', { hidden: true });
     expect(shown.getAttribute('src')).toBe('/api/me/picture?v=google-5');
     expect(shown.parentElement?.textContent).toBe('');
     // And My account's
-    await userEvent.setup().click(sidebar);
+    await userEvent.setup().click(me);
     const mine = await screen.findByRole('img', { name: 'Your picture' });
     expect(mine.getAttribute('src')).toBe('/api/me/picture?v=google-5');
   });
@@ -244,15 +245,12 @@ describe('the profile picture', () => {
     expect(server.me.picture).toEqual({ source: 'upload', version: 9 });
   });
 
-  test("shows on Home's header on a phone, and Settings' profile card", async () => {
+  test("shows on Me's profile card on a phone", async () => {
     const server = withWallet();
     server.me = { ...server.me, picture: { source: 'upload', version: 9 } };
-    renderApp(server, '/', { size: 'phone' });
-    const you = await screen.findByRole('link', { name: 'You and settings' });
-    expect(within(you).getByRole('img', { hidden: true }).getAttribute('src')).toBe(
-      '/api/me/picture?v=upload-9',
-    );
-    await userEvent.setup().click(you);
+    renderApp(server, '/?overview', { size: 'phone' });
+    const places = await screen.findByRole('navigation', { name: 'Main' });
+    await userEvent.setup().click(within(places).getByRole('link', { name: 'Me' }));
     const card = await screen.findByRole('link', { name: /^Ryan ryan@example\.com/ });
     expect(within(card).getByRole('img', { hidden: true }).getAttribute('src')).toBe(
       '/api/me/picture?v=upload-9',

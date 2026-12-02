@@ -34,7 +34,7 @@ export type OpenEntry = { transaction: Transaction };
 // apart (owner decision D10). A transfer moves money from one account to another of the
 // person's own, with no category; turned into one, it goes to the first other account
 // until another is picked. Repeat, under More, sets it up to repeat monthly or weekly
-// from its day (shown on Home when due; see components/home/DueItems.tsx). Delete has Undo.
+// from its day (shown on Overview when due; see components/home/DueItems.tsx). Delete has Undo.
 export default function EntrySheet({
   open,
   onClose,

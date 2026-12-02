@@ -70,10 +70,10 @@ export function phoneLine(r: Recurring, accounts: readonly Account[]) {
   return `${whenText(r, false)} · ${detail}`;
 }
 
-/** Whether it waits for Log it or Skip on Home, its day passed */
+/** Whether it waits for Log it or Skip on Overview, its day passed */
 export const waiting = (r: Recurring, today: string) => r.askFirst === true && r.nextDue <= today;
 
-/** "Next Dec 1", or "Was due Nov 1" for one waiting on Home */
+/** "Next Dec 1", or "Was due Nov 1" for one waiting on Overview */
 export const nextText = (r: Recurring, today: string) =>
   `${waiting(r, today) ? 'Was due' : 'Next'} ${shortDate(r.nextDue)}`;
 

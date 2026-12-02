@@ -1,13 +1,14 @@
-import { AccountsIcon, ActivityIcon, HomeIcon, PlanIcon, PlusIcon } from '../ui/icons';
+import { ActivityIcon, OverviewIcon, PlanIcon, PlusIcon } from '../ui/icons';
 import { useEffect } from 'react';
 import { useBottomBar } from '../../utils/bottom-bars';
 import type { Place } from '../../hooks/useRoute';
+import MeIcon from './MeIcon';
 import { PLACES, goToPlace, hrefOf } from './places';
 import classes from './TabBar.module.css';
 
-const ICONS = { home: HomeIcon, activity: ActivityIcon, plan: PlanIcon, accounts: AccountsIcon };
+const ICONS = { activity: ActivityIcon, overview: OverviewIcon, plan: PlanIcon, me: MeIcon };
 
-// The phone's and tablet's places, fixed at the bottom: Home, Activity, Add, Plan and
+// The phone's and tablet's places, fixed at the bottom: Activity, Overview, Add, Plan and
 // Accounts, the open one marked. Add opens a new entry; it waits for the accounts, and
 // can't be used while every account is archived. While it shows, --tabbar-h is its height,
 // so the page and what floats over it keep clear of it.

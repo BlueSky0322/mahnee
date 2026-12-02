@@ -206,8 +206,8 @@ describe('Activity on a smaller laptop', () => {
     await user.click(ask.getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const places = within(screen.getByRole('navigation', { name: 'Main' }));
-    await user.click(places.getByRole('link', { name: 'Home' }));
-    await waitFor(() => expect(window.location.search).toBe(''));
+    await user.click(places.getByRole('link', { name: 'Overview' }));
+    await waitFor(() => expect(window.location.search).toBe('?overview'));
     expect(screen.queryByRole('dialog', { name: 'Save your changes?' })).toBeNull();
     expect(sentChanges()).toEqual([]);
   });

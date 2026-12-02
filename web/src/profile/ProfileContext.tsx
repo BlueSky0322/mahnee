@@ -65,7 +65,6 @@ import {
   type Settings,
   type ThemeSetting,
 } from '@shared/api';
-import { rememberStartScreen } from '../hooks/useRoute';
 import { letGoHere, releaseForOthers } from '../reminders/push-device';
 import { showAccent, showExpenseColour } from '../theme/appearance';
 import { showError } from '../utils/notify';
@@ -675,14 +674,6 @@ export function ProfileProvider({
   useEffect(() => {
     if (profile != null) apply(profile);
   }, [profile, apply]);
-
-  // The page a fresh start opens on is kept for this account, and a start that opened on
-  // someone else's choice (or none yet) goes to theirs
-  const email = profile?.email ?? null;
-  const startScreen = profile?.settings.startScreen ?? null;
-  useEffect(() => {
-    if (email != null && startScreen != null) rememberStartScreen(email, startScreen);
-  }, [email, startScreen]);
 
   // Each change shows straight away. The server's reply only replaces what's on screen
   // if no newer change has been made since, so quick changes never jump back.

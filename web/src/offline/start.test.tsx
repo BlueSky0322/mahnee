@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { get, set } from 'idb-keyval';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -149,10 +149,9 @@ describe('starting with the server out of reach', () => {
     const done = openedFromDevice();
     try {
       await reloadApp(server, '/?accounts');
-      const settings = await screen.findByRole('link', {
-        name: 'Settings: you, categories, import and export',
-      });
-      expect(within(settings).getByText(RYAN)).toBeTruthy();
+      // Me's mark in the sidebar is the profile's initial
+      const places = await screen.findByRole('navigation', { name: 'Main' });
+      expect(within(places).getByRole('link', { name: 'Me' }).textContent).toBe('RMe');
       expect(await screen.findByRole('link', { name: /^Wallet, Cash, 100\.00$/ })).toBeTruthy();
       expect(await screen.findByText(/^From this device, .* old$/)).toBeTruthy();
       expect(screen.queryByText('Up to date')).toBeNull();
@@ -308,8 +307,12 @@ describe('starting once Access asks to sign in again', () => {
     const done = openedSignedOut();
     const sentTo = watchLeaving();
     try {
-      renderApp(server, '/?page=accounts');
-      expect(await screen.findByText(RYAN)).toBeTruthy();
+      renderApp(server, '/?plan=scheduled');
+      // The kept profile: Me's mark in the sidebar is its initial
+      const places = await screen.findByRole('navigation', { name: 'Main' });
+      await waitFor(() =>
+        expect(within(places).getByRole('link', { name: 'Me' }).textContent).toBe('KMe'),
+      );
       expect(
         await screen.findByText('Signed out. Sign in again to see what has changed.'),
       ).toBeTruthy();
@@ -317,7 +320,7 @@ describe('starting once Access asks to sign in again', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
       // Marked, so the service worker lets Access answer rather than opening its copy
-      expect(sentTo).toEqual([`/?page=accounts&${SIGN_IN_PARAM}=`]);
+      expect(sentTo).toEqual([`/?plan=scheduled&${SIGN_IN_PARAM}=`]);
     } finally {
       done();
     }
@@ -340,7 +343,7 @@ describe('starting once Access asks to sign in again', () => {
     const done = openedSignedOut();
     const sentTo = watchLeaving();
     try {
-      renderApp(server);
+      renderApp(server, '/');
       expect(await screen.findByText("You're signed out")).toBeTruthy();
       expect(screen.queryByText("Couldn't reach Mahnee")).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -359,7 +362,10 @@ describe('starting once Access asks to sign in again', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     try {
       renderApp(server, '/?accounts');
-      expect(await screen.findByText(RYAN)).toBeTruthy();
+      const places = await screen.findByRole('navigation', { name: 'Main' });
+      await waitFor(() =>
+        expect(within(places).getByRole('link', { name: 'Me' }).textContent).toBe('KMe'),
+      );
       expect(await screen.findByText(OFFLINE_NOTICE.desktop)).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     } finally {

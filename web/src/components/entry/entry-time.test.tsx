@@ -85,7 +85,7 @@ function seed(
 describe.each(SIZES)('Add (%s)', (size) => {
   test('off: no time is asked for, and the entry has none', async () => {
     const server = withWallet(false);
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();
@@ -101,7 +101,7 @@ describe.each(SIZES)('Add (%s)', (size) => {
 
   test('on: the day says the time now, and the entry is saved with it', async () => {
     const server = withWallet(true);
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();
@@ -116,7 +116,7 @@ describe.each(SIZES)('Add (%s)', (size) => {
 
   test('on: another day keeps the time of day shown', async () => {
     const server = withWallet(true);
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();
@@ -130,7 +130,7 @@ describe.each(SIZES)('Add (%s)', (size) => {
 
   test('on: the time can be changed, and is saved as changed', async () => {
     const server = withWallet(true);
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = userEvent.setup();
     await user.click(await addButton());
     const form = await addForm();

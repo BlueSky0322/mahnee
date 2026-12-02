@@ -32,7 +32,7 @@ const places = () => screen.findByRole('navigation', { name: 'Main' });
 
 describe('N', () => {
   test('opens a new entry', async () => {
-    renderApp(withWallet(), '/');
+    renderApp(withWallet(), '/?overview');
     await places();
     await userEvent.setup().keyboard('n');
     expect(within(await screen.findByRole('dialog')).getByLabelText('Amount')).toBeTruthy();
@@ -49,7 +49,7 @@ describe('N', () => {
   });
 
   test('with Ctrl or Cmd held, is left to the browser', async () => {
-    renderApp(withWallet(), '/');
+    renderApp(withWallet(), '/?overview');
     await places();
     const user = userEvent.setup();
     await user.keyboard('{Control>}n{/Control}');
@@ -58,18 +58,17 @@ describe('N', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  test('does nothing on Settings or Import, reached once the places show', async () => {
-    renderApp(withWallet(), '/');
+  test('works on Me, a place, and does nothing on Import, which covers the places', async () => {
+    renderApp(withWallet(), '/?overview');
     const user = userEvent.setup();
     // The keys are known to work here first
     await places();
-    await user.click(
-      screen.getByRole('link', { name: 'Settings: you, categories, import and export' }),
-    );
+    await user.click(within(await places()).getByRole('link', { name: 'Me' }));
     await pageTitle('My account');
     await user.keyboard('n');
-    await settle();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Amount')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(screen.getByRole('link', { name: 'Import and export' }));
     await user.upload(
       await screen.findByLabelText('Import a file'),
@@ -87,7 +86,7 @@ describe('N', () => {
   });
 
   test('does nothing before there is an account to add to', async () => {
-    renderApp(fakeServer(), '/');
+    renderApp(fakeServer(), '/?overview');
     await screen.findByText('Where do you keep your money?');
     await userEvent.setup().keyboard('n');
     await settle();
@@ -131,25 +130,24 @@ describe('/', () => {
 });
 
 describe('Esc', () => {
-  test('closes Settings, back to the page it was opened over', async () => {
-    renderApp(withWallet(), '/?plan');
-    const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('link', { name: 'Settings: you, categories, import and export' }),
-    );
-    await pageTitle('My account');
-    await user.keyboard('{Escape}');
-    expect(await pageTitle('Plan')).toBeTruthy();
-    expect(window.location.search).toBe('?plan');
-  });
-
-  // A section is a pane of one Settings on a computer: Esc closes Settings from any
-  test('on a section of Settings, closes Settings', async () => {
+  // Me is a place like the others: Esc on a computer leaves it where it is
+  test('on Me on a computer, leaves it open', async () => {
     renderApp(withWallet(), '/?settings=categories');
     await pageTitle('Categories');
     await userEvent.setup().keyboard('{Escape}');
-    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeTruthy();
-    expect(window.location.search).toBe('');
+    await settle();
+    expect(window.location.search).toBe('?settings=categories');
+    expect(screen.getByRole('heading', { name: 'Categories', level: 1 })).toBeTruthy();
+  });
+
+  test("on a phone, goes up from Me's section to Me", async () => {
+    renderApp(withWallet(), '/?settings', { size: 'phone' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: /^Categories / }));
+    await pageTitle('Categories');
+    await user.keyboard('{Escape}');
+    expect(await pageTitle('Me')).toBeTruthy();
+    expect(window.location.search).toBe('?settings');
   });
 
   test('with a dialog open, closes only the dialog', async () => {
@@ -200,7 +198,7 @@ describe('Esc', () => {
 
 describe('with a dialog open, out of any field', () => {
   test('N and / do nothing: the dialog has the keys', async () => {
-    renderApp(withWallet(), '/');
+    renderApp(withWallet(), '/?overview');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'New entry' }));
     const sheet = await screen.findByRole('dialog');
@@ -211,7 +209,7 @@ describe('with a dialog open, out of any field', () => {
     await user.keyboard('/');
     await user.keyboard('n');
     await settle();
-    expect(window.location.search).toBe('');
+    expect(window.location.search).toBe('?overview');
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(within(sheet).getByLabelText('Amount')).toHaveProperty('value', '');
   });
@@ -245,7 +243,7 @@ describe('what counts as typing', () => {
     ["one of the app's pickers", '<button type="button" role="combobox">One</button>'],
     ['editable text', '<div contenteditable="true" tabindex="0"></div>'],
   ])('in %s, N is left to it', async (_what, html) => {
-    renderApp(withWallet(), '/');
+    renderApp(withWallet(), '/?overview');
     await places();
     const remove = focusOn(make(html));
     await userEvent.setup().keyboard('n');
@@ -259,7 +257,7 @@ describe('what counts as typing', () => {
     ['a choice of several', '<input type="radio" name="way">'],
     ['a button', '<button type="button">Go</button>'],
   ])('on %s, N still opens a new entry', async (_what, html) => {
-    renderApp(withWallet(), '/');
+    renderApp(withWallet(), '/?overview');
     await places();
     const remove = focusOn(make(html));
     await userEvent.setup().keyboard('n');

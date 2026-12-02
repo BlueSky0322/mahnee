@@ -59,7 +59,7 @@ describe('the app', () => {
     const server = fakeServer();
     server.me.settings.accent = 'rust';
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ theme: 'light', accent: 'plum' }));
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     expect(linked()).toEqual(installFiles('plum'));
     await waitFor(() => expect(linked()).toEqual(installFiles('rust')));
   });

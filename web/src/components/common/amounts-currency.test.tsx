@@ -178,7 +178,7 @@ describe("Home's glance (phone)", () => {
   test('one typed in another currency shows it as typed, then the main amount', async () => {
     const server = withEntries();
     server.me.settings.homeDensity = 'essentials';
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const recent = within(await screen.findByRole('region', { name: 'Recent activity' }));
     const row = within(await recent.findByRole('button', { name: /Night market/ }));
     expect(row.getByText('−THB 500.00')).toBeTruthy();

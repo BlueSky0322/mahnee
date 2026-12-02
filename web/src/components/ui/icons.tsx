@@ -28,9 +28,8 @@ const icon = (paths: ReactNode, strokeWidth = 1.8, ends: 'round' | 'butt' = 'rou
 };
 
 // The places
-export const HomeIcon = icon(
-  <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />,
-);
+/** Overview: a gauge, the month at a glance */
+export const OverviewIcon = icon(<path d="M4 17a8 8 0 1 1 16 0M12 17l3.5-4.5M3 20h18" />);
 export const ActivityIcon = icon(
   <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
 );

@@ -10,7 +10,7 @@ import PageLink from './PageLink';
 
 const BAR_STATE = { onTrack: 'on-track', faster: 'faster', over: 'over' } as const;
 
-// Home's budgets: each one with what's left, a bar with a marker for how much of the month
+// Overview's budgets: each one with what's left, a bar with a marker for how much of the month
 // has gone (none once it's over), and how its spending goes against the month. Plan holds
 // the rest. With none set, it says so and offers to set one, unless Getting started does.
 export default function HomeBudgets({

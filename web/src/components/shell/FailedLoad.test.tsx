@@ -57,7 +57,7 @@ describe('the accounts failing to load the first time', () => {
       });
       server.pathsDown.add('/api/accounts');
       controlTimers();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       // Home says so, with the places around it
       expect(await screen.findByText("Couldn't load your accounts.")).toBeTruthy();
       await screen.findByRole('navigation', { name: 'Main' });
@@ -70,7 +70,7 @@ describe('the accounts failing to load the first time', () => {
       await moveOn(5000);
       // Still there, saying the same, and not loading again
       const places = screen.getByRole('navigation', { name: 'Main' });
-      expect(within(places).getByRole('link', { name: 'Accounts' })).toBeTruthy();
+      expect(within(places).getByRole('link', { name: 'Me' })).toBeTruthy();
       expect(screen.getByText("Couldn't load your accounts.")).toBeTruthy();
       expect(screen.queryByLabelText('Loading your accounts')).toBeNull();
       expect(dropped.times).toBe(0);

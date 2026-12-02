@@ -1,7 +1,7 @@
 import type { DayTotal } from '@shared/api';
 import { periodDays } from '@shared/period';
 
-// Home's "Day by day" calendar: each day of the period with what was spent on it, against
+// Overview's "Day by day" calendar: each day of the period with what was spent on it, against
 // the median daily spend so far. That is the median of each day's spending from the
 // period's first day to today, a day with nothing spent counting as 0; with an even count
 // it's the mean of the two middle days, in whole cents rounded half up. A day so far above

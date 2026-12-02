@@ -3,7 +3,7 @@ import { DEFAULT_CURRENCY } from '@shared/ledger';
 import { fromDateInput } from '../../utils/date-input';
 import { formatMoney } from '../../utils/money';
 
-// How repeating items are said on Home: "Due: Rent RM 1,200.00 from Maybank"
+// How repeating items are said on Overview: "Due: Rent RM 1,200.00 from Maybank"
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 

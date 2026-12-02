@@ -1136,7 +1136,7 @@ describe("Plan's other half: Scheduled", () => {
       await waitFor(() => expect(window.location.search).toBe('?plan'));
       expect(await screen.findByRole('region', { name: 'Income' })).toBeTruthy();
       // The month-end total, kept from before on Home's hero: RM 7,999.50 now, plus Salary
-      await goToPlace('Home');
+      await goToPlace('Overview');
       const hero =
         size === 'phone'
           ? await screen.findByRole('region', { name: 'Expected at month end' })

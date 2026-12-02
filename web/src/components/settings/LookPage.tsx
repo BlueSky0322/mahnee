@@ -1,4 +1,4 @@
-import type { ExpenseColour, HomeDensity, StartScreen, ThemeSetting } from '@shared/api';
+import type { ExpenseColour, HomeDensity, ThemeSetting } from '@shared/api';
 import { ACCENTS } from '@shared/api';
 import { ACCENT_NAMES, ACCENT_RAMPS, ACCENT_SHADE } from '@shared/accents';
 import { useIsDesktop } from '../../hooks/useBreakpoints';
@@ -10,9 +10,9 @@ import { Choice, SettingRow, SettingsLoading } from './setting-parts';
 import classes from './Settings.module.css';
 
 // Look and start (R-Set-Look, R-Desk-Set-Look): the theme, the accent buttons and links
-// are drawn in, whether spending is in ink or red, how much Home shows (owner decision
-// D13) and which page a fresh start opens on (D15). Each is saved to the account at once
-// and shown straight away, and put back, with a message, if it can't be saved.
+// are drawn in, whether spending is in ink or red, and how much Overview shows (owner
+// decision D13). The app always opens on Activity. Each is saved to the account at once and
+// shown straight away, and put back, with a message, if it can't be saved.
 export default function LookPage() {
   const { profile, rememberSettings } = useProfile();
   const isDesktop = useIsDesktop();
@@ -95,37 +95,19 @@ export default function LookPage() {
           </SettingRow>
           <SettingRow
             settingKey="homeShows"
-            name="Home shows"
+            name="Overview shows"
             line="Month end only, or everything"
             isNew
             found={found}
           >
             <Choice<HomeDensity>
-              label={named('Home shows', 'Home density')}
+              label={named('Overview shows', 'Overview density')}
               value={settings.homeDensity}
               options={[
                 { value: 'essentials', label: 'Essentials' },
                 { value: 'everything', label: 'Everything' },
               ]}
               onChange={(homeDensity) => rememberSettings({ homeDensity })}
-            />
-          </SettingRow>
-          <SettingRow
-            settingKey="start"
-            name="Open the app on"
-            line="Where you land each time"
-            isNew
-            found={found}
-          >
-            <Choice<StartScreen>
-              label={named('Open the app on', 'Start screen')}
-              value={settings.startScreen}
-              options={[
-                { value: 'home', label: 'Home' },
-                { value: 'activity', label: 'Activity' },
-                { value: 'plan', label: 'Plan' },
-              ]}
-              onChange={(startScreen) => rememberSettings({ startScreen })}
             />
           </SettingRow>
         </section>

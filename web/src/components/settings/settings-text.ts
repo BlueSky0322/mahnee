@@ -4,9 +4,9 @@ import type {
   Profile,
   ProfilePatch,
   Settings,
-  StartScreen,
   ThemeSetting,
 } from '@shared/api';
+import { ACCENT_NAMES } from '@shared/accents';
 import { currencySign } from '../../utils/currencies';
 import { clockText } from '../../utils/date-input';
 import { SETTINGS_INDEX, SETTING_OF_FIELD } from './settings-search';
@@ -48,16 +48,9 @@ const THEME_NAMES: Record<ThemeSetting, string> = {
   dark: 'Dark',
 };
 
-/** The page the app opens on, as Look and start names it */
-export const START_NAMES: Record<StartScreen, string> = {
-  home: 'Home',
-  activity: 'Activity',
-  plan: 'Plan',
-};
-
-/** "Match phone · opens on Home" */
+/** "Match phone · Cobalt" */
 export const lookSummary = (settings: Settings) =>
-  `${THEME_NAMES[settings.theme]} · opens on ${START_NAMES[settings.startScreen]}`;
+  `${THEME_NAMES[settings.theme]} · ${ACCENT_NAMES[settings.accent]}`;
 
 /** A time on the person's clock (21:00) as the app shows it: "9:00 PM" */
 export { clockText };
@@ -146,13 +139,11 @@ export function settingValue(
           : 'Match phone'
         : THEME_NAMES[settings.theme];
     case 'accent':
-      return settings.accent[0].toUpperCase() + settings.accent.slice(1);
+      return ACCENT_NAMES[settings.accent];
     case 'expenseColour':
       return settings.expenseColour === 'ink' ? 'Expenses in ink' : 'Expenses in red';
     case 'homeShows':
       return settings.homeDensity === 'everything' ? 'Everything' : 'Essentials';
-    case 'start':
-      return START_NAMES[settings.startScreen];
     case 'carryOver':
       return on(settings.carryOverDefault);
     case 'dailyReminder':

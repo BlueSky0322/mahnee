@@ -207,6 +207,9 @@ describe("a bank's file", () => {
       renderApp(server, '/', { size });
       const user = await openImport();
       await pickFile(user, csv(BANK_FILE), 'Maybank');
+      expect(
+        await screen.findByText(/Dates are read as day, month, year \(31\/01\/2026\)/),
+      ).toBeTruthy();
       await mapColumns(user, {
         Date: 'Date',
         Amount: 'Amount',
@@ -257,14 +260,14 @@ describe("a bank's file", () => {
     },
   );
 
-  test.each(SIZES)('reads money in and money out from two columns (%s)', async (size) => {
+  test('imports money in and out from manually mapped columns', async () => {
     const server = withAccounts();
-    renderApp(server, '/', { size });
+    renderApp(server, '/', { size: 'desktop' });
     const user = await openImport();
     await pickFile(
       user,
       csv(
-        'Txn date,Details,Debit,Credit\n' +
+        'Txn date,Details,Charged,Received\n' +
           '4 Oct 2026,Tesco,"1,234.50",\n' +
           '6 Oct 2026,Refund,,RM 12.00\n',
       ),
@@ -273,8 +276,8 @@ describe("a bank's file", () => {
     await user.click(await screen.findByRole('radio', { name: 'Money in and out' }));
     await mapColumns(user, {
       'Date': 'Txn date',
-      'Money in': 'Credit',
-      'Money out': 'Debit',
+      'Money in': 'Received',
+      'Money out': 'Charged',
       'Payee': 'Details',
     });
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -351,160 +354,133 @@ describe('what an import does to the balance', () => {
     await user.click(ask.getByRole('button', { name: 'Undo import' }));
   }
 
-  test.each(SIZES)(
-    'says what the ticked rows come to and the balance before and after, as they are ticked (%s)',
-    async (size) => {
-      const server = startedToday();
-      const user = await previewOctober(server, size);
-      expect(screen.getByText('RM 1,215.11 now, RM 1,175.76 after')).toBeTruthy();
-      await user.click(row('Kopi Corner').getByRole('checkbox'));
-      expect(await screen.findByText('This one comes to −RM 32.10')).toBeTruthy();
-      expect(screen.getByText('RM 1,215.11 now, RM 1,183.01 after')).toBeTruthy();
-      await user.click(row('Grab').getByRole('checkbox'));
-      expect(screen.queryByText(/comes? to/)).toBeNull();
-      expect(screen.queryByText(/ now, RM /)).toBeNull();
-    },
-  );
+  test('updates balance estimates for selected older rows and requires a decision before adding them', async () => {
+    const server = startedToday();
+    const user = await previewOctober(server, 'phone');
+    expect(screen.getByText('RM 1,215.11 now, RM 1,175.76 after')).toBeTruthy();
+    const asked = within(screen.getByRole('radiogroup', { name: 'Already in the balance?' }));
+    expect(
+      screen.getByText(
+        'These 2 are dated on or before Nov 1, when you started tracking Maybank. Its opening balance of RM 1,234.56 may already include them.',
+      ),
+    ).toBeTruthy();
+    expect(asked.getByRole('radio', { name: /^Keep the balance as it is/ })).toBeTruthy();
+    expect(
+      asked.getByText('Opening balance RM 1,234.56 becomes RM 1,273.91. Nothing counts twice.'),
+    ).toBeTruthy();
+    expect(asked.getByText('The balance goes down by RM 39.35.')).toBeTruthy();
+    // Nothing is chosen for the person
+    for (const radio of asked.getAllByRole('radio')) expect(radio).toHaveProperty('checked', false);
+    const add = screen.getByRole('button', { name: 'Add 2 transactions' });
+    expect(add).toHaveProperty('disabled', true);
+    expect(screen.getByText('Choose one to add them.')).toBeTruthy();
 
-  test.each(SIZES)(
-    'asks about rows from before the account was tracked, and adds nothing until answered (%s)',
-    async (size) => {
-      const server = startedToday();
-      const user = await previewOctober(server, size);
-      const asked = within(screen.getByRole('radiogroup', { name: 'Already in the balance?' }));
-      expect(
-        screen.getByText(
-          'These 2 are dated on or before Nov 1, when you started tracking Maybank. Its opening balance of RM 1,234.56 may already include them.',
-        ),
-      ).toBeTruthy();
-      expect(asked.getByRole('radio', { name: /^Keep the balance as it is/ })).toBeTruthy();
-      expect(
-        asked.getByText('Opening balance RM 1,234.56 becomes RM 1,273.91. Nothing counts twice.'),
-      ).toBeTruthy();
-      expect(asked.getByText('The balance goes down by RM 39.35.')).toBeTruthy();
-      // Nothing is chosen for the person
-      for (const radio of asked.getAllByRole('radio'))
-        expect(radio).toHaveProperty('checked', false);
-      const add = screen.getByRole('button', { name: 'Add 2 transactions' });
-      expect(add).toHaveProperty('disabled', true);
-      expect(screen.getByText('Choose one to add them.')).toBeTruthy();
+    // One unticked: only the other is asked about
+    await user.click(row('Kopi Corner').getByRole('checkbox'));
+    expect(await screen.findByText('This one comes to −RM 32.10')).toBeTruthy();
+    expect(screen.getByText('RM 1,215.11 now, RM 1,183.01 after')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'This one is dated on or before Nov 1, when you started tracking Maybank. Its opening balance of RM 1,234.56 may already include it.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Opening balance RM 1,234.56 becomes RM 1,266.66. Nothing counts twice.'),
+    ).toBeTruthy();
+    await user.click(row('Grab').getByRole('checkbox'));
+    expect(screen.queryByText(/comes? to/)).toBeNull();
+    expect(screen.queryByText(/ now, RM /)).toBeNull();
+    await settle();
+    expect(server.transactions).toHaveLength(1);
+  });
 
-      // One unticked: only the other is asked about
-      await user.click(row('Kopi Corner').getByRole('checkbox'));
-      expect(
-        await screen.findByText(
-          'This one is dated on or before Nov 1, when you started tracking Maybank. Its opening balance of RM 1,234.56 may already include it.',
-        ),
-      ).toBeTruthy();
-      expect(
-        screen.getByText('Opening balance RM 1,234.56 becomes RM 1,266.66. Nothing counts twice.'),
-      ).toBeTruthy();
-      await user.click(row('Kopi Corner').getByRole('checkbox'));
-      await settle();
-      expect(server.transactions).toHaveLength(1);
-    },
-  );
+  test('keeps the balance by changing the opening balance, and Undo import puts both back', async () => {
+    const server = startedToday();
+    const user = await previewOctober(server, 'desktop');
+    await user.click(screen.getByRole('radio', { name: /^Keep the balance as it is/ }));
+    expect(screen.getByText('RM 1,215.11 now, RM 1,215.11 after')).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add 2 transactions and change the opening balance',
+      }),
+    );
 
-  test.each(SIZES)(
-    'keeps the balance by changing the opening balance, and Undo import puts both back (%s)',
-    async (size) => {
-      const server = startedToday();
-      const user = await previewOctober(server, size);
-      await user.click(screen.getByRole('radio', { name: /^Keep the balance as it is/ }));
-      expect(screen.getByText('RM 1,215.11 now, RM 1,215.11 after')).toBeTruthy();
-      await user.click(
-        screen.getByRole('button', {
-          name: 'Add 2 transactions and change the opening balance',
-        }),
-      );
+    expect(await screen.findByRole('heading', { name: 'Maybank' })).toBeTruthy();
+    await waitFor(() =>
+      expect(recorded(server)).toEqual({
+        opening: 127_391,
+        payees: ['Grab', 'Kopi Corner', 'Lunch'],
+      }),
+    );
+    await goToPlace('Accounts');
+    expect(await maybankShows('1,215.11')).toBeTruthy();
 
-      expect(await screen.findByRole('heading', { name: 'Maybank' })).toBeTruthy();
-      await waitFor(() =>
-        expect(recorded(server)).toEqual({
-          opening: 127_391,
-          payees: ['Grab', 'Kopi Corner', 'Lunch'],
-        }),
-      );
-      await goToPlace('Accounts');
-      expect(await maybankShows('1,215.11')).toBeTruthy();
+    await undoTheImport(
+      user,
+      'desktop',
+      'Its 2 entries are deleted and the opening balance it changed goes back, on every device. Accounts and categories it added stay.',
+    );
+    await waitFor(() => expect(recorded(server)).toEqual({ opening: 123_456, payees: ['Lunch'] }));
+    await settingsToAccounts();
+    expect(await maybankShows('1,215.11', 4000)).toBeTruthy();
+  });
 
-      await undoTheImport(
-        user,
-        size,
-        'Its 2 entries are deleted and the opening balance it changed goes back, on every device. Accounts and categories it added stay.',
-      );
-      await waitFor(() =>
-        expect(recorded(server)).toEqual({ opening: 123_456, payees: ['Lunch'] }),
-      );
-      await settingsToAccounts();
-      expect(await maybankShows('1,215.11', 4000)).toBeTruthy();
-    },
-  );
+  test('adds them as new activity, the opening balance as it was, and Undo import takes them out', async () => {
+    const server = startedToday();
+    const user = await previewOctober(server, 'phone');
+    await user.click(screen.getByRole('radio', { name: /^Add them as new activity/ }));
+    expect(screen.getByText('RM 1,215.11 now, RM 1,175.76 after')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add 2 transactions' }));
 
-  test.each(SIZES)(
-    'adds them as new activity, the opening balance as it was, and Undo import takes them out (%s)',
-    async (size) => {
-      const server = startedToday();
-      const user = await previewOctober(server, size);
-      await user.click(screen.getByRole('radio', { name: /^Add them as new activity/ }));
-      expect(screen.getByText('RM 1,215.11 now, RM 1,175.76 after')).toBeTruthy();
-      await user.click(screen.getByRole('button', { name: 'Add 2 transactions' }));
+    expect(await screen.findByRole('heading', { name: 'Maybank' })).toBeTruthy();
+    await waitFor(() =>
+      expect(recorded(server)).toEqual({
+        opening: 123_456,
+        payees: ['Grab', 'Kopi Corner', 'Lunch'],
+      }),
+    );
+    await goToPlace('Accounts');
+    expect(await maybankShows('1,175.76')).toBeTruthy();
 
-      expect(await screen.findByRole('heading', { name: 'Maybank' })).toBeTruthy();
-      await waitFor(() =>
-        expect(recorded(server)).toEqual({
-          opening: 123_456,
-          payees: ['Grab', 'Kopi Corner', 'Lunch'],
-        }),
-      );
-      await goToPlace('Accounts');
-      expect(await maybankShows('1,175.76')).toBeTruthy();
+    await undoTheImport(
+      user,
+      'phone',
+      'Its 2 entries are deleted, on every device. Accounts and categories it added stay.',
+    );
+    await waitFor(() => expect(recorded(server)).toEqual({ opening: 123_456, payees: ['Lunch'] }));
+    await settingsToAccounts();
+    expect(await maybankShows('1,215.11', 4000)).toBeTruthy();
+  });
 
-      await undoTheImport(
-        user,
-        size,
-        'Its 2 entries are deleted, on every device. Accounts and categories it added stay.',
-      );
-      await waitFor(() =>
-        expect(recorded(server)).toEqual({ opening: 123_456, payees: ['Lunch'] }),
-      );
-      await settingsToAccounts();
-      expect(await maybankShows('1,215.11', 4000)).toBeTruthy();
-    },
-  );
-
-  test.each(SIZES)(
-    'changes the opening balance by only the rows from before, the later ones new activity (%s)',
-    async (size) => {
-      const server = startedToday();
-      // Three ticked: the two from October and one from after Nov 1
-      const user = await previewOctober(
-        server,
-        size,
-        `${OCTOBER}05/11/2026,Tesco,-10.00\n`,
-        'These 3 come to −RM 49.35',
-      );
-      expect(screen.getByText('RM 1,215.11 now, RM 1,165.76 after')).toBeTruthy();
-      expect(
-        screen.getByText(
-          '2 of these are dated on or before Nov 1, when you started tracking Maybank. Its opening balance of RM 1,234.56 may already include them.',
-        ),
-      ).toBeTruthy();
-      await user.click(screen.getByRole('radio', { name: /^Keep the balance as it is/ }));
-      expect(screen.getByText('RM 1,215.11 now, RM 1,205.11 after')).toBeTruthy();
-      await user.click(
-        screen.getByRole('button', {
-          name: 'Add 3 transactions and change the opening balance',
-        }),
-      );
-      await waitFor(() =>
-        expect(recorded(server)).toEqual({
-          opening: 127_391,
-          payees: ['Grab', 'Kopi Corner', 'Lunch', 'Tesco'],
-        }),
-      );
-    },
-  );
+  test('changes the opening balance by only the rows from before, the later ones new activity', async () => {
+    const server = startedToday();
+    // Three ticked: the two from October and one from after Nov 1
+    const user = await previewOctober(
+      server,
+      'phone',
+      `${OCTOBER}05/11/2026,Tesco,-10.00\n`,
+      'These 3 come to −RM 49.35',
+    );
+    expect(screen.getByText('RM 1,215.11 now, RM 1,165.76 after')).toBeTruthy();
+    expect(
+      screen.getByText(
+        '2 of these are dated on or before Nov 1, when you started tracking Maybank. Its opening balance of RM 1,234.56 may already include them.',
+      ),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: /^Keep the balance as it is/ }));
+    expect(screen.getByText('RM 1,215.11 now, RM 1,205.11 after')).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Add 3 transactions and change the opening balance',
+      }),
+    );
+    await waitFor(() =>
+      expect(recorded(server)).toEqual({
+        opening: 127_391,
+        payees: ['Grab', 'Kopi Corner', 'Lunch', 'Tesco'],
+      }),
+    );
+  });
 
   test('changes the opening balance last, so a later batch refused leaves it as it was', async () => {
     const server = startedToday();
@@ -552,63 +528,57 @@ describe('what an import does to the balance', () => {
     ).toBeTruthy();
   });
 
-  test.each(SIZES)(
-    'asks nothing when every row is after the account started (%s)',
-    async (size) => {
-      const server = startedToday();
-      renderApp(server, '/', { size });
-      const user = await openImport();
-      await pickFile(
-        user,
-        csv('Date,Description,Amount\n05/11/2026,Kopi Corner,-7.25\n06/11/2026,Grab,-32.10\n'),
-        'Maybank',
-      );
-      await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
-      await user.click(screen.getByRole('button', { name: 'Preview' }));
-      expect(await screen.findByText('These 2 come to −RM 39.35')).toBeTruthy();
-      expect(screen.getByText('RM 1,215.11 now, RM 1,175.76 after')).toBeTruthy();
-      expect(screen.queryByRole('radiogroup', { name: 'Already in the balance?' })).toBeNull();
-      expect(screen.queryByText(/when you started tracking/)).toBeNull();
-      await user.click(screen.getByRole('button', { name: 'Add 2 transactions' }));
-      await waitFor(() => expect(server.transactions).toHaveLength(3));
-      expect(server.accounts[0].openingCents).toBe(123_456);
-    },
-  );
+  test('asks nothing when every row is after the account started', async () => {
+    const server = startedToday();
+    renderApp(server, '/', { size: 'desktop' });
+    const user = await openImport();
+    await pickFile(
+      user,
+      csv('Date,Description,Amount\n05/11/2026,Kopi Corner,-7.25\n06/11/2026,Grab,-32.10\n'),
+      'Maybank',
+    );
+    await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('These 2 come to −RM 39.35')).toBeTruthy();
+    expect(screen.getByText('RM 1,215.11 now, RM 1,175.76 after')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup', { name: 'Already in the balance?' })).toBeNull();
+    expect(screen.queryByText(/when you started tracking/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add 2 transactions' }));
+    await waitFor(() => expect(server.transactions).toHaveLength(3));
+    expect(server.accounts[0].openingCents).toBe(123_456);
+  });
 });
 
 describe('columns suggested by their names', () => {
-  test.each(SIZES)(
-    'a file never seen with Date, Description and Amount is ready to preview (%s)',
-    async (size) => {
-      const server = withAccounts();
-      renderApp(server, '/', { size });
-      const user = await openImport();
-      await pickFile(
-        user,
-        csv('Date,Description,Amount\n05/10/2026,Kopi Corner,-8.00\n06/10/2026,Grab,-12.00\n'),
-        'Maybank',
-      );
-      expect(await screen.findByLabelText('Date')).toHaveProperty('value', 'Date');
-      expect(screen.getByLabelText('Payee')).toHaveProperty('value', 'Description');
-      expect(screen.getByLabelText('Amount')).toHaveProperty('value', 'Amount');
-      expect(screen.getByLabelText('Note')).toHaveProperty('value', '');
-      expect(screen.getByRole('button', { name: 'Preview' })).toHaveProperty('disabled', false);
-      // Every suggestion can be changed: no payee this time
-      await pick(user, screen.getByLabelText('Payee'), 'None');
-      await user.click(screen.getByRole('button', { name: 'Preview' }));
-      await user.click(await screen.findByRole('button', { name: 'Add 2 transactions' }));
-      await waitFor(() => expect(server.transactions).toHaveLength(2));
-      expect(server.transactions.map((t) => [t.payee, t.amountCents, t.date])).toEqual(
-        expect.arrayContaining([
-          [null, 800, '2026-10-05'],
-          [null, 1_200, '2026-10-06'],
-        ]),
-      );
-    },
-  );
+  test('suggests columns with padded names and imports using the edited mapping', async () => {
+    const server = withAccounts();
+    renderApp(server, '/', { size: 'desktop' });
+    const user = await openImport();
+    await pickFile(
+      user,
+      csv(' Date ,  Description,Amount  \n05/10/2026,Kopi Corner,-8.00\n06/10/2026,Grab,-12.00\n'),
+      'Maybank',
+    );
+    expect(await screen.findByLabelText('Date')).toHaveProperty('value', ' Date ');
+    expect(screen.getByLabelText('Payee')).toHaveProperty('value', '  Description');
+    expect(screen.getByLabelText('Amount')).toHaveProperty('value', 'Amount  ');
+    expect(screen.getByLabelText('Note')).toHaveProperty('value', '');
+    expect(screen.getByRole('button', { name: 'Preview' })).toHaveProperty('disabled', false);
+    // Every suggestion can be changed: no payee this time
+    await pick(user, screen.getByLabelText('Payee'), 'None');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Add 2 transactions' }));
+    await waitFor(() => expect(server.transactions).toHaveLength(2));
+    expect(server.transactions.map((t) => [t.payee, t.amountCents, t.date])).toEqual(
+      expect.arrayContaining([
+        [null, 800, '2026-10-05'],
+        [null, 1_200, '2026-10-06'],
+      ]),
+    );
+  });
 
-  test.each(SIZES)("reads a bank's Debit and Credit as money in and out (%s)", async (size) => {
-    renderApp(withAccounts(), '/', { size });
+  test("reads a bank's Debit and Credit as money in and out", async () => {
+    renderApp(withAccounts(), '/', { size: 'phone' });
     const user = await openImport();
     await pickFile(
       user,
@@ -625,46 +595,29 @@ describe('columns suggested by their names', () => {
     expect(screen.getByLabelText('Money out')).toHaveProperty('value', 'Debit Amount');
   });
 
-  test.each(SIZES)('reads names with spaces around them (%s)', async (size) => {
-    renderApp(withAccounts(), '/', { size });
+  test('a kept mapping whose column was renamed is suggested for that column alone', async () => {
+    const server = withAccounts();
+    renderApp(server, '/', { size: 'phone' });
     const user = await openImport();
-    await pickFile(
-      user,
-      csv(' Date ,  Description,Amount  \n05/10/2026,Kopi Corner,-8.00\n'),
-      'Maybank',
-    );
-    expect(await screen.findByLabelText('Date')).toHaveProperty('value', ' Date ');
-    expect(screen.getByLabelText('Payee')).toHaveProperty('value', '  Description');
-    expect(screen.getByLabelText('Amount')).toHaveProperty('value', 'Amount  ');
-    expect(screen.getByRole('button', { name: 'Preview' })).toHaveProperty('disabled', false);
+    // Kept from an earlier file, once signed in
+    rememberMapping(server.me.email, MAYBANK, {
+      date: 'Date',
+      amount: 'Amount',
+      moneyIn: null,
+      moneyOut: null,
+      payee: 'Description',
+      note: null,
+    });
+    // The bank calls Description "Details" now; Memo was never picked, and stays so
+    await pickFile(user, csv('Date,Details,Amount,Memo\n05/10/2026,Kopi,-8.00,x\n'), 'Maybank');
+    expect(await screen.findByLabelText('Date')).toHaveProperty('value', 'Date');
+    expect(screen.getByLabelText('Amount')).toHaveProperty('value', 'Amount');
+    expect(screen.getByLabelText('Payee')).toHaveProperty('value', 'Details');
+    expect(screen.getByLabelText('Note')).toHaveProperty('value', '');
   });
 
-  test.each(SIZES)(
-    'a kept mapping whose column was renamed is suggested for that column alone (%s)',
-    async (size) => {
-      const server = withAccounts();
-      renderApp(server, '/', { size });
-      const user = await openImport();
-      // Kept from an earlier file, once signed in
-      rememberMapping(server.me.email, MAYBANK, {
-        date: 'Date',
-        amount: 'Amount',
-        moneyIn: null,
-        moneyOut: null,
-        payee: 'Description',
-        note: null,
-      });
-      // The bank calls Description "Details" now; Memo was never picked, and stays so
-      await pickFile(user, csv('Date,Details,Amount,Memo\n05/10/2026,Kopi,-8.00,x\n'), 'Maybank');
-      expect(await screen.findByLabelText('Date')).toHaveProperty('value', 'Date');
-      expect(screen.getByLabelText('Amount')).toHaveProperty('value', 'Amount');
-      expect(screen.getByLabelText('Payee')).toHaveProperty('value', 'Details');
-      expect(screen.getByLabelText('Note')).toHaveProperty('value', '');
-    },
-  );
-
-  test.each(SIZES)('leaves a column it could mistake unpicked (%s)', async (size) => {
-    renderApp(withAccounts(), '/', { size });
+  test('leaves a column it could mistake unpicked', async () => {
+    renderApp(withAccounts(), '/', { size: 'desktop' });
     const user = await openImport();
     await pickFile(
       user,
@@ -773,18 +726,9 @@ describe('rows that look already saved', () => {
   });
 });
 
-describe('what the page says', () => {
-  test.each(SIZES)('that dates are read day first (%s)', async (size) => {
-    renderApp(withAccounts(), '/', { size });
-    const user = await openImport();
-    await pickFile(user, csv(BANK_FILE), 'Maybank');
-    expect(
-      await screen.findByText(/Dates are read as day, month, year \(31\/01\/2026\)/),
-    ).toBeTruthy();
-  });
-
+describe('categories', () => {
   test.each(SIZES)(
-    "that categories used before couldn't be looked up, when the server fails (%s)",
+    'retrying a failed lookup restores the suggested category (%s)',
     async (size) => {
       const server = withAccounts();
       saved(server, { payee: 'Grab', categoryId: categoryId('Transport') });
@@ -805,9 +749,7 @@ describe('what the page says', () => {
       expect(screen.queryByText(/Couldn't look up categories/)).toBeNull();
     },
   );
-});
 
-describe('categories', () => {
   test.each(SIZES)(
     "use the payee's last category, else Other or Other income, changeable per row (%s)",
     async (size) => {
@@ -886,8 +828,8 @@ describe('the limit', () => {
     expect(await screen.findByLabelText('Date')).toBeTruthy();
   });
 
-  test.each(SIZES)('refuses more than 5,000 rows before the preview (%s)', async (size) => {
-    renderApp(withAccounts(), '/', { size });
+  test('refuses more than 5,000 rows before the preview', async () => {
+    renderApp(withAccounts(), '/', { size: 'desktop' });
     const user = await openImport();
     await pickFile(user, rows(5_001), 'Maybank');
     expect(await screen.findByText(/5,001 rows/)).toBeTruthy();

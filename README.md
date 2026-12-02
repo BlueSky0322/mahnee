@@ -94,10 +94,14 @@ and build the app before each commit (see `AGENTS.md`).
 
 ## Deploying
 
-Every push to `main` builds, checks and tests, notes the database's restore point,
-applies new migrations to the production database, then deploys the Worker
-(`.github/workflows/deploy.yml`). Back up before merging a migration, and restore, as in
-[docs/security.md](docs/security.md).
+For changes confined to Markdown in the repo root, `docs/`, `.claude/skills/`, or
+`.github/pull_request_template.md`, CI checks documentation links and skips deployment.
+Pull requests also run the conventions check. All other changes and manual **Build and Deploy**
+runs get the full typecheck, lint, tests and build.
+
+On `main`, a successful full run records the database restore point, applies pending
+migrations, deploys the app, then deploys MCP from the same commit. Back up before merging
+a migration. [Deployment workflow](.github/workflows/deploy.yml) · [Backup and recovery](docs/security.md).
 
 Before the first deploy, Cloudflare needs setting up once, outside this repo:
 

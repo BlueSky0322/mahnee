@@ -303,7 +303,7 @@ runs with a read-only GitHub token, and its actions are pinned to commits
 
 ## Backups and restoring
 
-A push to `main` applies new migrations to production and deploys. Before merging a
+Each app deployment from `main` applies pending migrations to production. Before merging a
 migration:
 
 1. Export the database somewhere private (not the repo or a CI artifact):

@@ -81,8 +81,10 @@ with`, no session links. This overrides any default your tools have for adding t
 - When the `build` and `conventions` checks pass, squash-merge without asking. Set the
   merge commit's title to the pull request title with its number, `<title> (#<n>)`, and
   its message to the commit body's bullets, so the host adds nothing of its own.
-- A push to `main` deploys. After merging, check that the Build and Deploy run on `main`
-  succeeded, and report the outcome in one short message.
+- After merging, check the **Build and Deploy** run on `main` and report the outcome in
+  one short message. Documentation-only changes run the link check and skip deployment.
+  Other changes and manual full runs deploy the app, then MCP at the same commit.
+  [Deployment rules](README.md#deploying).
 - A pull request with a migration needs a verified production backup before it merges
   (see Database), and the owner asked before merging it.
 
@@ -180,8 +182,8 @@ only packages that run anywhere.
 
 ## Database
 
-- A schema change is a new numbered file in `migrations/`. It is applied to production by
-  the deploy on every push to `main`, so back up production (export, load the export
+- A schema change is a new numbered file in `migrations/`. The app deployment from
+  `main` applies pending migrations, so back up production (export, load the export
   into a scratch database to check it, note the Time Travel bookmark) before merging one.
 - Worker API tests (`worker/test/api.test.ts`) run against a real local Worker and
   database.

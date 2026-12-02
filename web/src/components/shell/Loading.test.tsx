@@ -106,10 +106,10 @@ const pause = (ms = 100) => act(() => new Promise((r) => setTimeout(r, ms)));
  */
 const PAGES = [
   {
-    page: 'Home',
-    path: '/',
+    page: 'Overview',
+    path: '/?overview',
     waitsOn: '/api/accounts',
-    loading: 'Loading Home',
+    loading: 'Loading Overview',
     loaded: () => screen.findAllByText(/Bank/),
   },
   {
@@ -220,11 +220,11 @@ describe.each(SIZES)('a copy on hand draws at once (%s)', (size) => {
     async ({ place, loading, shows, waitsOn }) => {
       tenthOfNovember();
       const server = withEntries();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await screen.findByRole('heading', { name: /November/ });
       await goToPlace(place);
       expect((await screen.findAllByText(shows)).length).toBeGreaterThan(0);
-      await goToPlace('Home');
+      await goToPlace('Overview');
       await screen.findByRole('heading', { name: /November/ });
 
       // Asked again, and the answer held back: what was shown before draws meanwhile

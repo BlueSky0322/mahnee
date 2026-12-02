@@ -21,7 +21,7 @@ in [AGENTS.md](../AGENTS.md).
 | [Categories](#categories)                                       | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
 | [Transactions and quick entry](#transactions-and-quick-entry)   | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
 | [Month view](#month-view)                                       | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
-| [Home at a glance](#home-at-a-glance)                           | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
+| [Overview](#overview)                                           | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
 | [Budgets](#budgets)                                             | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
 | [Search and changing many](#search-and-changing-many)           | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
 | [Repeating bills and month end](#repeating-bills-and-month-end) | `ledger/ledger.ts`           | `ledger/`, `routes/ledger.ts`  |
@@ -38,12 +38,14 @@ App paths are under `web/src/`, Worker paths under `worker/`.
 
 ## Sign-in, profile and settings
 
-**What it is.** Cloudflare Access signs people in before the app loads. Settings
-(`?settings`, each section at `?settings=<section>`) holds My account (name and picture),
-Money (month and week start, main and other currencies), Adding entries, Look and start
-(theme, accent, how expenses are coloured, what Home shows, which page opens), Budgets and
-reminders, Categories, and Import and export. Phones and tablets show an index of sections;
-a computer shows the sections beside the open one. Search
+**What it is.** Cloudflare Access signs people in before the app loads. Me, a place in
+the tab bar and sidebar (`?settings`, each section at `?settings=<section>`), holds My
+account (name and picture), Accounts (`?accounts`, see Accounts), Money (month and week
+start, main and other currencies), Adding entries, Look and start (theme, accent, how
+expenses are coloured, what Overview shows), Budgets and reminders, Categories, and Import
+and export. Phones and tablets show an index of sections, each going back up to it; a
+computer shows the sections beside the open one. The app always opens on Activity: the
+server still takes `startScreen` from older clients, but nothing reads it. Search
 ([settings-search.ts](../web/src/components/settings/settings-search.ts), a static index,
 no server) opens `?settings=<section>&setting=<key>` with that setting in view.
 
@@ -204,8 +206,8 @@ services in [shared/push.ts](../shared/push.ts).
 ## Accounts
 
 **What it is.** The places a person's money is (cash, bank accounts, cards, e-wallets),
-each with its balance, on Accounts (`?accounts`), with one account's page and register at
-`?account=<id>` (beside the list on a computer). Accounts can be added, renamed, have their
+each with its balance, on Accounts (`?accounts`, a section of Me), with one account's page
+and register at `?account=<id>` (beside the list on a computer). Accounts can be added, renamed, have their
 kind or opening balance changed, archived (with Undo) and brought back. A card's balance is
 what's owed on it. Balance corrections are signed journal rows in the register that change
 the running balance and keep the opening balance
@@ -462,7 +464,7 @@ a table of spending categories with the chosen one (`?plan&category=<id>`) open 
 its budget editable in place. A category, or every expense or all income
 (`?plan&category=expenses` or `income`, named in `hooks/useRoute.ts`), opens over 12
 months against the usual (the average of the 11 before). Its other half is Scheduled
-(`?plan=scheduled`). Home draws its figures from the same totals.
+(`?plan=scheduled`). Overview draws its figures from the same totals.
 
 **Owner.** [ledger/ledger.ts](../web/src/ledger/ledger.ts); Plan keeps no state but what's
 typed, and changes budgets through `setBudget` (see Budgets). A month's totals are a query
@@ -511,13 +513,13 @@ spend so far) and `tidyUp` (spending in Other, `OTHER_EXPENSE_ID`, or under it, 
 top). A budget's pace (`budgetPace`) is over when spent exceeds available, fast when spent
 × days exceeds available × day. `periodDay` and `periodDays` take the period's first and
 last day and work in calendar days from the digits; callers pass today as the person's own
-day (`toDateInput(new Date())`, never `toISOString()`). Home's "running fast" picks the
+day (`toDateInput(new Date())`, never `toISOString()`). Overview's "running fast" picks the
 largest lead spent × days − available × day, never cross-multiplied ratios (past exact
 numbers). Shares and percents are worked in BigInt, exact at 5e15 cents.
 
 ### The month start day
 
-Every monthly figure runs over the person's month (owner decision D7): Home, budgets and
+Every monthly figure runs over the person's month (owner decision D7): Overview, budgets and
 carry-over, Plan and the 12 months, Activity's This month and Last month, and the freshness
 label. Export's "This year" and `GET /api/transactions?month=` stay calendar.
 
@@ -534,7 +536,7 @@ label. Export's "This year" and `GET /api/transactions?month=` stay calendar.
   `fromMonth`, now a period's name; a budget can be set up to the period holding tomorrow
   in UTC.
 - The app works the month out the same way (`useMonths`). `?month=` names an earlier month;
-  one naming this month or later is cleaned to Home's own address.
+  one naming this month or later is cleaned to Overview's own address.
 - When the start changes on this page, every `summary-v3:` and `trend-v3:` copy of the
   signed-in account is deleted and the totals refetched; Money's save does it again once
   through or undone. Another account's copies stay.
@@ -572,17 +574,19 @@ label. Export's "This year" and `GET /api/transactions?month=` stay calendar.
 [shared/trend.test.ts](../shared/trend.test.ts), [shared/period.test.ts](../shared/period.test.ts)
 and the month cases in [worker/test/api.test.ts](../worker/test/api.test.ts).
 
-## Home at a glance
+## Overview
 
-**What it is.** The first screen (no address, or `?month=2026-10` for an earlier month):
-where the month will land, what was spent and what came in, what's due now to log or skip,
-Tidy up (entries still in Other), Getting started, a day-by-day calendar against the median
-daily spend, the budgets and, on a computer, Coming up and the latest entries. An earlier
-month shows what it left and no Tidy up, Coming up or Getting started. With no account it
-is the first run, which asks where the money is kept. The Home shows setting (Essentials or
+**What it is.** The month at a glance (`?overview`, or `?overview&month=2026-10` for an
+earlier month; an old bare `?month=` opens it too): where the month will land, what was
+spent and what came in (each opening its 12 months), what's due now to log or skip, Tidy up
+(entries still in Other), Getting started, a day-by-day calendar against the median daily
+spend, the budgets and, on a computer, Coming up. An earlier month shows what it left and no
+Tidy up, Coming up or Getting started. The Overview shows setting (Essentials or
 Everything, `essentialRows` in `home-text.ts`) picks which parts show; on a phone,
 Essentials is the glance: spent so far, today against the median, the week's biggest spend
-and the last 7 days. The full lists live in Activity, Plan and Accounts.
+and the last 7 days. The entries themselves are on Activity, the first screen. With no
+account, Activity and Overview are the first run (`FirstScreen` in `App.tsx`), which asks
+where the money is kept.
 
 **Owner.** No state of its own: it reads the ledger (`useWholeLedger`, `useAccounts`), this
 month's and last month's totals (`useMonthSummary`) and the settings (`useProfile`), owned
@@ -600,14 +604,12 @@ per signed-in account, in local storage, decided only once who's signed in is kn
   [getting-started.ts](../web/src/components/home/getting-started.ts),
   [FirstRun.tsx](../web/src/components/home/FirstRun.tsx),
   [AtAGlance.tsx](../web/src/components/home/AtAGlance.tsx) (the phone glance),
-  [RecentEntries.tsx](../web/src/components/home/RecentEntries.tsx) (a computer's latest),
-  [PageLink.tsx](../web/src/components/home/PageLink.tsx) (links to places replace Home in
-  history, to Settings push) and the words in
+  [PageLink.tsx](../web/src/components/home/PageLink.tsx) (links to places replace
+  Overview in history, to Me push) and the words in
   [home-text.ts](../web/src/components/home/home-text.ts).
 - Ledger: `monthEndForecast`, `comingUp` and `nextPay` in
   [ledger/forecast.ts](../web/src/ledger/forecast.ts); the glance's figures in
-  [ledger/glance.ts](../web/src/ledger/glance.ts); `useRecent` in
-  [ledger/useLedger.ts](../web/src/ledger/useLedger.ts).
+  [ledger/glance.ts](../web/src/ledger/glance.ts).
 - Shared: `budgetPace` in [shared/budgets.ts](../shared/budgets.ts); `periodDay`,
   `addDays` and `weekStartOf` in [shared/period.ts](../shared/period.ts). The month end is
   the last day of the person's month (Month view, The month start day).
@@ -627,17 +629,12 @@ so instead of showing a zero or a biggest spend it can't know.
 - Coming up and the calendar list only listed items on listed accounts, as the month-end
   sum counts them; transfers are in Coming up but never in the sum or the dots. Income,
   transfers and bills still to come never count as spending.
-- A computer's latest entries ask for 8 at most (`GET /api/search?limit=8&rowsOnly=1`, a
-  list of its own in the cache, `recentTransactionsKey`), once per month shown, never more
-  pages; changes still to send are drawn on top. They stay in one place in the layout, so
-  other parts appearing never read them again.
 
 **Tests.** [Home.test.tsx](../web/src/components/home/Home.test.tsx),
 [getting-started.test.ts](../web/src/components/home/getting-started.test.ts),
 [home-text.test.ts](../web/src/components/home/home-text.test.ts),
 [scheduled-home.test.tsx](../web/src/components/home/scheduled-home.test.tsx),
 [glance.test.tsx](../web/src/components/home/glance.test.tsx),
-[recent-desktop.test.tsx](../web/src/components/home/recent-desktop.test.tsx),
 [glance.test.ts](../web/src/ledger/glance.test.ts) and
 [forecast.test.ts](../web/src/ledger/forecast.test.ts).
 
@@ -647,10 +644,10 @@ so instead of showing a zero or a biggest spend it can't know.
 subcategories counting toward it, set from this month on and the same every month until
 changed; earlier months keep what they had. Set, changed or taken away from the category's
 sheet or Plan's pane on a computer, with Carry over (defaulting to the "Carry over, for new
-budgets" setting), which adds last month's leftover or takes away what it overspent. Home
+budgets" setting), which adds last month's leftover or takes away what it overspent. Overview
 and Plan list each budget with what's left. A connector can also set an overall or
 category limit for one financial month, which overrides the regular plan for that month
-only; the app uses the same limits on Home and Plan
+only; the app uses the same limits on Overview and Plan
 ([migrations/0018_budget_extensions.sql](../migrations/0018_budget_extensions.sql)).
 
 **Owner.** [ledger/ledger.ts](../web/src/ledger/ledger.ts): `setBudget` goes through
@@ -669,7 +666,7 @@ stand-in alike.
   the fields in [CategoryForm.tsx](../web/src/components/categories/CategoryForm.tsx) and the
   row's amount in [CategoriesPage.tsx](../web/src/components/categories/CategoriesPage.tsx);
   `readBudget` in [category-text.ts](../web/src/components/categories/category-text.ts);
-  Home's in [HomeBudgets.tsx](../web/src/components/home/HomeBudgets.tsx).
+  Overview's in [HomeBudgets.tsx](../web/src/components/home/HomeBudgets.tsx).
 - API: `setBudget` in [worker/ledger/changes.ts](../worker/ledger/changes.ts); the budgets
   of `GET /api/summary` in [worker/ledger/summary.ts](../worker/ledger/summary.ts); table
   `budgets` ([migrations/0005_budgets.sql](../migrations/0005_budgets.sql)).
@@ -714,11 +711,17 @@ expected, not a fault.
 
 ## Search and changing many
 
-**What it is.** Activity (`?activity`; the old `?search` still opens it) lists every entry,
-newest first, 200 at a time. Words match the payee, the note and the category (or its
-parent), case-insensitive for A to Z; words that read as an amount match that amount.
-Filters narrow by account, category (with subcategories), days and kind; `&scheduled` keeps
-entries added from Scheduled. Selecting ticks rows to change their category or delete them,
+**What it is.** Activity (`?activity`; the old `?search` still opens it) lists one of the
+person's months at a time (`&month=`, this one when absent, never later), newest first, 200
+at a time. Its header steps to the month before or after, and on phones and tablets a
+sideways swipe over the list does too (`components/activity/month-swipe.ts`: far enough, mostly
+across, not from the screen's edges, never while selecting or with a sheet open). Words
+match the payee, the note and the category (or its parent), case-insensitive for A to Z;
+words that read as an amount match that amount; words search every month, listed under
+each month's name. Filters narrow by account, category (with subcategories) and kind;
+`&scheduled` keeps entries added from Scheduled. Days other pages link to (`&day=`,
+`&from=`/`&to=`, `&dates=all`) show as a chip that goes back to the month; a range that is
+exactly one of the person's months opens as that month (`asMonth` in `components/activity/address.ts`). Selecting ticks rows to change their category or delete them,
 with Undo. Leaving an entry with unsaved changes asks first (`EditorControl` and `onDirty`
 in `EntryEditor.tsx`, `useLeaveGuard` in `hooks/useRoute.ts`). Offline it searches the
 device's history the way the server would and says which days it holds.
@@ -778,11 +781,11 @@ the month (a shorter month's last day past its end) or weekly on a weekday, each
 its day by the server (owner decision D8). Set up on Plan › Scheduled (`?plan=scheduled`),
 with Repeat in Add, or from a transaction's sheet. An item whose amount changes adds its
 entry "to check", and confirming it at a new amount updates the item. An item that was
-overdue when saved, moved back or brought back asks first (D19): it stays on Home with Log
+overdue when saved, moved back or brought back asks first (D19): it stays on Overview with Log
 it (records it on its due day and moves on) and Skip (moves on, recording nothing), each
 with Undo, then is added on its day from then on. Scheduled lists the items with what they
 come to in the person's month, cards owed with no payment scheduled, and the next 30 days'
-income, bills and lowest balance per account (D12). Home's month end is today's balances of
+income, bills and lowest balance per account (D12). Overview's month end is today's balances of
 the listed accounts, less bills still due this month, plus income still due; transfers
 change nothing.
 
@@ -835,7 +838,7 @@ marked from Scheduled, and to check when the amount changes. Missed runs are cau
 the item's next due date, oldest first, at most `MAX_POSTED_PER_ITEM` of one item and
 `MAX_POSTED_PER_RUN` a run; the rest come in later runs. Someone with no stored time zone is
 left until the app sends one. Offline, each due occurrence of an item that doesn't ask first
-shows in Home's Due now as projected (`addedOnReturn`), worked out the same way, never
+shows in Overview's Due now as projected (`addedOnReturn`), worked out the same way, never
 queued, so once back the server's entry replaces it. Still due, for the month end, is every
 occurrence of a listed item on a listed account not yet added, logged or skipped, from its
 next due date to the month's last day.
@@ -1260,19 +1263,18 @@ on `/api/me`, then shows the last account's copy.
 ## Pages, layouts and Back
 
 **What it is.** Which page shows, the layouts for phones, tablets and computers, and what
-Back does. Four places, Home, Activity, Plan and Accounts, are always a tap away: a tab bar
-with Add on phones and tablets, a sidebar on computers. Settings, its sections, Import, the
-first run and a few sub-pages cover the places.
+Back does. Four places, Activity (the first screen), Overview, Plan and Me, are always a tap
+away: a tab bar with Add on phones and tablets, a sidebar on computers. Me holds Settings'
+sections and Accounts. Import, the first run and a few sub-pages cover the places.
 
 **Owner.**
 
 - [hooks/useRoute.ts](../web/src/hooks/useRoute.ts): pages come from the query string
-  through `navigate()` (`{ replace: true }` for the places). A fresh start at the app's own
-  address opens on the start page chosen in Settings (`openStartScreen`), kept on the
-  device per account (`START_SCREEN_KEY`, gone on sign-out or another account). A sub-page
-  goes back up with `goUp` (Back when it came from there, else straight there);
-  `closeSettings` returns to the page Settings was opened over. Each new page adds its view
-  to `Route`, and `placeOf` says which place it belongs to.
+  through `navigate()` (`{ replace: true }` for the places). The app's own address is
+  Activity; the page older versions kept to open on (`START_SCREEN_KEY`) is removed at start
+  (`forgetStartScreen`). A sub-page goes back up with `goUp` (Back when it came from there,
+  else straight there). Each new page adds its view to `Route`, and `placeOf` says which
+  place it belongs to (Me for Settings, Accounts and an account).
 - [hooks/useShortcuts.ts](../web/src/hooks/useShortcuts.ts): keyboard shortcuts. None fires
   while typing in a text-like field (except Esc), with Ctrl, Cmd or Alt held, or while a
   dialog is open.
@@ -1288,17 +1290,17 @@ first run and a few sub-pages cover the places.
 
 **Addresses.** Each is a query string read by `readRoute`.
 
-| Page                      | Address                                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Home                      | none, or `?month=2026-10`                                                                                                      |
-| Activity                  | `?activity`, with `&q=`, `&account=`, `&category=`, `&kind=`, `&scheduled`, `&from=`, `&to=`, `&day=`, `&dates=all`, `&select` |
-| Plan                      | `?plan`, with `&month=`                                                                                                        |
-| Scheduled                 | `?plan=scheduled`                                                                                                              |
-| A category over 12 months | `?plan&category=<id>` (`expenses` or `income` for all)                                                                         |
-| Accounts                  | `?accounts`                                                                                                                    |
-| One account               | `?account=<id>`                                                                                                                |
-| Settings                  | `?settings`, `?settings=<section>`, with `&setting=<key>`                                                                      |
-| Importing a file          | `?import`                                                                                                                      |
+| Page                      | Address                                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Activity                  | none, or `?activity`, with `&q=`, `&account=`, `&category=`, `&kind=`, `&scheduled`, `&from=`, `&to=`, `&day=`, `&dates=all`, `&select` |
+| Plan                      | `?plan`, with `&month=`                                                                                                                 |
+| Scheduled                 | `?plan=scheduled`                                                                                                                       |
+| A category over 12 months | `?plan&category=<id>` (`expenses` or `income` for all)                                                                                  |
+| Overview                  | `?overview`, with `&month=`; an old bare `?month=2026-10`                                                                               |
+| Me                        | `?settings`, `?settings=<section>`, with `&setting=<key>`                                                                               |
+| Accounts (in Me)          | `?accounts` (or `?settings=accounts`)                                                                                                   |
+| One account               | `?account=<id>`                                                                                                                         |
+| Importing a file          | `?import`                                                                                                                               |
 
 Activity's filters are read and written in `components/activity/address.ts`: a day wins
 over from and to, and those over all months; a part that makes no sense is dropped and the
@@ -1327,8 +1329,8 @@ parameters after it. `?search` and `?categories` are old addresses replaced in p
 
 - Sheets and dialogs never push history entries themselves; they open through
   `ResponsiveDialog` or `useBackDismiss`, so Back closes the top one first.
-- Moving between places replaces the page in history; only sub-pages (an account, Settings
-  and its sections, Import) push, and go back up with `goUp` or `closeSettings`.
+- Moving between places replaces the page in history; only sub-pages (Me's sections,
+  Accounts, an account, Import) push, and go back up with `goUp`.
 - One Add, the tab bar's or the sidebar's, shown once the accounts are known and unusable
   while every account is archived; on a running account's page it opens on that account.
 - Until a page's data arrives it shows placeholders, never an empty or zero state that then

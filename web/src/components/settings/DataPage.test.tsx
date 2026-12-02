@@ -171,7 +171,7 @@ describe('Import and export', () => {
       note: null,
     });
     await openData(server, 'phone');
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Me' })).toBeTruthy();
     expect(text(screen.getByRole('region', { name: 'Import' }))).toBe(
       "Import A bank's CSV or a Mahnee export. Add the bank's account first. Choose a file",
     );
@@ -413,8 +413,6 @@ describe('undoing an import', () => {
 
     // Its entries stay in balances until the server has taken them out: this device can't
     // know every entry an import added. Wallet: RM 100.00 less three of RM 8.00
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
-    await user.click(await screen.findByRole('button', { name: 'Home' }));
     await goToPlace('Accounts');
     expect(await screen.findByRole('link', { name: /^Wallet, Cash, 76\.00$/ })).toBeTruthy();
 

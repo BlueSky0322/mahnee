@@ -13,30 +13,9 @@
   min-height: 48px;
 }
 
-/* A computer's Close, at the top right with its key under it */
-.close {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-3);
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-
-.closeIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border: 1.5px solid var(--line-2);
-  border-radius: 999px;
-  color: var(--ink-2);
+/* Accounts on a phone or tablet: Back to Me over the list */
+.accounts > .header {
+  padding: 0 12px;
 }
 
 .title {
@@ -912,23 +891,21 @@ section > .cardTitle {
   padding: 32px 96px 64px;
 }
 
-.pane > .close {
-  position: absolute;
-  top: 32px;
-  right: 32px;
-}
-
-.closeKey {
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .paneBody {
   display: flex;
   flex-direction: column;
   gap: 20px;
   width: min(820px, 100%);
   margin: 0 auto;
+}
+
+/* Accounts on a computer: the list and the account beside it take the pane's whole width */
+.pane:has(> [data-section='accounts']) {
+  padding: 0;
+}
+
+.paneBody[data-section='accounts'] {
+  width: 100%;
 }
 
 .paneBody .page {

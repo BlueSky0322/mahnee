@@ -8,6 +8,7 @@ import type { SettingsSection } from '../../hooks/useRoute';
 /** Each section of Settings as it's named */
 export const SECTION_NAMES: Record<SettingsSection, string> = {
   account: 'My account',
+  accounts: 'Accounts',
   money: 'Money',
   adding: 'Adding entries',
   look: 'Look and start',
@@ -44,7 +45,6 @@ export const SETTING_OF_FIELD: Record<string, string> = {
   accent: 'accent',
   expenseColour: 'expenseColour',
   homeDensity: 'homeShows',
-  startScreen: 'start',
   carryOverDefault: 'carryOver',
   dailyReminder: 'dailyReminder',
   reminderTime: 'remindAt',
@@ -99,7 +99,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     key: 'weekStart',
     section: 'money',
     name: 'Week starts on',
-    line: 'For the calendar on Home',
+    line: 'For the calendar on Overview',
     words: ['monday', 'sunday'],
   },
   {
@@ -154,16 +154,9 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   {
     key: 'homeShows',
     section: 'look',
-    name: 'Home shows',
+    name: 'Overview shows',
     line: 'Month end only, or everything',
-    words: ['the month-end figure', 'density', 'essentials'],
-  },
-  {
-    key: 'start',
-    section: 'look',
-    name: 'Open the app on',
-    line: 'Where you land each time',
-    words: ['start screen'],
+    words: ['the month-end figure', 'density', 'essentials', 'home'],
   },
   {
     key: 'carryOver',

@@ -96,7 +96,7 @@ async function reorder() {
 describe('the categories page', () => {
   test.each(SIZES)('opens from Settings with the defaults, and goes back (%s)', async (size) => {
     const server = fakeServer();
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = userEvent.setup();
 
     await openSettings();
@@ -130,7 +130,7 @@ describe('the categories page', () => {
     expect(server.categories).toEqual([]);
 
     if (size === 'phone') {
-      await user.click(screen.getByRole('button', { name: 'Settings' }));
+      await user.click(screen.getByRole('button', { name: 'Me' }));
       expect(await screen.findByRole('link', { name: /^Categories / })).toBeTruthy();
       expect(screen.queryByRole('heading', { name: 'Categories' })).toBeNull();
       expect(window.location.search).toBe('?settings');

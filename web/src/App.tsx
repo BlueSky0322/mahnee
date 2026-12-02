@@ -2,16 +2,18 @@ import { Button } from '@mantine/core';
 import { CloudSlash } from '@phosphor-icons/react';
 import { Suspense, useEffect } from 'react';
 import AppLogo from './components/common/AppLogo';
-import AccountsPage from './components/accounts/AccountsPage';
 import ActivityPage from './components/activity/ActivityPage';
-import HomePage from './components/home/HomePage';
+import FirstRun from './components/home/FirstRun';
+import OverviewPage from './components/home/HomePage';
 import PlanPage from './components/plan/PlanPage';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import StateCard from './components/ui/StateCard';
 import AppLayout from './components/shell/AppLayout';
+import type { Route } from './hooks/useRoute';
 import { navigate, useRoute } from './hooks/useRoute';
 import { ImportPage, SettingsPage } from './components/shell/lazy-pages';
 import { sendWhenBack } from './ledger/ledger';
+import { useAccounts } from './ledger/useLedger';
 import { signIn, useProfile } from './profile/ProfileContext';
 
 // Signing in happens in front of the app (Cloudflare Access), so by the time this
@@ -46,8 +48,7 @@ function App() {
 
   return (
     <AppLayout route={route}>
-      {route.view === 'home' && <HomePage month={route.month} />}
-      {route.view === 'activity' && <ActivityPage query={route.query} />}
+      {(route.view === 'activity' || route.view === 'overview') && <FirstScreen route={route} />}
       {route.view === 'plan' && (
         <PlanPage
           month={route.month}
@@ -55,12 +56,10 @@ function App() {
           category={route.category}
         />
       )}
-      {(route.view === 'accounts' || route.view === 'account') && (
-        <AccountsPage id={route.view === 'account' ? route.id : null} />
-      )}
-      {(route.view === 'settings' || route.view === 'import') && (
+      {route.view !== 'activity' && route.view !== 'overview' && route.view !== 'plan' && (
         <ErrorBoundary
-          key={route.view}
+          // Me's sections, Accounts and an account are one page
+          key={route.view === 'import' ? 'import' : 'me'}
           fallback={
             <StateCard
               icon={
@@ -78,7 +77,7 @@ function App() {
                     variant="subtle"
                     onClick={() => navigate('')}
                   >
-                    Go to Home
+                    Go to Activity
                   </Button>
                 </>
               }
@@ -86,11 +85,16 @@ function App() {
           }
         >
           <Suspense
-            fallback={
-              <p role="status">Loading {route.view === 'settings' ? 'Settings' : 'Import'}…</p>
-            }
+            fallback={<p role="status">Loading {route.view === 'import' ? 'Import' : 'Me'}…</p>}
           >
-            {route.view === 'settings' ? <SettingsPage section={route.section} /> : <ImportPage />}
+            {route.view === 'import' ? (
+              <ImportPage />
+            ) : (
+              <SettingsPage
+                section={route.view === 'settings' ? route.section : 'accounts'}
+                accountId={route.view === 'account' ? route.id : null}
+              />
+            )}
           </Suspense>
         </ErrorBoundary>
       )}
@@ -99,3 +103,17 @@ function App() {
 }
 
 export default App;
+
+/**
+ * Activity, the first screen, or Overview; until the first account is added, either asks
+ * where the money is kept instead
+ */
+function FirstScreen({ route }: { route: Extract<Route, { view: 'activity' | 'overview' }> }) {
+  const { accounts } = useAccounts();
+  if (accounts?.length === 0) return <FirstRun />;
+  return route.view === 'overview' ? (
+    <OverviewPage month={route.month} />
+  ) : (
+    <ActivityPage query={route.query} />
+  );
+}

@@ -28,7 +28,7 @@ const MAX_READ = 1_000;
 /** What's said where the device doesn't hold the days a figure needs */
 const NOT_ON_DEVICE = "These days aren't on this device yet";
 
-// A phone's Home at a glance (Home shows: Essentials; owner audit 2026-11-20): what was
+// A phone's Overview (Overview shows: Essentials; owner audit 2026-11-20): what was
 // spent so far this month, the day against the median daily spend (tap for the baseline),
 // the week's biggest expense (tap to open it) and the last 7 days, newest first, by day.
 // An earlier month is seen from its last day, with its dates in place of "today" and "this
@@ -101,7 +101,7 @@ export default function AtAGlance({
         />
       )}
       {monthEndCents != null && (
-        // The month end, a quiet line: the full Home has its breakdown
+        // The month end, a quiet line: the full Overview has its breakdown
         <PageLink
           href="?plan=scheduled"
           className={classes.glanceMonthEnd}

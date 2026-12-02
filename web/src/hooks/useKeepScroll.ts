@@ -7,7 +7,7 @@ import { nameVisit, takeComingBack } from './useRoute';
 // top, unless the person is coming back to it (its place's tab, Back or Forward, going up
 // to it), when it opens where they left it: on that visit (each place in the browser's
 // history is one), else on the last visit to that page. What changes within a page
-// (Activity's filters, Home's month) leaves it where it is. A reload opens where it was.
+// (Activity's filters, Overview's month) leaves it where it is. A reload opens where it was.
 
 /** How long a page coming back is held to its place while what's on it is still drawn */
 const SETTLE_MS = 1500;

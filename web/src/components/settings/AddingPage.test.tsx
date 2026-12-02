@@ -240,7 +240,7 @@ describe.each(SIZES)('Adding entries (%s)', (size) => {
   test('the account chosen wins over the one used last', async () => {
     const server = withAccounts();
     server.me.settings.defaultAccountId = BANK;
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = userEvent.setup();
     // Used last: Wallet, picked for an entry by hand
     await user.click(await addButton());
@@ -275,7 +275,7 @@ describe.each(SIZES)('Adding entries (%s)', (size) => {
 
 describe('suggestions as you type', () => {
   test.each(SIZES)('on: Add suggests payees used before, the latest first (%s)', async (size) => {
-    renderApp(withAccounts(), '/', { size });
+    renderApp(withAccounts(), '/?overview', { size });
     await userEvent.setup().click(await addButton());
     const form = await addForm();
     await showPayees(form);
@@ -289,7 +289,7 @@ describe('suggestions as you type', () => {
       server.transactions.push(
         spent(3, 'KOPI CORNER', '2026-01-05', { kind: 'income', categoryId: SALARY }),
       );
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await userEvent.setup().click(await addButton());
       const form = await addForm();
       await showPayees(form);

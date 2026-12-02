@@ -19,10 +19,13 @@ import { quietly } from '../utils/quietly';
 // person's data.
 
 /**
- * The page a fresh start opens on ("Open the app on"), as { email, start }: that account's
- * choice, used only while it's the one last signed in here (see hooks/useRoute)
+ * Where older versions kept the page a fresh start opened on ("Open the app on"), which the
+ * app no longer has: removed at start (forgetStartScreen)
  */
 export const START_SCREEN_KEY = 'mahnee:startScreen';
+
+/** Removes the page to open on that older versions kept on this device */
+export const forgetStartScreen = () => quietly(() => localStorage.removeItem(START_SCREEN_KEY));
 /**
  * The signed-in email in IndexedDB, read by public/sw.js to send only that account's
  * changes (USER_KEY there; sw.test.ts runs it against what the app keeps)
@@ -196,16 +199,6 @@ export const listCacheIds = async (prefix: string): Promise<string[]> =>
     .filter((k): k is string => typeof k === 'string' && k.startsWith(prefix))
     .map((k) => k.slice(prefix.length));
 
-/** Whose the kept page to open on is, or null */
-function keptFor(text: string): string | null {
-  const kept = quietly(() => JSON.parse(text) as unknown);
-  return typeof kept === 'object' &&
-    kept != null &&
-    typeof (kept as { email?: unknown }).email === 'string'
-    ? (kept as { email: string }).email
-    : null;
-}
-
 /**
  * Call once the signed-in email is known; someone else's cache is dropped
  */
@@ -218,15 +211,11 @@ export async function setCacheUser(email: string): Promise<void> {
 async function establishOwner(email: string): Promise<void> {
   if (logoutIntent()) throw new Error('Signed out');
   if (lastEmail() !== email) {
-    // The page to open on is kept when it's this person's own (nobody was signed in before)
-    const start =
-      lastEmail() == null ? quietly(() => localStorage.getItem(START_SCREEN_KEY)) : null;
     // What the last account hasn't sent yet stays, theirs alone, for when they're back
     await clearCache(() => true);
     if (logoutIntent() || (lastEmail() != null && lastEmail() !== email))
       throw new Error('Account changed');
     quietly(() => {
-      if (start != null && keptFor(start) === email) localStorage.setItem(START_SCREEN_KEY, start);
       if (lastEmail() !== email) {
         startSessionEpoch();
         localStorage.setItem(LAST_EMAIL_KEY, email);
@@ -299,8 +288,6 @@ export async function clearCache(
   const cleanup = [...forgetters].map((forget) => forget());
   quietly(() => {
     localStorage.removeItem(LAST_EMAIL_KEY);
-    // The page they open on is theirs too
-    localStorage.removeItem(START_SCREEN_KEY);
   });
   const storage = clearExceptUnsent(keepUnsentOf, leaving);
   // Pictures the service worker kept, so the next person can't see them

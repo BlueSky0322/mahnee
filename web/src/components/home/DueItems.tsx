@@ -14,7 +14,7 @@ import { showUndo } from '../common/undo-toast';
 import classes from './Recurring.module.css';
 import { dueText, recurringName, shortDay } from './recurring-text';
 
-// What's due now at the top of Home: each scheduled item that asks first (owner decision
+// What's due now at the top of Overview: each scheduled item that asks first (owner decision
 // D19: overdue when it was saved, moved back or brought back) whose next due date is today
 // or before, with Log it (records it on the day it was due, and moves it on) and Skip (moves
 // it on, recording nothing). Every other item is added on its day by the server.

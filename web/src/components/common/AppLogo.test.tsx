@@ -55,7 +55,7 @@ const sidebarLogo = async () => {
 
 describe('the logo in the sidebar', () => {
   test('is white on cobalt on the light theme, before another accent is chosen', async () => {
-    renderApp(withWallet(), '/');
+    renderApp(withWallet(), '/?overview');
     expect(colours(await sidebarLogo())).toEqual({
       tile: TOKENS.light['--accent'],
       mark: TOKENS.light['--accent-ink'],
@@ -65,7 +65,7 @@ describe('the logo in the sidebar', () => {
   test('takes the accent picked in Look and start, without reloading', async () => {
     const server = withWallet();
     server.me.settings.theme = 'light';
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     expect(colours(await sidebarLogo()).tile).toBe(TOKENS.light['--accent']);
     act(() => navigate('?settings=look'));
     const look = within(await screen.findByRole('region', { name: 'Look and start' }));
@@ -86,7 +86,7 @@ describe('the logo in the sidebar', () => {
       server.me.settings.theme = 'dark';
       server.me.settings.accent = accent;
       localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ theme: 'dark', accent }));
-      renderApp(server, '/');
+      renderApp(server, '/?overview');
       await waitFor(() =>
         expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('dark'),
       );
@@ -100,14 +100,14 @@ describe('the logo in the sidebar', () => {
 test('the signed-out screen shows the logo above Sign in', async () => {
   const server = fakeServer();
   server.health = 'signedOut';
-  renderApp(server, '/', { size: 'phone' });
+  renderApp(server, '/?overview', { size: 'phone' });
   const card = (await screen.findByText("You're signed out")).closest('[role="status"]')!;
   expect(within(card as HTMLElement).getByRole('img', { name: 'Mahnee' })).toBeTruthy();
   expect(within(card as HTMLElement).getByRole('button', { name: 'Sign in' })).toBeTruthy();
 });
 
 test('the first run shows the logo beside the name, before there is an account', async () => {
-  renderApp(fakeServer(), '/', { size: 'phone' });
+  renderApp(fakeServer(), '/?overview', { size: 'phone' });
   await screen.findByRole('heading', { level: 1, name: 'Where do you keep your money?' });
   const logo = screen.getByRole('img', { name: 'Mahnee' });
   expect(logo.parentElement!.textContent).toBe('Mahnee');

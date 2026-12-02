@@ -2,7 +2,7 @@ import type { DayTotal, Transaction, WeekStart } from '@shared/api';
 import { addDays, weekStartOf } from '@shared/period';
 import { dayByDay } from './day-by-day';
 
-// Home at a glance on a phone (owner audit, "Phone Home at a glance"): what was spent so
+// Overview on a phone (owner audit, "Phone Overview"): what was spent so
 // far this month, the day against the median daily spend, the week's biggest expense and
 // the last few days' entries. Only spending (expenses) counts towards the figures: income,
 // transfers and planned payments still to come never do. For an earlier month everything
@@ -11,7 +11,7 @@ import { dayByDay } from './day-by-day';
 /** How many days Recent activity goes back, the day itself included */
 export const RECENT_DAYS = 7;
 
-/** The days Home's glance looks at, all as the person's own calendar days */
+/** The days Overview's glance looks at, all as the person's own calendar days */
 export interface GlanceDays {
   /** Today, or an earlier month's last day */
   day: string;

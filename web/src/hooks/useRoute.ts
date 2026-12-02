@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { START_SCREENS, type StartScreen, isRowId } from '@shared/api';
+import { isRowId } from '@shared/api';
 import { isMonth } from '@shared/ledger';
-import { LAST_EMAIL_KEY, START_SCREEN_KEY } from '../offline/cache';
 import { addMonths, thisMonth } from '../utils/date-input';
-import { quietly } from '../utils/quietly';
 
-/** The sections of Settings, each at ?settings=<section>; the index is plain ?settings */
+/**
+ * The sections of Me (Settings), each at ?settings=<section>; the index is plain ?settings.
+ * Accounts is at its own address, ?accounts, and each account at ?account=<id>.
+ */
 export const SETTINGS_SECTIONS = [
   'account',
+  'accounts',
   'money',
   'adding',
   'look',
@@ -19,11 +21,11 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /** The page that's open; each page the app gains adds its own view here */
 export type Route =
-  /** month: an earlier month Home or Plan shows (2026-10); null for this month */
-  | { view: 'home'; month: string | null }
+  /** month: an earlier month Overview or Plan shows (2026-10); null for this month */
+  | { view: 'overview'; month: string | null }
   /**
-   * query: the address's filters, Activity's to read (components/activity/address.ts);
-   * select: a phone opens selecting, with no tab bar
+   * The app's first screen. query: the address's filters and month, Activity's to read
+   * (components/activity/address.ts); select: a phone opens selecting, with no tab bar
    */
   | { view: 'activity'; query: string; select: boolean }
   /**
@@ -37,19 +39,22 @@ export type Route =
       half: 'budgets' | 'scheduled';
       category: string | null;
     }
+  /** Accounts and one account: sections of Me */
   | { view: 'accounts' }
   | { view: 'account'; id: string }
-  /** section: null for the index, and for a section that has no page yet */
+  /** Me. section: null for the index, and for a section that has no page yet */
   | { view: 'settings'; section: SettingsSection | null }
   | { view: 'import' };
 
 /** Places that are always a tap away: the tab bar's and the sidebar's */
-export type Place = 'home' | 'activity' | 'plan' | 'accounts';
+export type Place = 'activity' | 'overview' | 'plan' | 'me';
 
 /** The place a page belongs to, marked as open in the tab bar and sidebar; null for none */
 export function placeOf(route: Route): Place | null {
-  if (route.view === 'account') return 'accounts';
-  if (route.view === 'settings' || route.view === 'import') return null;
+  if (route.view === 'settings' || route.view === 'accounts' || route.view === 'account') {
+    return 'me';
+  }
+  if (route.view === 'import') return null;
   return route.view;
 }
 
@@ -93,13 +98,15 @@ function replaceAlias() {
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}`);
 }
 
-// Any address that names no other page is the home page. A page named first wins over the
-// filters after it: ?activity&account=<id> is Activity, narrowed to that account.
+// Any address that names no other page is Activity, the first screen. A page named first wins
+// over the filters after it: ?activity&account=<id> is Activity, narrowed to that account.
 function readRoute(): Route {
   replaceAlias();
   const params = new URLSearchParams(window.location.search);
   if (params.has('settings')) {
     const section = params.get('settings');
+    // Accounts is a section of Me with an address of its own
+    if (section === 'accounts') return { view: 'accounts' };
     return { view: 'settings', section: isSection(section) ? section : null };
   }
   if (params.has('import')) return { view: 'import' };
@@ -114,15 +121,23 @@ function readRoute(): Route {
       category: readCategory(params.get('category')),
     };
   }
+  if (params.has('overview')) return { view: 'overview', month: readMonth(params) };
   if (params.has('accounts')) return { view: 'accounts' };
   const account = params.get('account');
   if (account) return { view: 'account', id: account };
-  return { view: 'home', month: readMonth(params) };
+  // A month named alone (?month=2026-10) is how Overview's earlier months were addressed when
+  // it was Home, the first screen; Activity names its own months after ?activity
+  if (params.has('month') && [...params.keys()].length === 1) {
+    return { view: 'overview', month: readMonth(params) };
+  }
+  // Activity reads its filters and month from the address itself
+  // (components/activity/address.ts)
+  return { view: 'activity', query: params.toString(), select: params.has('select') };
 }
 
 /**
  * What ?plan&category= names in place of a category for every expense, or all income, over
- * 12 months (Home's "Expenses so far" and "Income" open them). A category's id is 16
+ * 12 months (Overview's "Expenses so far" and "Income" open them). A category's id is 16
  * hexadecimal digits, so neither can be one.
  */
 export const ALL_EXPENSES = 'expenses';
@@ -137,76 +152,6 @@ const readCategory = (category: string | null) =>
 
 /** Sent each time navigate() changes the address */
 export const ROUTE_CHANGE = 'routechange';
-/** Marks this tab as started, so a reload isn't taken for a fresh start */
-export const SESSION_KEY = 'mahnee:session';
-
-/**
- * A fresh start at the app's own address, until the account is known: what it opened, and
- * whose choice that was ({ opened, chosenBy }), kept for this tab
- */
-const FRESH_START_KEY = 'mahnee:freshStart';
-
-/** The page a start screen is at: Home's address is bare */
-const startAddress = (start: StartScreen) => (start === 'home' ? '' : `?${start}`);
-
-/**
- * Opening the app afresh at its start address (the installed app's icon, or typing the
- * address) opens on the place chosen in Look and start: Home, Activity or Plan. The choice
- * kept on this device is used only while its account is the one last signed in here, so the
- * first paint is right; rememberStartScreen() puts it right once the account is known. A
- * reload, or a link to a particular page, keeps its own address. Called once at start,
- * before the first render.
- */
-export function openStartScreen() {
-  // Without storage, the app opens where the address says
-  quietly(() => {
-    sessionStorage.removeItem(FRESH_START_KEY);
-    const fresh = sessionStorage.getItem(SESSION_KEY) == null;
-    sessionStorage.setItem(SESSION_KEY, '1');
-    if (!fresh || window.location.search !== '') return;
-    const kept = readKept();
-    const chosenBy = localStorage.getItem(LAST_EMAIL_KEY);
-    const start = kept != null && kept.email === chosenBy ? kept.start : 'home';
-    sessionStorage.setItem(
-      FRESH_START_KEY,
-      JSON.stringify({
-        opened: startAddress(start),
-        chosenBy: kept != null && kept.email === chosenBy ? chosenBy : null,
-      }),
-    );
-    if (start !== 'home') {
-      window.history.replaceState(null, '', `${window.location.pathname}${startAddress(start)}`);
-    }
-  });
-}
-
-/** The page to open on kept on this device, and whose choice it is */
-function readKept(): { email: string; start: StartScreen } | null {
-  const kept = quietly(
-    () => JSON.parse(localStorage.getItem(START_SCREEN_KEY) ?? 'null') as unknown,
-  ) as { email?: unknown; start?: unknown } | null | undefined;
-  if (kept == null || typeof kept.email !== 'string') return null;
-  return (START_SCREENS as readonly unknown[]).includes(kept.start)
-    ? { email: kept.email, start: kept.start as StartScreen }
-    : null;
-}
-
-/**
- * Once it's known who's signed in and where they open the app: keeps that for the next
- * fresh start, and if this was one that opened somewhere else (someone else's choice, or
- * none kept yet) and nothing has been opened since, goes there now
- */
-export function rememberStartScreen(email: string, start: StartScreen) {
-  quietly(() => localStorage.setItem(START_SCREEN_KEY, JSON.stringify({ email, start })));
-  const started = quietly(() => {
-    const text = sessionStorage.getItem(FRESH_START_KEY);
-    sessionStorage.removeItem(FRESH_START_KEY);
-    return text == null ? null : (JSON.parse(text) as { opened: string; chosenBy: string | null });
-  });
-  if (started == null || started.chosenBy === email) return;
-  if (window.location.search !== started.opened || startAddress(start) === started.opened) return;
-  navigate(startAddress(start), { replace: true });
-}
 
 /**
  * A page with changes not saved can stop the app moving off it: given the address asked
@@ -274,19 +219,6 @@ export function goUp(address: string) {
     return;
   }
   navigate(address, { replace: true, back: true });
-}
-
-/**
- * Closes Settings: back to the page it was opened over, or Home when it was opened at its
- * own address
- */
-export function closeSettings() {
-  const from = cameFrom();
-  if (from != null && !new URLSearchParams(from).has('settings')) {
-    window.history.back();
-    return;
-  }
-  navigate('', { replace: true });
 }
 
 /** A new name for a visit: a place in the browser's history */

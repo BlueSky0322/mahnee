@@ -213,7 +213,7 @@ describe('all spending and all income over 12 months', () => {
     "Home's Expenses so far opens every expense over 12 months, never counting money moved between accounts (%s)",
     async (size) => {
       onTheSixth();
-      renderApp(withAYear(), '/', { size });
+      renderApp(withAYear(), '/?overview', { size });
       const user = userEvent.setup();
       await user.click(await homeCard('Expenses so far', 'RM 16.00'));
       await waitFor(() => expect(window.location.search).toBe('?plan&category=expenses'));
@@ -221,7 +221,7 @@ describe('all spending and all income over 12 months', () => {
       const view = await opened(size, 'All expenses');
       if (size === 'phone') {
         // A page of its own, with Back to Home and no tab bar
-        expect(view.getByRole('button', { name: 'Home' })).toBeTruthy();
+        expect(view.getByRole('button', { name: 'Overview' })).toBeTruthy();
         expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
       }
       expect(await view.findByText('RM 16.00')).toBeTruthy();
@@ -250,7 +250,7 @@ describe('all spending and all income over 12 months', () => {
 
   test.each(SIZES)("Home's Income opens all income over 12 months (%s)", async (size) => {
     onTheSixth();
-    renderApp(withAYear(), '/', { size });
+    renderApp(withAYear(), '/?overview', { size });
     const user = userEvent.setup();
     await user.click(await homeCard('Income', 'RM 50.00'));
     await waitFor(() => expect(window.location.search).toBe('?plan&category=income'));
@@ -282,8 +282,8 @@ describe('all spending and all income over 12 months', () => {
       expect(window.location.search).toBe('?plan&month=2026-09&category=expenses'),
     );
     const view = await opened('phone', 'All expenses');
-    await user.click(view.getByRole('button', { name: 'Home' }));
-    await waitFor(() => expect(window.location.search).toBe('?month=2026-09'));
+    await user.click(view.getByRole('button', { name: 'Overview' }));
+    await waitFor(() => expect(window.location.search).toBe('?overview&month=2026-09'));
     expect(await screen.findByRole('link', { name: /^Expenses so far/ })).toBeTruthy();
   });
 
@@ -363,7 +363,7 @@ describe('all spending and all income over 12 months', () => {
 
   test.each(SIZES)('opens both in a year with nothing in it (%s)', async (size) => {
     onTheSixth();
-    renderApp(withAccounts(), '/', { size });
+    renderApp(withAccounts(), '/?overview', { size });
     const user = userEvent.setup();
     for (const [card, name, prefix] of [
       ['Expenses so far', 'All expenses', 'Spent in November'],
@@ -380,9 +380,9 @@ describe('all spending and all income over 12 months', () => {
         months: expected(TO_NOVEMBER, {}),
         shown: ['Nov 2026, RM 0.00'],
       });
-      if (size === 'phone') await user.click(view.getByRole('button', { name: 'Home' }));
+      if (size === 'phone') await user.click(view.getByRole('button', { name: 'Overview' }));
       else act(() => window.history.back());
-      await waitFor(() => expect(window.location.search).toBe(''));
+      await waitFor(() => expect(window.location.search).toBe('?overview'));
     }
   });
 

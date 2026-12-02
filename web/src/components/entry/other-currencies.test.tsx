@@ -242,7 +242,7 @@ describe('Add in another currency', () => {
     'one tap on the pill opens every currency, the main one and yours first (%s)',
     async (size) => {
       // Only the main currency offered: a first foreign entry
-      renderApp(withWallet(), '/', { size });
+      renderApp(withWallet(), '/?overview', { size });
       const { user, form } = await openAdd();
       const button = pill(form);
       expect(button.textContent).toBe('RM');
@@ -277,7 +277,7 @@ describe('Add in another currency', () => {
     'the list starts with your currencies, then the ones used today (%s)',
     async (size) => {
       const server = withWallet(['USD']);
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       let { user, form } = await openAdd();
       form = await inCurrency(user, form, 'THB');
       await typeAmount(form, '50');
@@ -300,7 +300,7 @@ describe('Add in another currency', () => {
   );
 
   test('from the keyboard, Enter on the pill opens the list', async () => {
-    renderApp(withWallet(['THB']), '/', { size: 'desktop' });
+    renderApp(withWallet(['THB']), '/?overview', { size: 'desktop' });
     const { user, form } = await openAdd();
     pill(form).focus();
     await user.keyboard('{Enter}');
@@ -309,7 +309,7 @@ describe('Add in another currency', () => {
   });
 
   test.each(SIZES)('Alt+Down on the pill opens the list too (%s)', async (size) => {
-    renderApp(withWallet(['THB']), '/', { size });
+    renderApp(withWallet(['THB']), '/?overview', { size });
     const { user, form } = await openAdd();
     expect(pill(form).getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowDown');
     pill(form).focus();
@@ -318,7 +318,7 @@ describe('Add in another currency', () => {
   });
 
   test('the pill is named by what it shows', async () => {
-    renderApp(withWallet(['THB']), '/', { size: 'phone' });
+    renderApp(withWallet(['THB']), '/?overview', { size: 'phone' });
     const { user, form } = await openAdd();
     await user.click(form.getByRole('radio', { name: 'Income' }));
     const button = pill(form);
@@ -328,7 +328,7 @@ describe('Add in another currency', () => {
 
   test('a backdated entry says it is saved at its own day’s rate', async () => {
     const server = withWallet(['THB']);
-    renderApp(server, '/', { size: 'desktop' });
+    renderApp(server, '/?overview', { size: 'desktop' });
     const { user, form: opened } = await openAdd();
     const form = await inCurrency(user, opened, 'THB');
     await typeAmount(form, '120');
@@ -345,7 +345,7 @@ describe('Add in another currency', () => {
     "says what it comes to at today's rate, then saves what was typed (%s)",
     async (size) => {
       const server = withWallet(['THB']);
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const { user, form: opened } = await openAdd();
       const form = await inCurrency(user, opened, 'THB');
       await typeAmount(form, '120');
@@ -379,7 +379,7 @@ describe('Add in another currency', () => {
     async (size) => {
       const server = withWallet(['IDR']);
       server.rates.set('IDRMYR', 0.00028);
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const { user, form: opened } = await openAdd();
       const form = await inCurrency(user, opened, 'IDR');
       await typeAmount(form, '15000000');
@@ -400,7 +400,7 @@ describe('Add in another currency', () => {
   test('refuses a figure that comes to more than an entry can be, naming the limit', async () => {
     const server = withWallet(['EUR']);
     server.rates.set('EURMYR', 4.9);
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const { user, form: opened } = await openAdd();
     let form = await inCurrency(user, opened, 'EUR');
     await typeAmount(form, '12000000');
@@ -417,7 +417,7 @@ describe('Add in another currency', () => {
 
   test('offline, the hint uses the last rate known, and the entry is saved once back', async () => {
     const server = withWallet(['THB']);
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     let { user, form } = await openAdd();
     form = await inCurrency(user, form, 'THB');
     await typeAmount(form, '1');
@@ -426,7 +426,7 @@ describe('Add in another currency', () => {
     await settle();
 
     const back = goOffline(server);
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     ({ user, form } = await openAdd());
     // The draft kept what it was typed in
     expect(pill(form).getAttribute('aria-label')).toBe('THB, currency');
@@ -452,7 +452,7 @@ describe('Add in another currency', () => {
   test('online, a currency with no rate still needs one: never saved as pending', async () => {
     // JPY has no rate anywhere: the lookup fails while the connection is fine
     const server = withWallet(['JPY']);
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const { user, form: opened } = await openAdd();
     const form = await inCurrency(user, opened, 'JPY');
     await typeAmount(form, '500');
@@ -783,7 +783,7 @@ describe.each(['Pacific/Kiritimati', 'Pacific/Auckland'])('rate days in %s', (zo
   });
 
   test('a backdated entry names its own day', async () => {
-    renderApp(withWallet(['THB']), '/', { size: 'desktop' });
+    renderApp(withWallet(['THB']), '/?overview', { size: 'desktop' });
     const { user, form: opened } = await openAdd();
     const form = await inCurrency(user, opened, 'THB');
     await typeAmount(form, '120');
@@ -800,7 +800,7 @@ describe.each(['Pacific/Kiritimati', 'Pacific/Auckland'])('rate days in %s', (zo
 describe('travel sense', () => {
   test.each(SIZES)('opens Add in the currency of where the device is (%s)', async (size) => {
     deviceIn('Asia/Bangkok');
-    renderApp(withWallet(['USD', 'THB']), '/', { size });
+    renderApp(withWallet(['USD', 'THB']), '/?overview', { size });
     const { form } = await openAdd();
     expect(pill(form).getAttribute('aria-label')).toBe('THB, currency');
     expect(form.getByRole('button', { name: 'In THB today. Tap to change.' })).toBeTruthy();
@@ -808,7 +808,7 @@ describe('travel sense', () => {
 
   test('never picks a currency outside the list', async () => {
     deviceIn('Asia/Tokyo');
-    renderApp(withWallet(['THB']), '/', { size: 'phone' });
+    renderApp(withWallet(['THB']), '/?overview', { size: 'phone' });
     const { form } = await openAdd();
     expect(pill(form).getAttribute('aria-label')).toBe('RM, currency');
     expect(form.queryByRole('button', { name: /today\. Tap to change\.$/ })).toBeNull();
@@ -818,7 +818,7 @@ describe('travel sense', () => {
     deviceIn('Asia/Bangkok');
     const server = withWallet(['THB']);
     server.me.settings = { ...server.me.settings, travelSense: false };
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const { form } = await openAdd();
     expect(pill(form).getAttribute('aria-label')).toBe('RM, currency');
     expect(form.queryByRole('button', { name: /Tap to change/ })).toBeNull();
@@ -826,7 +826,7 @@ describe('travel sense', () => {
 
   test('follows the last two entries today, and Tap to change sets the day', async () => {
     const server = withWallet(['USD', 'THB']);
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const addIn = async (code: string) => {
       const { user, form: opened } = await openAdd();
       const form = await inCurrency(user, opened, code);

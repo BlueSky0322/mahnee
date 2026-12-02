@@ -75,8 +75,8 @@ describe('addresses', () => {
       expect(window.history.length).toBe(before);
       const user = userEvent.setup();
       if (size === 'phone') {
-        await user.click(screen.getByRole('button', { name: 'Settings' }));
-        expect(await pageTitle('Settings')).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'Me' }));
+        expect(await pageTitle('Me')).toBeTruthy();
         expect(window.location.search).toBe('?settings');
       } else {
         // A pane of Settings, its section marked beside it
@@ -130,8 +130,9 @@ describe('addresses', () => {
     expect(screen.queryByText('Category not found')).toBeNull();
   });
 
-  test("Home keeps its month: an earlier one at ?month=, its arrows on Home's address", async () => {
+  test("Overview keeps its month: an earlier one at &month=, its arrows on Overview's address", async () => {
     onTheSixth();
+    // An address Home had for an earlier month still opens it
     renderApp(withWallet(), '/?month=2026-10');
     const month = (name: string) => screen.findByRole('heading', { level: 1, name });
     const arrow = (name: 'Previous month' | 'Next month') => screen.getByRole('button', { name });
@@ -139,12 +140,12 @@ describe('addresses', () => {
     const user = userEvent.setup();
     await user.click(arrow('Previous month'));
     expect(await month('September 2026')).toBeTruthy();
-    expect(window.location.search).toBe('?month=2026-09');
+    expect(window.location.search).toBe('?overview&month=2026-09');
     await user.click(arrow('Next month'));
     expect(await month('October 2026')).toBeTruthy();
     await user.click(arrow('Next month'));
     expect(await month('November 2026')).toBeTruthy();
-    expect(window.location.search).toBe('');
+    expect(window.location.search).toBe('?overview');
   });
 
   // Each section has its own page (its controls come with pieces 12, 13 and 16)
@@ -159,9 +160,9 @@ describe('addresses', () => {
     expect(await pageTitle(title)).toBeTruthy();
   });
 
-  test('an unknown section of Settings opens Settings itself', async () => {
+  test('an unknown section of Me opens Me itself', async () => {
     renderApp(withWallet(), '/?settings=nothing', { size: 'phone' });
-    expect(await pageTitle('Settings')).toBeTruthy();
+    expect(await pageTitle('Me')).toBeTruthy();
   });
 
   // A phone goes back up with its back link; a computer's import is a dialog over Import and

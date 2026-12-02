@@ -4,10 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
 
-// Mahnee's logo and name at the top of a computer's sidebar go to Home (owner request
-// 2026-11-25), as Home in the places below them does: read out once, as "Mahnee, Home",
-// and from Home itself they stay put without adding to the history. How fresh the figures
-// are, beside the name, isn't part of it. Phones and tablets have no such header.
+// Mahnee's logo and name at the top of a computer's sidebar go to Activity, the first screen
+// (owner request 2026-11-25, then Home), as Activity in the places below them does: read out
+// once, as "Mahnee, Activity", and from Activity itself they stay put without adding to the
+// history. How fresh the figures are, beside the name, isn't part of it. Phones and tablets
+// have no such header.
 
 setupAppTests();
 
@@ -25,35 +26,37 @@ function withWallet() {
   return server;
 }
 
-const brand = () => screen.findByRole('link', { name: 'Mahnee, Home' });
-const onHome = () => screen.findByRole('searchbox', { name: 'Search everything' });
+const brand = () => screen.findByRole('link', { name: 'Mahnee, Activity' });
+const onActivity = async () => {
+  await screen.findByRole('heading', { level: 1, name: 'Activity' });
+  const places = await screen.findByRole('navigation', { name: 'Main' });
+  const open = places.querySelector('[aria-current="page"]');
+  expect(open?.textContent).toBe('Activity');
+};
 
 describe('the Mahnee name on a computer', () => {
-  test('goes to Home from another page, with a click', async () => {
-    renderApp(withWallet(), '/?activity', { size: 'desktop' });
-    await screen.findByRole('heading', { level: 1, name: 'Activity' });
+  test('goes to Activity from another page, with a click', async () => {
+    renderApp(withWallet(), '/?overview', { size: 'desktop' });
+    await screen.findByRole('region', { name: /at a glance$/ });
     const link = await brand();
     await userEvent.setup().click(link);
-    await onHome();
-    expect(window.location.search).toBe('');
+    await onActivity();
   });
 
-  test('goes to Home from the keyboard', async () => {
+  test('goes to Activity from the keyboard', async () => {
     renderApp(withWallet(), '/?plan', { size: 'desktop' });
     const link = await brand();
     link.focus();
     await userEvent.setup().keyboard('{Enter}');
-    await onHome();
-    expect(window.location.search).toBe('');
+    await onActivity();
   });
 
-  test('on Home, stays there without a new history entry', async () => {
+  test('on Activity, stays there without a new history entry', async () => {
     renderApp(withWallet(), '/', { size: 'desktop' });
-    await onHome();
+    await onActivity();
     const before = window.history.length;
     await userEvent.setup().click(await brand());
-    await onHome();
-    expect(window.location.search).toBe('');
+    await onActivity();
     expect(window.history.length).toBe(before);
   });
 
@@ -68,6 +71,6 @@ describe('the Mahnee name on a computer', () => {
   test.each(['phone', 'tablet'] as const)('a %s has no such link', async (size) => {
     renderApp(withWallet(), '/?activity', { size });
     await screen.findByRole('navigation', { name: 'Main' });
-    expect(screen.queryByRole('link', { name: 'Mahnee, Home' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Mahnee, Activity' })).toBeNull();
   });
 });

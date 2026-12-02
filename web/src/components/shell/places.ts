@@ -4,10 +4,10 @@ import { navigate } from '../../hooks/useRoute';
 
 /** The places, in the order the tab bar and sidebar list them, and each one's address */
 export const PLACES: { place: Place; label: string; address: string }[] = [
-  { place: 'home', label: 'Home', address: '' },
-  { place: 'activity', label: 'Activity', address: '?activity' },
+  { place: 'activity', label: 'Activity', address: '' },
+  { place: 'overview', label: 'Overview', address: '?overview' },
   { place: 'plan', label: 'Plan', address: '?plan' },
-  { place: 'accounts', label: 'Accounts', address: '?accounts' },
+  { place: 'me', label: 'Me', address: '?settings' },
 ];
 
 /**
@@ -21,5 +21,5 @@ export function goToPlace(e: MouseEvent, address: string) {
   navigate(address, { replace: true, back: true });
 }
 
-/** A place's link target: Home is the app's own address */
+/** A place's link target: Activity is the app's own address */
 export const hrefOf = (address: string) => address || window.location.pathname;

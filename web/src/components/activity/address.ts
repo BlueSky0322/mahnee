@@ -1,21 +1,27 @@
 import type { TransactionKind } from '@shared/ledger';
 import { TRANSACTION_KINDS } from '@shared/ledger';
 import type { SearchQuery } from '@shared/search';
-import { periodMonthOf, periodOf } from '@shared/period';
+import { isPeriodMonth, periodMonthOf, periodOf } from '@shared/period';
 import { MAX_SEARCH_TEXT, isCalendarDay, readKinds } from '@shared/search';
 
 // Activity's filters, as its address holds them (docs/feature-map.md, Pages): ?activity is
-// this month on every account, expenses and income (transfers only when asked for); &q=,
-// &account=, &category=, &kind= (one kind, two joined by a comma, or all); &scheduled (only what Scheduled added); the days as &day= (that day alone), &from= and &to= (both included), or
-// &dates=all (every month); and &select (selecting, on any screen). A part that makes no
-// sense is left out: a day that isn't one, a kind not known, and (once the ledger is
-// known) an account or category the person doesn't have. A day wins over from and to, and
-// those over all months. Each filter is written back in that order, only when it isn't
-// its default, so plain ?activity stays plain.
+// this month on every account, expenses and income (transfers only when asked for);
+// &month= an earlier month (the person's, shared/period.ts); &q= words, which search every
+// month; &account=, &category=, &kind= (one kind, two joined by a comma, or all);
+// &scheduled (only what Scheduled added); days other places link to, as &day= (that day
+// alone), &from= and &to= (both included), or &dates=all (every month); and &select
+// (selecting, on any screen). A part that makes no sense is left out: a day or month that
+// isn't one, a kind not known, and (once the ledger is known) an account or category the
+// person doesn't have. A day wins over from and to, those over all months, and all of them
+// over a month. Each filter is written back in that order, only when it isn't its default,
+// so plain ?activity stays plain.
 
-/** Which days: this month (the default), every one, one day, or from and/or to */
+/**
+ * Which days: one of the person's months (null for this one, the default), every one, one
+ * day, or from and/or to
+ */
 export type Days =
-  | { kind: 'month' }
+  | { kind: 'month'; month: string | null }
   | { kind: 'all' }
   | { kind: 'day'; day: string }
   | { kind: 'range'; from: string | null; to: string | null };
@@ -50,6 +56,15 @@ export const NO_FILTERS: Omit<Filters, 'q' | 'days' | 'select'> = {
 };
 
 const day = (v: string | null) => (v != null && isCalendarDay(v) ? v : null);
+/** A month the address names, 2000-01 or later; a later one than this is cleaned on Activity */
+const monthOf = (v: string | null) =>
+  v != null && isPeriodMonth(v) && v >= FIRST_MONTH ? v : null;
+
+/** The first month there can be */
+export const FIRST_MONTH = '2000-01';
+
+/** Activity on this month, as it opens */
+export const THIS_MONTH: Days = { kind: 'month', month: null };
 
 /**
  * The kinds the address names, by shared/search.ts's rule, or every kind for "all"; the
@@ -75,7 +90,7 @@ export function readFilters(query: string): Filters {
         ? { kind: 'range', from, to }
         : params.get('dates') === 'all'
           ? { kind: 'all' }
-          : { kind: 'month' };
+          : { kind: 'month', month: monthOf(params.get('month')) };
   return {
     q,
     account: params.get('account') || null,
@@ -105,6 +120,7 @@ export function writeFilters(filters: Filters) {
     put('to', days.to);
   }
   if (days.kind === 'all') parts.push('dates=all');
+  if (days.kind === 'month') put('month', days.month);
   if (filters.select) parts.push('select');
   return `?${parts.join('&')}`;
 }
@@ -127,18 +143,49 @@ export function dayRange(
   today: string,
   start = 1,
 ): { from: string | null; to: string | null } {
-  if (days.kind === 'month') return monthDays(periodMonthOf(today, start), start);
+  if (days.kind === 'month') return monthDays(shownMonth(days, today, start), start);
   if (days.kind === 'all') return { from: null, to: null };
   if (days.kind === 'day') return { from: days.day, to: days.day };
   return { from: days.from, to: days.to };
 }
 
-/** The search the filters make, on `today`, months from `start` */
+/** The month a month's days show: the one named, else this one */
+export const shownMonth = (days: Days & { kind: 'month' }, today: string, start = 1) =>
+  days.month ?? periodMonthOf(today, start);
+
+/** Whether words are looked for in every month, not the month shown */
+export const searchesEveryMonth = (filters: Filters) =>
+  filters.q !== '' && filters.days.kind === 'month';
+
+/**
+ * The search the filters make, on `today`, months from `start`: words in every month,
+ * unless other days were asked for
+ */
 export const searchOf = (filters: Filters, today: string, start = 1): SearchQuery => ({
   q: filters.q,
   account: filters.account,
   category: filters.category,
   kinds: filters.kinds,
-  ...dayRange(filters.days, today, start),
+  ...(searchesEveryMonth(filters)
+    ? { from: null, to: null }
+    : dayRange(filters.days, today, start)),
   ...(filters.scheduled && { scheduled: true }),
 });
+
+/**
+ * The days as Activity shows them: a range that is exactly one of the person's months (as
+ * Plan links to) is that month, and a month later than this one is this one
+ */
+export function asMonth(days: Days, today: string, start = 1): Days {
+  const current = periodMonthOf(today, start);
+  if (days.kind === 'month') {
+    return days.month != null && days.month >= current ? THIS_MONTH : days;
+  }
+  if (days.kind !== 'range' || days.from == null || days.to == null) return days;
+  if (!isCalendarDay(days.from)) return days;
+  const month = periodMonthOf(days.from, start);
+  if (month < FIRST_MONTH) return days;
+  const { from, to } = monthDays(month, start);
+  if (from !== days.from || to !== days.to) return days;
+  return month >= current ? THIS_MONTH : { kind: 'month', month };
+}

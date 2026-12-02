@@ -122,6 +122,17 @@ export function totalsLine(totals: AccountTotals, currency: string) {
   return parts.join(' · ');
 }
 
+/**
+ * Accounts' line on Me: "4 accounts · RM 12,340.00", the running ones and all of them
+ * together; "No accounts yet" with none
+ */
+export function accountsSummary(accounts: readonly Account[], currency: string) {
+  const running = accounts.filter((a) => !a.archived);
+  if (running.length === 0) return 'No accounts yet';
+  const count = `${running.length} ${running.length === 1 ? 'account' : 'accounts'}`;
+  return `${count} · ${signedMoneyText(accountTotals(running).togetherCents, currency)}`;
+}
+
 /** A group's total, without the currency: "4,247.65", or the cards' "331.90 owed" */
 export function groupText(group: 'have' | 'owed', cents: number, currency: string) {
   if (group === 'have') return `${cents < 0 ? '−' : ''}${formatAmount(cents, currency)}`;

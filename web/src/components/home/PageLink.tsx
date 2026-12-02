@@ -1,7 +1,7 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { navigate } from '../../hooks/useRoute';
 
-// A link from Home to another page of the app. A place (Activity, Plan) takes Home's place
+// A link from Overview to another page of the app. A place (Activity, Plan) takes Overview's place
 // in history, as the tab bar does; Settings opens over it, so Back returns (`push`).
 export default function PageLink({
   href,

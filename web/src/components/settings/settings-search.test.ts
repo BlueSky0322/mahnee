@@ -26,7 +26,7 @@ describe('searching settings', () => {
     expect(found.map(read)).toEqual([
       ['Month starts on', 'Money'],
       ['Main currency', 'Money · "the month end"'],
-      ['Home shows', 'Look and start · "the month-end figure"'],
+      ['Overview shows', 'Look and start · "the month-end figure"'],
     ]);
     expect(found.map(marked)).toEqual(['Month', 'month', 'month']);
     expect(found.map((r) => r.section)).toEqual(['money', 'money', 'look']);

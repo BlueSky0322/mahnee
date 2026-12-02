@@ -148,7 +148,7 @@ const comingRows = (region: HTMLElement) => within(region).getAllByRole('listite
 describe('what Scheduled added, on Home', () => {
   test("a phone's Home lists none of it, as drawn", async () => {
     tenthJustAfterMidnight();
-    renderApp(withScheduled(), '/', { size: 'phone' });
+    renderApp(withScheduled(), '/?overview', { size: 'phone' });
     expect(
       await screen.findByRole('region', { name: 'Day by day' }, { timeout: 3000 }),
     ).toBeTruthy();
@@ -161,7 +161,7 @@ describe('what Scheduled added, on Home', () => {
     'lists each entry still to check first, then what is coming, and names what was added (%s)',
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(withScheduled(), '/', { size });
+      renderApp(withScheduled(), '/?overview', { size });
       const coming = await comingUp();
       await waitFor(() =>
         expect(comingRows(coming)).toEqual([
@@ -185,7 +185,7 @@ describe('what Scheduled added, on Home', () => {
     'says nothing of what was added while nothing was (%s)',
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(withScheduled([POWER]), '/', { size });
+      renderApp(withScheduled([POWER]), '/?overview', { size });
       const coming = await comingUp();
       await waitFor(() =>
         expect(comingRows(coming)).toEqual(['Power · RM 210.40 Nov 20 · amount to check']),
@@ -205,7 +205,7 @@ describe('what Scheduled added, on Home', () => {
       await user.click(await screen.findByRole('button', { name: 'Water' }, { timeout: 3000 }));
       const form = within(await screen.findByRole('complementary', { name: /^Water, Nov 5/ }));
       await user.click(form.getByRole('button', { name: 'Save' }));
-      await user.click(screen.getAllByRole('link', { name: 'Home' })[0]);
+      await user.click(screen.getAllByRole('link', { name: 'Overview' })[0]);
       const coming = await comingUp();
       await waitFor(() =>
         expect(comingRows(coming)[0]).toBe('Power · RM 210.40 Nov 20 · amount to check'),
@@ -220,7 +220,7 @@ describe('what Scheduled added, on Home', () => {
       tenthJustAfterMidnight();
       const server = withScheduled();
       server.me.settings = { ...server.me.settings, homeDensity: 'essentials' };
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const coming = await comingUp();
       await waitFor(() =>
         expect(comingRows(coming)).toEqual([
@@ -253,7 +253,7 @@ describe('how much Home lists', () => {
         scheduled('Loan', { amountCents: 50_000, day: 28, nextDue: '2026-11-28' }),
       ]);
       added(server, gas, '2026-11-06', true);
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const coming = await comingUp();
       await waitFor(() =>
         expect(comingRows(coming)).toEqual([
@@ -278,7 +278,7 @@ describe('how much Home lists', () => {
       server.recurring.push(early, late);
       added(server, early, '2026-10-24');
       added(server, late, '2026-10-26');
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const coming = await comingUp();
       expect(await within(coming).findByText('Added this month: Late')).toBeTruthy();
     },
@@ -300,7 +300,7 @@ describe('Log it and Skip are for the items that ask first (D19)', () => {
         // Due last night and not added yet: the server adds it, nothing to ask
         scheduled('Phone', { amountCents: 6_000, day: 9, nextDue: '2026-11-09' }),
       ]);
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const due = await screen.findByRole('group', {
         name: 'Due: Insurance RM 99.00 from Maybank',
       });

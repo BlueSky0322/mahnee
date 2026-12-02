@@ -179,7 +179,7 @@ const copiesOf = async (email: string) =>
  * account's copy, kept on the same device before
  */
 async function seenFromThe1st(server: FakeServer) {
-  renderApp(server, '/', { size: 'phone' });
+  renderApp(server, '/?overview', { size: 'phone' });
   expect(await screen.findByRole('heading', { level: 1, name: 'November' })).toBeTruthy();
   go('/?plan&category=expenses');
   expect(await screen.findByText(/^Spent in November · /)).toBeTruthy();
@@ -218,7 +218,7 @@ describe('Home, with the month from the 25th', () => {
     'names the month for most of its days, and counts day 2 of 30 (%s)',
     async (size) => {
       onThe26th();
-      renderApp(fromThe25th(), '/', { size });
+      renderApp(fromThe25th(), '/?overview', { size });
       const title = size === 'phone' ? 'December' : 'December 2026';
       expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy();
       const spent = await screen.findByRole('link', { name: /^Expenses so far/ });
@@ -229,7 +229,7 @@ describe('Home, with the month from the 25th', () => {
 
   test.each(SIZES)('lays out the days from the 25th to the 24th (%s)', async (size) => {
     onThe26th();
-    renderApp(fromThe25th(), '/', { size });
+    renderApp(fromThe25th(), '/?overview', { size });
     const days = await screen.findByRole('region', { name: 'Day by day' });
     const grid = await within(days).findByRole('grid', {
       name: 'December 2026, each day against the median daily spend so far',
@@ -254,7 +254,7 @@ describe('Home, with the month from the 25th', () => {
 
   test.each(SIZES)("counts Tidy up from last month's first day (%s)", async (size) => {
     onThe26th();
-    renderApp(fromThe25th(), '/', { size });
+    renderApp(fromThe25th(), '/?overview', { size });
     await waitFor(() =>
       expect(
         screen.queryAllByRole('status').find((s) => /still in Other/.test(s.textContent ?? '')),
@@ -272,7 +272,7 @@ describe('Home, with the month from the 25th', () => {
 
   test('expects the month to end on the 24th: bills before it count, after it not', async () => {
     onThe26th();
-    renderApp(fromThe25th(), '/', { size: 'phone' });
+    renderApp(fromThe25th(), '/?overview', { size: 'phone' });
     const hero = await screen.findByRole('region', { name: 'Expected at month end' });
     // RM 100.00 less the 62.00 spent, and TNB's RM 189.00 on December 20; Rent on the 26th
     // is next month's
@@ -281,7 +281,7 @@ describe('Home, with the month from the 25th', () => {
 
   test('shows each budget with what last month left carried over', async () => {
     onThe26th();
-    renderApp(fromThe25th(), '/', { size: 'phone' });
+    renderApp(fromThe25th(), '/?overview', { size: 'phone' });
     const budgets = await screen.findByRole('region', { name: 'Budgets' });
     // RM 50.00 and the RM 46.00 November left; 8.00 spent so far
     await waitFor(() => expect(text(budgets)).toContain('Food RM 88.00 left RM 8.00 of RM 96.00'));
@@ -289,13 +289,13 @@ describe('Home, with the month from the 25th', () => {
 
   test.each(SIZES)('goes back to last month, October 25 to November 24 (%s)', async (size) => {
     onThe26th();
-    renderApp(fromThe25th(), '/', { size });
+    renderApp(fromThe25th(), '/?overview', { size });
     await screen.findByRole('heading', {
       level: 1,
       name: size === 'phone' ? 'December' : 'December 2026',
     });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Previous month' }));
-    await waitFor(() => expect(window.location.search).toBe('?month=2026-11'));
+    await waitFor(() => expect(window.location.search).toBe('?overview&month=2026-11'));
     expect(
       await screen.findByRole('heading', {
         level: 1,
@@ -309,9 +309,9 @@ describe('Home, with the month from the 25th', () => {
     expect(within(grid).getAllByRole('link')[0].getAttribute('aria-label')).toMatch(
       /^October 25, spent RM 32\.00/,
     );
-    // The next month is this one again, at Home's own address
+    // The next month is this one again, at Overview's own address
     await userEvent.setup().click(screen.getByRole('button', { name: 'Next month' }));
-    await waitFor(() => expect(window.location.search).toBe(''));
+    await waitFor(() => expect(window.location.search).toBe('?overview'));
   });
 
   test('payday: the month runs from the pay, named for the month it ends in', async () => {
@@ -328,7 +328,7 @@ describe('Home, with the month from the 25th', () => {
       monthStartMode: 'payday',
       monthStartPayId: pay.id,
     };
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     expect(await screen.findByRole('heading', { level: 1, name: 'December' })).toBeTruthy();
     const spent = await screen.findByRole('link', { name: /^Expenses so far/ });
     // November 20 to December 19: 4.00, 8.00 and 2.00
@@ -339,15 +339,16 @@ describe('Home, with the month from the 25th', () => {
 describe("the person's own day", () => {
   test('at 00:30 on November 25 there (still the 24th in UTC), it is December, day 1 of 30', async () => {
     onThe26th(25);
-    renderApp(fromThe25th(), '/', { size: 'phone' });
+    renderApp(fromThe25th(), '/?overview', { size: 'phone' });
     expect(await screen.findByRole('heading', { level: 1, name: 'December' })).toBeTruthy();
     const spent = await screen.findByRole('link', { name: /^Expenses so far/ });
     await waitFor(() => expect(text(spent)).toMatch(/ Day 1 of 30/));
   });
 
   test.each([
-    ['/?month=2027-03', ''],
-    ['/?month=2026-12', ''],
+    ['/?month=2027-03', '?overview'],
+    ['/?month=2026-12', '?overview'],
+    ['/?overview&month=2027-03', '?overview'],
   ])('an address past this month (%s) shows this month', async (path, after) => {
     onThe26th();
     renderApp(fromThe25th(), path, { size: 'phone' });
@@ -379,7 +380,7 @@ describe('a pay changed in Plan › Scheduled while the month starts on payday',
       monthStartMode: 'payday',
       monthStartPayId: pay.id,
     };
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const spentLine = async () =>
       text(await screen.findByRole('link', { name: /^Expenses so far/ }));
     // November 20 to December 19
@@ -398,7 +399,7 @@ describe('a pay changed in Plan › Scheduled while the month starts on payday',
     await waitFor(() => expect(server.recurring[0].day).toBe(25));
 
     // November 25 to December 24, with no reload
-    go('/');
+    go('/?overview');
     expect(await screen.findByRole('heading', { level: 1, name: 'December' })).toBeTruthy();
     await waitFor(async () =>
       expect(await spentLine()).toMatch(/^Expenses so far RM 10\.00 Day 2 of 30/),
@@ -415,7 +416,7 @@ describe('a pay changed in Plan › Scheduled while the month starts on payday',
     await waitFor(() => expect(server.me.settings.monthStartMode).toBe('date'));
 
     // Back on the 1st: November, day 26 of 30
-    go('/');
+    go('/?overview');
     expect(await screen.findByRole('heading', { level: 1, name: 'November' })).toBeTruthy();
     await waitFor(async () =>
       expect(await spentLine()).toMatch(/^Expenses so far RM 14\.00 Day 26 of 30/),
@@ -521,25 +522,20 @@ describe('12 months, with the month from the 25th', () => {
 
 describe("Activity and an account's days, with the month from the 25th", () => {
   test.each(SIZES)(
-    'This month is November 25 to December 24, Last month the one before (%s)',
+    'The month shown is November 25 to December 24, the one before October 25 on (%s)',
     async (size) => {
       onThe26th();
       renderApp(fromThe25th(), '/?activity', { size });
       await screen.findByRole('heading', { level: 1, name: 'Activity' });
       await waitFor(() => expect(asksFor('2026-11-25', '2026-12-24')).toBe(true));
+      const month = within(screen.getByRole('navigation', { name: 'Month' }));
+      expect(month.getByRole('heading', { name: 'December' })).toBeTruthy();
+      expect(month.getByText('Nov 25 – Dec 24')).toBeTruthy();
       const user = userEvent.setup();
-      // A phone's filters wait behind the header's search button
-      const find = screen.queryByRole('button', { name: /^Search and filters/ });
-      if (find != null) await user.click(find);
-      await user.click(screen.getByRole('button', { name: /^This month/ }));
-      const list = within(await screen.findByRole('dialog'));
-      await user.click(list.getByRole('radio', { name: 'Last month' }));
-      await waitFor(() =>
-        expect(window.location.search).toBe('?activity&from=2026-10-25&to=2026-11-24'),
-      );
+      await user.click(month.getByRole('button', { name: 'Previous month' }));
+      await waitFor(() => expect(window.location.search).toBe('?activity&month=2026-11'));
       await waitFor(() => expect(asksFor('2026-10-25', '2026-11-24')).toBe(true));
-      // Read back as Last month, not as some dates
-      expect(screen.getByRole('button', { name: /^Last month/ })).toBeTruthy();
+      expect(month.getByText('Oct 25 – Nov 24')).toBeTruthy();
     },
   );
 
@@ -595,7 +591,7 @@ describe('changing the month start day', () => {
       trend.release();
     }
 
-    go('/');
+    go('/?overview');
     expect(await screen.findByRole('heading', { level: 1, name: 'December' })).toBeTruthy();
     const spent = await screen.findByRole('link', { name: /^Expenses so far/ });
     await waitFor(() => expect(text(spent)).toMatch(/^Expenses so far RM 10\.00 Day 2 of 30/));
@@ -661,7 +657,7 @@ describe('changing the month start day', () => {
     const moveOn = onThe26th();
     const server = fromThe25th();
     // December seen with a connection
-    renderApp(server, '/', { size: 'desktop' });
+    renderApp(server, '/?overview', { size: 'desktop' });
     expect(await screen.findByRole('heading', { level: 1, name: 'December 2026' })).toBeTruthy();
     await screen.findByRole('link', { name: /^Expenses so far/ });
     await wait(100);
@@ -674,7 +670,7 @@ describe('changing the month start day', () => {
     // the balances one hour ago. The sidebar judges this month's, December's.
     moveOn(HOUR_MS);
     goOffline(server);
-    await reloadApp(server, '/', { size: 'desktop' });
+    await reloadApp(server, '/?overview', { size: 'desktop' });
     expect(await screen.findByRole('heading', { level: 1, name: 'December 2026' })).toBeTruthy();
     // The sidebar comes once the accounts are known, after the heading
     const sidebar = await screen.findByRole('complementary');

@@ -180,7 +180,7 @@ const rows = (region: HTMLElement) =>
 describe('Home at a glance', () => {
   test.each(SIZES)('says where the month will land, and the sum under it (%s)', async (size) => {
     tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/', { size });
+    renderApp(aMonthUnderWay(), '/?overview', { size });
     const hero = await monthEnd(size);
     // RM 8,157.00 today, less RM 189.00 of bills, plus RM 6,800.00 of pay
     await waitFor(() => expect(text(hero)).toContain('RM 14,768.00'));
@@ -190,7 +190,7 @@ describe('Home at a glance', () => {
 
   test.each(SIZES)("colours the month end's parts as drawn (%s)", async (size) => {
     tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/', { size });
+    renderApp(aMonthUnderWay(), '/?overview', { size });
     const hero = within(await monthEnd(size));
     await waitFor(() => expect(hero.getByText(/^− RM 189\.00/)).toBeTruthy());
     if (size === 'phone') {
@@ -208,19 +208,19 @@ describe('Home at a glance', () => {
 
   test.each(SIZES)('names the month, with arrows back but not past this one (%s)', async (size) => {
     tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/', { size });
+    renderApp(aMonthUnderWay(), '/?overview', { size });
     const title = size === 'phone' ? 'November' : 'November 2026';
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Next month' }).hasAttribute('disabled')).toBe(true);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Previous month' }));
-    await waitFor(() => expect(window.location.search).toBe('?month=2026-10'));
+    await waitFor(() => expect(window.location.search).toBe('?overview&month=2026-10'));
   });
 
   test.each(SIZES)(
     'shows spent so far with the day of the month, and what came in (%s)',
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(aMonthUnderWay(), '/', { size });
+      renderApp(aMonthUnderWay(), '/?overview', { size });
       const spent = await screen.findByRole('link', { name: /^Expenses so far/ });
       await waitFor(() =>
         expect(text(spent)).toBe('Expenses so far RM 39.00 Day 10 of 30 · Food running fast'),
@@ -237,7 +237,7 @@ describe('Home at a glance', () => {
     "asks to sort what's still in Other, opening Activity to do it (%s)",
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(aMonthUnderWay(), '/', { size });
+      renderApp(aMonthUnderWay(), '/?overview', { size });
       await waitFor(() => expect(tidyUp()).not.toBeNull());
       const tidy = tidyUp()!;
       // The 9 November entry and the one from 20 October
@@ -252,7 +252,7 @@ describe('Home at a glance', () => {
     'lays out each day against the median daily spend, opening each in Activity (%s)',
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(aMonthUnderWay(), '/', { size });
+      renderApp(aMonthUnderWay(), '/?overview', { size });
       const days = await screen.findByRole('region', { name: 'Day by day' });
       await waitFor(() => expect(text(days)).toContain('Median daily spend RM 1.50'));
       const grid = within(days).getByRole('grid', {
@@ -303,7 +303,7 @@ describe('Home at a glance', () => {
     'shows each budget against the month, with Plan a tap away (%s)',
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(aMonthUnderWay(), '/', { size });
+      renderApp(aMonthUnderWay(), '/?overview', { size });
       const budgets = await screen.findByRole('region', { name: 'Budgets' });
       expect(within(budgets).getByRole('link', { name: 'All of Plan' }).getAttribute('href')).toBe(
         '?plan',
@@ -341,7 +341,7 @@ describe('Home at a glance', () => {
 
   test("a phone's Home leaves what's coming up to the calendar's dots and Scheduled, as drawn", async () => {
     tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/', { size: 'phone' });
+    renderApp(aMonthUnderWay(), '/?overview', { size: 'phone' });
     const days = await screen.findByRole('region', { name: 'Day by day' });
     await waitFor(() =>
       expect(
@@ -355,7 +355,7 @@ describe('Home at a glance', () => {
 
   test('on a computer, lists what is coming up and opens Scheduled', async () => {
     tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/', { size: 'desktop' });
+    renderApp(aMonthUnderWay(), '/?overview', { size: 'desktop' });
     const coming = await screen.findByRole('region', { name: 'Coming up' });
     expect(rows(coming)).toEqual([
       'TNB electricity · RM 189.00 Nov 20 · Maybank Savings',
@@ -368,54 +368,26 @@ describe('Home at a glance', () => {
 
   test.each(SIZES)('leaves the lists to Activity and Accounts (%s)', async (size) => {
     tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/', { size });
+    renderApp(aMonthUnderWay(), '/?overview', { size });
     await screen.findByRole('region', { name: 'Day by day' });
     expect(screen.queryByRole('heading', { name: 'Accounts' })).toBeNull();
     // Every step done: a person under way isn't shown Getting started
     expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
   });
 
-  test('on a computer, searches everything from the top bar, and / puts the cursor there', async () => {
+  test('on a computer, Overview has no search of its own: Activity is a place away', async () => {
     tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/', { size: 'desktop' });
-    const user = userEvent.setup();
-    const search = await screen.findByRole('searchbox', { name: 'Search everything' });
-    await user.keyboard('/');
-    expect(document.activeElement).toBe(search);
-    await user.type(search, 'kopi{Enter}');
-    await screen.findByRole('heading', { level: 1, name: 'Activity' });
-    expect(window.location.search).toBe('?activity&q=kopi&dates=all');
-  });
-
-  test('on a computer, searching from Home finds an entry from an earlier month at once', async () => {
-    tenthJustAfterMidnight();
-    const server = aMonthUnderWay();
-    entry(server, '2026-10-14', 2_450, FOOD, { payee: 'Retro Bakery' });
-    renderApp(server, '/', { size: 'desktop' });
-    const user = userEvent.setup();
-    const search = await screen.findByRole('searchbox', { name: 'Search everything' });
-    await user.type(search, 'Retro Bakery{Enter}');
-    await screen.findByRole('heading', { level: 1, name: 'Activity' });
-    // Every month, not this one with the match a click away
-    const filters = within(await screen.findByRole('group', { name: 'Filters' }));
-    const dates = await filters.findByRole('button', { name: 'All months' });
-    expect(dates.getAttribute('aria-pressed')).toBe('true');
-    expect((await screen.findAllByText('Retro Bakery')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Search all months' })).toBeNull();
-    // Activity's own dates stay: This month narrows it again
-    await user.click(dates);
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('radio', { name: 'This month' }),
-    );
-    expect(await screen.findByRole('button', { name: 'Search all months' })).toBeTruthy();
-    expect(window.location.search).toBe('?activity&q=Retro%20Bakery');
+    renderApp(aMonthUnderWay(), '/?overview', { size: 'desktop' });
+    await screen.findByRole('region', { name: /at a glance$/ });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('region', { name: /^(Recent activity|Latest in)/ })).toBeNull();
   });
 
   test.each(SIZES)('starts the weeks on Sunday when the setting says so (%s)', async (size) => {
     tenthJustAfterMidnight();
     const server = aMonthUnderWay();
     server.me.settings.weekStart = 'sunday';
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const grid = await screen.findByRole('grid', {
       name: 'November 2026, each day against the median daily spend so far',
     });
@@ -450,7 +422,7 @@ describe('Home at a glance', () => {
           nextDue: '2026-11-28',
         }),
       );
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       // Listed in Coming up on a computer; a phone's Home has none (as drawn)
       if (size === 'desktop') {
         const coming = await screen.findByRole('region', { name: 'Coming up' });
@@ -490,7 +462,7 @@ describe('Home at a glance', () => {
       expect(within(grid).queryAllByRole('link', { name: /due$/ })).toEqual([]);
       expect(within(grid).queryAllByRole('link', { current: 'date' })).toEqual([]);
       await userEvent.setup().click(screen.getByRole('button', { name: 'Next month' }));
-      await waitFor(() => expect(window.location.search).toBe(''));
+      await waitFor(() => expect(window.location.search).toBe('?overview'));
     },
   );
 });
@@ -500,7 +472,7 @@ describe('the first day', () => {
     'starts from the one account, with nothing spent or scheduled (%s)',
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(firstDay(), '/', { size });
+      renderApp(firstDay(), '/?overview', { size });
       const hero = await monthEnd(size);
       await waitFor(() => expect(text(hero)).toContain('RM 5,000.00'));
       expect(text(hero)).toContain('Maybank Savings today');
@@ -525,7 +497,7 @@ describe('the first day', () => {
 
   test.each(SIZES)('lists the four steps left, the one done folded away (%s)', async (size) => {
     tenthJustAfterMidnight();
-    renderApp(firstDay(), '/', { size });
+    renderApp(firstDay(), '/?overview', { size });
     const started = await screen.findByRole('region', { name: 'Getting started' });
     await waitFor(() => expect(text(started)).toContain('1 of 5 done ·'));
     expect(rows(started)).toEqual([
@@ -597,7 +569,7 @@ describe('the first day', () => {
     tenthJustAfterMidnight();
     const server = firstDay();
     add(server);
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const started = await screen.findByRole('region', { name: 'Getting started' });
     await waitFor(() => expect(text(started)).toContain('2 of 5 done ·'));
     // Done steps fold away as the person goes, a tap from showing again
@@ -611,13 +583,13 @@ describe('the first day', () => {
   test.each(SIZES)('Hide puts Getting started away on this device for good (%s)', async (size) => {
     tenthJustAfterMidnight();
     const server = firstDay();
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const started = await screen.findByRole('region', { name: 'Getting started' });
     await userEvent.setup().click(within(started).getByRole('button', { name: 'Hide' }));
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull(),
     );
-    await reloadApp(server, '/', { size });
+    await reloadApp(server, '/?overview', { size });
     await screen.findByRole('region', { name: 'Day by day' });
     expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain(
@@ -648,7 +620,7 @@ describe('Getting started nearly done', () => {
     SIZES.flatMap((size) => (['everything', 'essentials'] as const).map((d) => [size, d] as const)),
   )('one step left is one row, with how far along and Hide (%s, %s)', async (size, density) => {
     tenthJustAfterMidnight();
-    renderApp(allButPastMonths(density), '/', { size });
+    renderApp(allButPastMonths(density), '/?overview', { size });
     const started = await screen.findByRole('region', { name: 'Getting started' });
     await waitFor(() => expect(text(started)).toContain('4 of 5 done'));
     expect(text(started)).toBe("Import past transactions From a bank's CSV 4 of 5 done · Hide");
@@ -673,7 +645,7 @@ describe('Getting started nearly done', () => {
       // This month's totals, then last month's, which Getting started needs, held back
       const thisMonth = holdNext(server, 'GET', '/api/summary');
       const lastMonth = holdNext(server, 'GET', '/api/summary');
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       thisMonth.release();
       const budgets = await screen.findByRole('region', { name: 'Budgets' });
       await new Promise((r) => setTimeout(r, 200));
@@ -692,7 +664,7 @@ describe('Getting started nearly done', () => {
       tenthJustAfterMidnight();
       const server = firstDay();
       localStorage.setItem(`getting-started-hidden:${server.me.email}`, '1');
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const budgets = await screen.findByRole('region', { name: 'Budgets' });
       await waitFor(() =>
         expect(
@@ -707,7 +679,7 @@ describe('Getting started nearly done', () => {
     const server = firstDay();
     server.accounts.push({ ...account(CASH, 'Cash', 'cash', 20_000), position: 1 });
     entry(server, '2026-11-03', 500, OTHER_EXPENSE_ID);
-    renderApp(server, '/', { size: 'desktop' });
+    renderApp(server, '/?overview', { size: 'desktop' });
     const started = await screen.findByRole('region', { name: 'Getting started' });
     await waitFor(() => expect(tidyUp()).not.toBeNull());
     expect(started.parentElement!.contains(tidyUp())).toBe(true);
@@ -722,7 +694,7 @@ describe('Day by day against the median daily spend', () => {
     // RM 5.00 on the 1st to the 6th, RM 9.00 on the 7th, nothing since: the median is RM 5.00
     for (let d = 1; d <= 6; d++) entry(server, `2026-11-0${d}`, 500, FOOD);
     entry(server, '2026-11-07', 900, FOOD);
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const days = await screen.findByRole('region', { name: 'Day by day' });
     await waitFor(() => expect(text(days)).toContain('Median daily spend RM 5.00'));
     const day = (name: string) => within(days).getByRole('link', { name });
@@ -740,7 +712,7 @@ describe('Day by day against the median daily spend', () => {
     const server = firstDay();
     server.accounts.push({ ...account(CASH, 'Cash', 'cash', 20_000), position: 1 });
     entry(server, '2026-11-03', 500, FOOD);
-    renderApp(server, '/', { size: 'desktop' });
+    renderApp(server, '/?overview', { size: 'desktop' });
     const days = await screen.findByRole('region', { name: 'Day by day' });
     await waitFor(() => expect(text(days)).toContain('Median daily spend RM 0.00'));
     const zero = within(days).getByRole('link', {
@@ -768,7 +740,7 @@ describe('what Home keeps and offers whatever loads first', () => {
       // Hidden on this device before, by this account
       localStorage.setItem(hiddenFor(server.me.email), '1');
       const me = holdNext(server, 'GET', '/api/me');
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       try {
         await new Promise((r) => setTimeout(r, 300));
         expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
@@ -788,7 +760,7 @@ describe('what Home keeps and offers whatever loads first', () => {
     const server = firstDay();
     localStorage.setItem(hiddenFor(server.me.email), '1');
     server.me = { ...server.me, email: 'ann@example.com', displayName: 'Ann' };
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const started = await screen.findByRole('region', { name: 'Getting started' });
     await userEvent.setup().click(within(started).getByRole('button', { name: 'Hide' }));
     await waitFor(() =>
@@ -798,14 +770,15 @@ describe('what Home keeps and offers whatever loads first', () => {
     expect(localStorage.getItem(hiddenFor(''))).toBeNull();
   });
 
-  test('keeps the way to Settings when the accounts fail to load (phone)', async () => {
+  test('keeps the way to Me when the accounts fail to load (phone)', async () => {
     tenthJustAfterMidnight();
     const server = firstDay();
     server.pathsDown.add('/api/accounts');
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     expect(await screen.findByText("Couldn't load your accounts.")).toBeTruthy();
     // (The theme moved to Look and start, reached from here)
-    expect(await screen.findByRole('link', { name: 'You and settings' })).toBeTruthy();
+    const places = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(places).getByRole('link', { name: 'Me' })).toBeTruthy();
   });
 
   test.each(SIZES)("asks about what's due now, this month only (%s)", async (size) => {
@@ -816,7 +789,7 @@ describe('what Home keeps and offers whatever loads first', () => {
     server.recurring.push(
       repeating('Rent', { amountCents: 5_000, day: 10, nextDue: '2026-11-10', askFirst: true }),
     );
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const due = await screen.findByText('Due: Rent RM 50.00 from Maybank Savings');
     const row = within(screen.getByRole('group', { name: due.textContent ?? '' }));
     await userEvent.setup().click(row.getByRole('button', { name: 'Log it' }));
@@ -841,7 +814,7 @@ describe('the first run', () => {
     'asks where the money is kept, before there is an account (%s)',
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(fakeServer(), '/', { size });
+      renderApp(fakeServer(), '/?overview', { size });
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Where do you keep your money?' }),
       ).toBeTruthy();
@@ -872,7 +845,7 @@ describe('the first run', () => {
 
   test.each(SIZES)('adds the account of the kind picked, then shows Home (%s)', async (size) => {
     tenthJustAfterMidnight();
-    renderApp(fakeServer(), '/', { size });
+    renderApp(fakeServer(), '/?overview', { size });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Card/ }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Add account' }));

@@ -529,7 +529,7 @@ describe('deleting several', () => {
 
     // Home has both: its month end is the Wallet's balance with nothing scheduled, beside
     // the month's spending so far
-    await goToPlace('Home');
+    await goToPlace('Overview');
     const figure = (name: RegExp) =>
       new RegExp(`^${name.source}\\s*(−?RM [\\d,.]+)`).exec(
         screen.queryByRole('link', { name })?.textContent ?? '',

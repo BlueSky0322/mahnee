@@ -89,17 +89,9 @@ async function openImportAndExport() {
   return user;
 }
 
-/** Out of Settings, from Import and export (where an import goes back to), on to Accounts */
+/** From Import and export (where an import goes back to) to Accounts, both in Me */
 async function settingsToAccounts() {
-  const user = userEvent.setup();
-  // A computer's Settings closes at once; a phone goes up to Settings, then Home
   await screen.findByRole('heading', { name: 'Import and export', level: 1 });
-  const close = screen.queryByRole('button', { name: 'Close settings' });
-  if (close != null) await user.click(close);
-  else {
-    await user.click(await screen.findByRole('button', { name: 'Settings' }));
-    await user.click(await screen.findByRole('button', { name: 'Home' }));
-  }
   await goToPlace('Accounts');
 }
 
@@ -204,7 +196,7 @@ describe("a bank's file", () => {
     'is mapped by column, previewed and imported, and the mapping is remembered (%s)',
     async (size) => {
       const server = withAccounts();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, csv(BANK_FILE), 'Maybank');
       expect(
@@ -262,7 +254,7 @@ describe("a bank's file", () => {
 
   test('imports money in and out from manually mapped columns', async () => {
     const server = withAccounts();
-    renderApp(server, '/', { size: 'desktop' });
+    renderApp(server, '/?overview', { size: 'desktop' });
     const user = await openImport();
     await pickFile(
       user,
@@ -329,7 +321,7 @@ describe('what an import does to the balance', () => {
     file = OCTOBER,
     comesTo = 'These 2 come to −RM 39.35',
   ) {
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = await openImport();
     await pickFile(user, csv(file, 'maybank-oct.csv'), 'Maybank');
     await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
@@ -530,7 +522,7 @@ describe('what an import does to the balance', () => {
 
   test('asks nothing when every row is after the account started', async () => {
     const server = startedToday();
-    renderApp(server, '/', { size: 'desktop' });
+    renderApp(server, '/?overview', { size: 'desktop' });
     const user = await openImport();
     await pickFile(
       user,
@@ -552,7 +544,7 @@ describe('what an import does to the balance', () => {
 describe('columns suggested by their names', () => {
   test('suggests columns with padded names and imports using the edited mapping', async () => {
     const server = withAccounts();
-    renderApp(server, '/', { size: 'desktop' });
+    renderApp(server, '/?overview', { size: 'desktop' });
     const user = await openImport();
     await pickFile(
       user,
@@ -578,7 +570,7 @@ describe('columns suggested by their names', () => {
   });
 
   test("reads a bank's Debit and Credit as money in and out", async () => {
-    renderApp(withAccounts(), '/', { size: 'phone' });
+    renderApp(withAccounts(), '/?overview', { size: 'phone' });
     const user = await openImport();
     await pickFile(
       user,
@@ -597,7 +589,7 @@ describe('columns suggested by their names', () => {
 
   test('a kept mapping whose column was renamed is suggested for that column alone', async () => {
     const server = withAccounts();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const user = await openImport();
     // Kept from an earlier file, once signed in
     rememberMapping(server.me.email, MAYBANK, {
@@ -617,7 +609,7 @@ describe('columns suggested by their names', () => {
   });
 
   test('leaves a column it could mistake unpicked', async () => {
-    renderApp(withAccounts(), '/', { size: 'desktop' });
+    renderApp(withAccounts(), '/?overview', { size: 'desktop' });
     const user = await openImport();
     await pickFile(
       user,
@@ -635,7 +627,7 @@ describe('columns suggested by their names', () => {
 describe('a payee or note too long to keep', () => {
   test.each(SIZES)('is shortened to fit, and the row says so (%s)', async (size) => {
     const server = withAccounts();
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = await openImport();
     const payee = `Long${'x'.repeat(90)}`;
     await pickFile(
@@ -680,7 +672,7 @@ describe('rows that look already saved', () => {
       const file = csv(
         'Date,Description,Amount\n' + '05/10/2026,Kopi Corner,-8.00\n' + '03/10/2026,Grab,-20.00\n',
       );
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, file, 'Maybank');
       await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
@@ -733,7 +725,7 @@ describe('categories', () => {
       const server = withAccounts();
       saved(server, { payee: 'Grab', categoryId: categoryId('Transport') });
       server.failNext.payeeCategories = 500;
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, csv('Date,Description,Amount\n05/10/2026,Grab,-20.00\n'), 'Maybank');
       await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
@@ -766,7 +758,7 @@ describe('categories', () => {
       // Filed before, on another account too
       saved(server, { payee: 'Grab', categoryId: categoryId('Transport'), accountId: WALLET });
       saved(server, { payee: 'Kopi Corner', categoryId: coffee, date: '2026-09-01' });
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const user = await openImport();
       await pickFile(
         user,
@@ -815,7 +807,7 @@ describe('the limit', () => {
     );
 
   test('a file over 16 MiB can be replaced without reading it into memory', async () => {
-    renderApp(withAccounts(), '/', { size: 'phone' });
+    renderApp(withAccounts(), '/?overview', { size: 'phone' });
     const user = await openImport();
     const large = new File([new Uint8Array(16 * 1024 * 1024 + 1)], 'statement.csv', {
       type: 'text/csv',
@@ -829,7 +821,7 @@ describe('the limit', () => {
   });
 
   test('refuses more than 5,000 rows before the preview', async () => {
-    renderApp(withAccounts(), '/', { size: 'desktop' });
+    renderApp(withAccounts(), '/?overview', { size: 'desktop' });
     const user = await openImport();
     await pickFile(user, rows(5_001), 'Maybank');
     expect(await screen.findByText(/5,001 rows/)).toBeTruthy();
@@ -840,7 +832,7 @@ describe('the limit', () => {
 
   test('imports 5,000 rows on a phone, through the outbox, each counted once', async () => {
     const server = withAccounts();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const user = await openImport();
     await pickFile(user, rows(5_000), 'Maybank');
     await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
@@ -883,7 +875,7 @@ describe('the limit', () => {
       saved(server, { date: '2026-05-12', payee: `Saved shop ${i}` });
     }
     server.pathsDown.add('/api/changes');
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const user = await openImport();
     await pickFile(
       user,
@@ -909,7 +901,7 @@ describe('the limit', () => {
 
   test('imports offline, knows what it has imported, and saves it once back', async () => {
     const server = withAccounts();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const user = await openImport();
     const file = csv(
       'Date,Description,Amount\n05/10/2026,Kopi Corner,-8.00\n06/10/2026,Grab,-20.00\n',
@@ -955,7 +947,7 @@ describe('offline, against the history on the device', () => {
 
   /** Opens the app afresh, so the ledger the test reaches is the page's own */
   async function openFresh(server: FakeServer) {
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     await screen.findByRole('navigation', { name: 'Main' });
   }
 
@@ -1073,14 +1065,14 @@ describe("Mahnee's own export", () => {
     async (size) => {
       const before = withHistory();
       const files = catchDownloads();
-      renderApp(before, '/', { size });
+      renderApp(before, '/?overview', { size });
       const exported = await exportFromSettings(files);
       const original = new TextDecoder().decode(await exported.arrayBuffer());
 
       // Someone starting afresh, with nothing yet
       await closeApp();
       const after = fakeServer();
-      renderApp(after, '/', { size });
+      renderApp(after, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, new File([original], 'mahnee-2026-11-06.csv', { type: 'text/csv' }));
       expect(await screen.findByText(/^This is a Mahnee export/)).toBeTruthy();
@@ -1166,7 +1158,7 @@ describe("Mahnee's own export", () => {
     "never changes an existing account's opening balance unless that line is ticked (%s)",
     async (size) => {
       const server = withAccounts();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, exportOf(150_000));
       expect(await screen.findByText(/^This is a Mahnee export/)).toBeTruthy();
@@ -1293,7 +1285,7 @@ describe("repeating bills in Mahnee's export", () => {
       onTheSixth();
       const before = withRepeating();
       const files = catchDownloads();
-      renderApp(before, '/', { size });
+      renderApp(before, '/?overview', { size });
       const original = new TextDecoder().decode(
         await (await exportFromSettings(files)).arrayBuffer(),
       );
@@ -1306,7 +1298,7 @@ describe("repeating bills in Mahnee's export", () => {
       // Someone starting afresh, with nothing yet
       await closeApp();
       const after = fakeServer();
-      renderApp(after, '/', { size });
+      renderApp(after, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, new File([original], 'mahnee-2026-11-06.csv', { type: 'text/csv' }));
       await screen.findByLabelText('Kind of Wallet');
@@ -1384,7 +1376,7 @@ describe("repeating bills in Mahnee's export", () => {
       onTheSixth();
       const server = withAccounts();
       server.recurring = [repeating('4', { archived: true })];
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const user = await openImport();
       const file =
         CSV_BOM +
@@ -1454,7 +1446,7 @@ describe("repeating lines in Mahnee's export: dates, what's already there, and w
 
   /** Opens Import on Home and picks `file`, an export */
   async function importing(server: FakeServer, file: File, size: (typeof SIZES)[number]) {
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const user = await openImport();
     await pickFile(user, file);
     await screen.findByText(/^This is a Mahnee export/);
@@ -1479,7 +1471,7 @@ describe("repeating lines in Mahnee's export: dates, what's already there, and w
         repeating({ payee: 'Badminton', schedule: 'weekly', day: 4, nextDue: '2026-11-05' }),
       ];
       const files = catchDownloads();
-      renderApp(before, '/', { size });
+      renderApp(before, '/?overview', { size });
       const original = new TextDecoder().decode(
         await (await exportFromSettings(files)).arrayBuffer(),
       );
@@ -1489,7 +1481,7 @@ describe("repeating lines in Mahnee's export: dates, what's already there, and w
 
       await closeApp();
       const after = fakeServer();
-      renderApp(after, '/', { size });
+      renderApp(after, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, new File([original], 'mahnee-2026-11-06.csv', { type: 'text/csv' }));
       await screen.findByLabelText('Kind of Wallet');
@@ -1744,7 +1736,7 @@ describe("repeating lines in Mahnee's export: dates, what's already there, and w
 
   test('the stand-in refuses a start after tomorrow in UTC, as the server does', async () => {
     const server = withAccounts();
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     const DAY_MS = 24 * 60 * 60 * 1000;
     const utcDay = (days: number) =>
       new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
@@ -1805,7 +1797,7 @@ describe('recording an import, and how it reads', () => {
 
   test('on a phone, names the file and account, the steps, and how many of each', async () => {
     const server = withGrab();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const user = await openImport();
     await pickFile(user, csv(FILE, 'maybank-oct.csv'), 'Maybank');
     expect(
@@ -1839,7 +1831,7 @@ describe('recording an import, and how it reads', () => {
 
   test('on a computer, says it all in its header, and Cancel saves nothing', async () => {
     const server = withGrab();
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     const user = await openImport();
     await pickFile(user, csv(FILE, 'maybank-oct.csv'), 'Maybank');
     expect(
@@ -1880,7 +1872,7 @@ describe('recording an import, and how it reads', () => {
 
   test('on a computer, is a dialog that takes the keyboard, keeps it, and gives it back', async () => {
     const server = withGrab();
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     const user = await openImport();
     await user.upload(screen.getByLabelText('Import a file'), csv(FILE, 'maybank-oct.csv'));
     const dialog = await screen.findByRole('dialog', { name: 'Import maybank-oct.csv' });
@@ -1911,7 +1903,7 @@ describe('recording an import, and how it reads', () => {
 
   test('on a computer, a click on the dimmed page around it keeps the file being looked over', async () => {
     const server = withGrab();
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     const user = await openImport();
     await user.upload(screen.getByLabelText('Import a file'), csv(FILE, 'maybank-oct.csv'));
     await screen.findByRole('dialog', { name: 'Import maybank-oct.csv' });
@@ -1928,7 +1920,7 @@ describe('recording an import, and how it reads', () => {
     'records the import, its entries naming it, and lists it under Recent imports (%s)',
     async (size) => {
       const server = withGrab();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       const user = await openImport();
       await pickFile(user, csv(FILE, 'maybank-oct.csv'), 'Maybank');
       await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
@@ -1968,7 +1960,7 @@ describe('recording an import, and how it reads', () => {
 
   test('offline, the import and its entries are kept and saved in order once back', async () => {
     const server = withAccounts();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const user = await openImport();
     await screen.findByLabelText(/^(Choose a file|Import a file)$/);
     const backOnline = goOffline(server);
@@ -1989,7 +1981,7 @@ describe('recording an import, and how it reads', () => {
 
   test('records nothing when no entry is added', async () => {
     const server = withAccounts();
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     const user = await openImport();
     await pickFile(user, csv(FILE, 'maybank-oct.csv'), 'Maybank');
     await mapColumns(user, { Date: 'Date', Amount: 'Amount', Payee: 'Description' });
@@ -2006,7 +1998,7 @@ describe('recording an import, and how it reads', () => {
 
   test("a file of some dates adds its entries only: no accounts, and says why a line can't go", async () => {
     const server = withAccounts();
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     const names = {
       accounts: new Map([
         [MAYBANK, { name: 'Maybank', currency: 'MYR' }],
@@ -2065,7 +2057,7 @@ describe('recording an import, and how it reads', () => {
 
   test('a file of some dates sets no opening balance and no repeating item, even if it holds them', async () => {
     const server = withAccounts();
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     const names = {
       accounts: new Map([[MAYBANK, { name: 'Maybank', currency: 'MYR' }]]),
       categories: new Map([[categoryId('Food'), { name: 'Food', parentId: null }]]),

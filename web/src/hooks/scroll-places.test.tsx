@@ -65,9 +65,9 @@ describe('where a page opens', () => {
   test.each(['phone', 'desktop'] as const)(
     'Home and Plan each keep their own place, and open at the top the first time (%s)',
     async (size) => {
-      renderApp(withWallet(), '/', { size });
+      renderApp(withWallet(), '/?overview', { size });
       letAppScroll();
-      await pageTitle(/November|October|December|Home/);
+      await pageTitle(/November|October|December/);
       scrollPage(520);
 
       await goToPlace('Plan');
@@ -75,7 +75,7 @@ describe('where a page opens', () => {
       await waitFor(() => expect(window.scrollY).toBe(0));
       scrollPage(240);
 
-      await goToPlace('Home');
+      await goToPlace('Overview');
       await waitFor(() => expect(window.scrollY).toBe(520));
 
       await goToPlace('Plan');
@@ -153,35 +153,35 @@ describe('where a page opens', () => {
   });
 
   test('a page left while it was still drawing keeps where it was, not where it got to', async () => {
-    renderApp(withWallet(), '/', { size: 'phone' });
+    renderApp(withWallet(), '/?overview', { size: 'phone' });
     letAppScroll();
-    await pageTitle(/November|October|December|Home/);
+    await pageTitle(/November|October|December/);
     scrollPage(520);
     await goToPlace('Plan');
     await pageTitle('Plan');
     // Home comes back short, still drawing, and is left before it's whole
     furthest = 100;
-    await goToPlace('Home');
+    await goToPlace('Overview');
     await waitFor(() => expect(window.scrollY).toBe(100));
     await goToPlace('Plan');
     await pageTitle('Plan');
     furthest = Infinity;
-    await goToPlace('Home');
+    await goToPlace('Overview');
     await waitFor(() => expect(window.scrollY).toBe(520));
   });
 
   test('each visit is its own: Back to an earlier month comes back where that one was', async () => {
-    renderApp(withWallet(), '/', { size: 'phone' });
+    renderApp(withWallet(), '/?overview', { size: 'phone' });
     letAppScroll();
     const user = userEvent.setup();
-    await pageTitle(/November|October|December|Home/);
+    await pageTitle(/November|October|December/);
     scrollPage(300);
     // An earlier month is the same page, so it stays put, and then is moved on its own
     await user.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(window.scrollY).toBe(300);
     scrollPage(50);
-    await goToPlace('Accounts');
-    await pageTitle('Accounts');
+    await goToPlace('Plan');
+    await pageTitle('Plan');
     window.history.back();
     await waitFor(() => expect(window.scrollY).toBe(300));
   });

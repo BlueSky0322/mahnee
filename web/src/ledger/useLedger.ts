@@ -31,7 +31,6 @@ import {
   fetchTransactionPage,
   searchTransactionsKey,
   homeTransactionsKey,
-  RECENT_ENTRIES,
   pendingChanges,
   pendingWithIds,
   shownPages,
@@ -309,9 +308,9 @@ export function useSearch(query: SearchQuery, { enabled = true } = {}): Found {
   };
 }
 
-/** Home's transaction rows. Desktop shows one short page, while the phone may page through a week. */
-export function useHomeRows(query: SearchQuery, { latest = false } = {}): Transactions {
-  const key = homeTransactionsKey(query, latest);
+/** The phone glance's rows on Overview, paging through a week */
+export function useHomeRows(query: SearchQuery): Transactions {
+  const key = homeTransactionsKey(query);
   const pending = useSyncExternalStore(subscribeUnsaved, pendingChanges);
   const mode = key[1];
   const value = key[2];
@@ -319,18 +318,18 @@ export function useHomeRows(query: SearchQuery, { latest = false } = {}): Transa
     (data: { pages: PageOnDevice[]; pageParams: (string | null)[] }) => {
       const transactions = shownPages(['transactions', mode, value], data, pending);
       return {
-        transactions: latest ? transactions.slice(0, RECENT_ENTRIES) : transactions,
+        transactions,
         onDevice: onDeviceOf(data.pages),
       };
     },
-    [mode, value, pending, latest],
+    [mode, value, pending],
   );
   const { data, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery({
       queryKey: key,
       queryFn: ({ pageParam }) => fetchTransactionPage(key, pageParam),
       initialPageParam: null as string | null,
-      getNextPageParam: (last) => (latest ? null : last.nextBefore),
+      getNextPageParam: (last) => last.nextBefore,
       select,
       networkMode: 'offlineFirst',
     });
@@ -397,7 +396,7 @@ export function useMonthTrend(month: string): Trend {
 }
 
 /**
- * When the server last confirmed what Home shows for `month` (the balances and that
+ * When the server last confirmed what Overview shows for `month` (the balances and that
  * month's totals), while any of it came from this device's copy rather than fresh from the
  * server: 0 when that time isn't known; null while all of it is fresh
  */

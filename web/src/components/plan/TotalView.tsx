@@ -16,10 +16,10 @@ import BackButton from '../ui/BackButton';
 const yearOf = (trend: MonthTrend, income: boolean): MonthAmount[] =>
   trend.months.map((m) => ({ month: m.month, cents: income ? m.incomeCents : m.spentCents }));
 
-// Every expense or all income over 12 months, opened from Home's "Expenses so far" and
+// Every expense or all income over 12 months, opened from Overview's "Expenses so far" and
 // "Income": the month's total against the usual (the average of the 11 months before), and
 // the 12 months as bars, ending at the month shown. Money moved between accounts is neither.
-// On phones and tablets it is a page of its own, with Back to Home; on a computer it sits
+// On phones and tablets it is a page of its own, with Back to Overview; on a computer it sits
 // beside Plan's table, as a category does.
 export default function TotalView({
   which,
@@ -37,12 +37,12 @@ export default function TotalView({
   const isPage = variant === 'page';
   const income = which === 'income';
   const name = income ? 'All income' : 'All expenses';
-  // Home's address for the month shown, where these are opened from
-  const back = () => goUp(shown.isCurrent ? '' : `?month=${shown.month}`);
+  // Overview's address for the month shown, where these are opened from
+  const back = () => goUp(shown.isCurrent ? '?overview' : `?overview&month=${shown.month}`);
 
   const header = isPage && (
     <header className={classes.pageHeader}>
-      <BackButton onClick={back}>Home</BackButton>
+      <BackButton onClick={back}>Overview</BackButton>
     </header>
   );
   const title = isPage ? (

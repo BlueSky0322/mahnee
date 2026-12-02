@@ -166,6 +166,8 @@ const registerRows = () =>
   within(screen.getByRole('table', { name: 'Transactions' }))
     .getAllByRole('row')
     .slice(1)
+    // A month's name over what's found in it is no entry
+    .filter((row) => within(row).queryAllByRole('cell').length > 0)
     .map((row) =>
       within(row)
         .getAllByRole('cell')
@@ -277,9 +279,15 @@ describe('the page', () => {
     expect(screen.getByRole('searchbox', { name: 'Search' }).getAttribute('placeholder')).toBe(
       'Payee, note, category or amount',
     );
-    for (const name of ['All accounts', 'All categories', 'This month']) {
+    for (const name of ['All accounts', 'All categories']) {
       expect(chip(name).getAttribute('aria-pressed')).toBe('false');
     }
+    // The month is Activity's own, over the list: no chip for the days
+    expect(within(screen.getByRole('group', { name: 'Filters' })).queryByText(/month/i)).toBeNull();
+    const month = within(screen.getByRole('navigation', { name: 'Month' }));
+    expect(month.getByRole('heading', { name: 'November' })).toBeTruthy();
+    expect(month.getByText('Nov 1 – Nov 30')).toBeTruthy();
+    expect(month.getByRole('button', { name: 'Next month' })).toHaveProperty('disabled', true);
     expect(
       within(results())
         .getAllByRole('heading', { level: 2 })
@@ -448,13 +456,13 @@ describe('the page', () => {
     },
   );
 
-  test('is a tap from Home, and Home a tap from it', async () => {
-    renderApp(withMonth(), '/', { size: 'phone' });
+  test("is the app's own address, a tap from Overview, and Overview a tap from it", async () => {
+    renderApp(withMonth(), '/?overview', { size: 'phone' });
     await goToPlace('Activity');
     expect(await screen.findByRole('heading', { name: 'Activity', level: 1 })).toBeTruthy();
-    expect(window.location.search).toBe('?activity');
-    await goToPlace('Home');
     expect(window.location.search).toBe('');
+    await goToPlace('Overview');
+    expect(window.location.search).toBe('?overview');
   });
 });
 
@@ -554,28 +562,97 @@ describe('the filters', () => {
     },
   );
 
-  test.each(SIZES)('the days: last month, all months, or dates picked (%s)', async (size) => {
-    const user = await open(withMonth(), size);
-    await waitFor(() => expect(titles(size)).toEqual(SHOWN));
-    await pick(user, 'This month', 'Last month');
-    await waitFor(() => expect(titles(size)).toEqual(['Bolt', 'Furniture shop', 'Parking']));
-    expect(window.location.search).toBe('?activity&from=2026-10-01&to=2026-10-31');
-    await pick(user, 'Last month', 'All months');
-    await waitFor(() => expect(titles(size)).toEqual([...SHOWN, ...EARLIER]));
-    expect(window.location.search).toBe('?activity&dates=all');
+  test.each(SIZES)(
+    'the month: the one before, the one after, never past this one (%s)',
+    async (size) => {
+      const user = await open(withMonth(), size);
+      await waitFor(() => expect(titles(size)).toEqual(SHOWN));
+      const month = () => within(screen.getByRole('navigation', { name: 'Month' }));
+      await user.click(month().getByRole('button', { name: 'Previous month' }));
+      await waitFor(() => expect(titles(size)).toEqual(['Bolt', 'Furniture shop', 'Parking']));
+      expect(window.location.search).toBe('?activity&month=2026-10');
+      expect(month().getByRole('heading', { name: 'October' })).toBeTruthy();
+      expect(month().getByText('Oct 1 – Oct 31')).toBeTruthy();
+      // Its figures are October's alone
+      hasFound(size, '3 found · RM 234.00 spent', ['RM 0.00', 'RM 234.00', '−RM 234.00']);
+      await user.click(month().getByRole('button', { name: 'Previous month' }));
+      await waitFor(() => expect(titles(size)).toEqual(['Bolt']));
+      expect(window.location.search).toBe('?activity&month=2026-09');
 
-    await user.click(chip('All months'));
-    const list = within(await screen.findByRole('dialog'));
-    await user.click(list.getByRole('radio', { name: 'Pick dates' }));
-    fireEvent.change(list.getByLabelText('From'), { target: { value: '2026-10-14' } });
-    fireEvent.change(list.getByLabelText('To'), { target: { value: '2026-11-03' } });
-    await user.click(list.getByRole('button', { name: 'Show these dates' }));
-    await waitFor(() => expect(titles(size)).toEqual(['Petronas', 'Bolt', 'Furniture shop']));
-    expect(chip('Oct 14 to Nov 3').getAttribute('aria-pressed')).toBe('true');
+      // Forward again, to this month, whose address is plain, and no further
+      await user.click(month().getByRole('button', { name: 'Next month' }));
+      await user.click(month().getByRole('button', { name: 'Next month' }));
+      await waitFor(() => expect(titles(size)).toEqual(SHOWN));
+      expect(window.location.search).toBe('?activity');
+      expect(month().getByRole('button', { name: 'Next month' })).toHaveProperty('disabled', true);
+    },
+  );
 
-    await pick(user, 'Oct 14 to Nov 3', 'This month');
-    await waitFor(() => expect(titles(size)).toEqual(SHOWN));
+  test('a month later than this one opens on this one', async () => {
+    await open(withMonth(), 'phone', '/?activity&month=2027-02');
+    await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    await waitFor(() => expect(window.location.search).toBe('?activity'));
+  });
+
+  test("Plan's link to a whole earlier month opens on that month", async () => {
+    await open(withMonth(), 'phone', '/?activity&from=2026-10-01&to=2026-10-31');
+    await waitFor(() => expect(titles('phone')).toEqual(['Bolt', 'Furniture shop', 'Parking']));
+    await waitFor(() => expect(window.location.search).toBe('?activity&month=2026-10'));
+    expect(screen.getByRole('heading', { name: 'October' })).toBeTruthy();
+  });
+
+  test.each(SIZES)(
+    'days another page links to show as a chip that goes back to the month (%s)',
+    async (size) => {
+      const user = await open(withMonth(), size, '/?activity&dates=all');
+      await waitFor(() => expect(titles(size)).toEqual([...SHOWN, ...EARLIER]));
+      // No month to step through while every month is listed
+      expect(screen.queryByRole('navigation', { name: 'Month' })).toBeNull();
+      expect(chip('All months').getAttribute('aria-pressed')).toBe('true');
+      await user.click(chip('All months'));
+      await waitFor(() => expect(titles(size)).toEqual(SHOWN));
+      expect(window.location.search).toBe('?activity');
+      expect(screen.getByRole('navigation', { name: 'Month' })).toBeTruthy();
+    },
+  );
+
+  test('a swipe across the list moves the month, right to the one before', async () => {
+    await open(withMonth(), 'phone');
+    await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    const swipe = (fromX: number, toX: number, y = 300) => {
+      const list = results();
+      fireEvent.touchStart(list, { touches: [{ clientX: fromX, clientY: y }] });
+      fireEvent.touchEnd(list, { changedTouches: [{ clientX: toX, clientY: y + 10 }] });
+    };
+    // Left on this month: there's none after it
+    swipe(300, 150);
     expect(window.location.search).toBe('?activity');
+    // From the edge, it's the phone's own Back
+    swipe(5, 200);
+    expect(window.location.search).toBe('?activity');
+    swipe(100, 250);
+    await waitFor(() => expect(titles('phone')).toEqual(['Bolt', 'Furniture shop', 'Parking']));
+    expect(window.location.search).toBe('?activity&month=2026-10');
+    // Down the list is scrolling, not a swipe
+    const list = results();
+    fireEvent.touchStart(list, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchEnd(list, { changedTouches: [{ clientX: 170, clientY: 400 }] });
+    expect(window.location.search).toBe('?activity&month=2026-10');
+    swipe(300, 150);
+    await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    expect(window.location.search).toBe('?activity');
+  });
+
+  test('while selecting, a swipe ticks nothing and moves no month', async () => {
+    const user = await open(withMonth(), 'phone');
+    await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await screen.findByRole('heading', { name: '0 selected' });
+    expect(screen.queryByRole('navigation', { name: 'Month' })).toBeNull();
+    const list = results();
+    fireEvent.touchStart(list, { touches: [{ clientX: 100, clientY: 300 }] });
+    fireEvent.touchEnd(list, { changedTouches: [{ clientX: 250, clientY: 300 }] });
+    expect(window.location.search).toBe('?activity&select');
   });
 
   test.each(SIZES)(
@@ -587,8 +664,16 @@ describe('the filters', () => {
       await user.type(box, 'kopitiam');
       await waitFor(() => expect(titles(size)).toEqual(['Kopitiam', 'Kopitiam']));
       await user.clear(box);
+      // Words look in every month, each month's found under its name
       await user.type(box, 'transport');
-      await waitFor(() => expect(titles(size)).toEqual(['Petronas']));
+      await waitFor(() => expect(titles(size)).toEqual(['Petronas', 'Bolt', 'Parking', 'Bolt']));
+      expect(screen.queryByRole('navigation', { name: 'Month' })).toBeNull();
+      expect(
+        screen
+          .getAllByRole(size === 'desktop' ? 'columnheader' : 'heading')
+          .map((h) => h.textContent)
+          .filter((t) => /^\w+ 2026$/.test(t ?? '')),
+      ).toEqual(['November 2026', 'October 2026', 'September 2026']);
       await user.clear(box);
       await user.type(box, '7.25');
       await waitFor(() => expect(titles(size)).toEqual(['Kedai Ali']));
@@ -854,17 +939,18 @@ describe('nothing to show', () => {
     expect(await screen.findByRole('heading', { name: 'No transactions match' })).toBeTruthy();
     // The transfer is in no count: it isn't a kind being shown
     await waitFor(() => hasLine('Nothing this month. 10 in other months.'));
-    await user.click(screen.getByRole('button', { name: 'Search all months' }));
-    await waitFor(() => expect(titles('phone')).toEqual([...SHOWN, ...EARLIER]));
+    // The month before is a step away
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    expect(window.location.search).toBe('?activity&month=2026-11');
   });
 
   test.each(SIZES)(
     'with nothing found, says what was looked for and how many are in other months (%s)',
     async (size) => {
-      const user = await open(withMonth(), size, `/?activity&q=bolt&category=${id('Transport')}`);
+      const user = await open(withMonth(), size, `/?activity&category=${id('Other')}`);
       expect(await screen.findByRole('heading', { name: 'No transactions match' })).toBeTruthy();
-      expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveProperty('value', 'bolt');
-      await waitFor(() => hasLine('No "bolt" in Transport this month. 2 in other months.'));
+      await waitFor(() => hasLine('Nothing in Other this month. 1 in another month.'));
       if (size === 'desktop') hasLine('0 found');
       else {
         expect(lines('0 found')).toHaveLength(0);
@@ -873,25 +959,27 @@ describe('nothing to show', () => {
       // No entry is open beside nothing
       expect(within(screen.getByRole('main')).queryByRole('complementary')).toBeNull();
 
-      // The words and the days stay; the chips go back to all
+      // The month stays; the chips go back to all
       await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-      await waitFor(() => hasLine('No "bolt" this month. 2 in other months.'));
+      await waitFor(() => expect(titles(size)).toEqual(SHOWN));
+      await showFilters(user);
       expect(chip('All categories').getAttribute('aria-pressed')).toBe('false');
-      expect(chip('This month').getAttribute('aria-pressed')).toBe('false');
-
-      await user.click(screen.getByRole('button', { name: 'Search all months' }));
-      await waitFor(() => expect(titles(size)).toEqual(['Bolt', 'Bolt']));
-      expect(chip('All months').getAttribute('aria-pressed')).toBe('true');
-      expect(window.location.search).toBe('?activity&q=bolt&dates=all');
     },
   );
+
+  test.each(SIZES)('words found nowhere say so, over every month (%s)', async (size) => {
+    await open(withMonth(), size, '/?activity&q=zzz');
+    expect(await screen.findByRole('heading', { name: 'No transactions match' })).toBeTruthy();
+    await waitFor(() => hasLine('No "zzz".'));
+    expect(screen.queryByRole('navigation', { name: 'Month' })).toBeNull();
+  });
 
   test.each(SIZES)(
     'offline with nothing loaded, asks for a connection, then shows (%s)',
     async (size) => {
       const server = withMonth();
-      // Opened on Home, then the connection drops before Activity has found anything
-      renderApp(server, '/', { size });
+      // Opened on Overview, then the connection drops before Activity has found anything
+      renderApp(server, '/?overview', { size });
       await screen.findByRole('navigation', { name: 'Main' });
       const back = goOffline(server);
       await goToPlace('Activity');

@@ -5,15 +5,14 @@ import { Root } from './Root';
 import { trackKeyboardInset } from './pwa/keyboard-inset';
 import { trackInstall } from './pwa/install';
 import { hideLaunchScreen } from './pwa/launch-screen';
-import { openStartScreen } from './hooks/useRoute';
-import { dropSignInMark } from './offline/cache';
+import { dropSignInMark, forgetStartScreen } from './offline/cache';
 import { keepStorageOnceInstalled } from './offline/storage';
 import { keepInstallIcons } from './pwa/install-icons';
 
-// Back from signing in: the address as it was, then (on a fresh start) the page chosen to
-// open on, before anything reads the address
+// Back from signing in: the address as it was, before anything reads it
 dropSignInMark();
-openStartScreen();
+// The app always opens on Activity: the page to open on that older versions kept goes
+forgetStartScreen();
 // Bottom sheets stay above the on-screen keyboard
 trackKeyboardInset();
 // The browser's install prompt comes once, early; keep it for the app's own buttons

@@ -1,6 +1,6 @@
 import type { Category, CategoryTotal } from '@shared/api';
 
-// A month's totals by category as Home shows them: each subcategory's amount rolled up
+// A month's totals by category as Overview shows them: each subcategory's amount rolled up
 // into its top-level category, so Food's total is what was filed under Food itself plus
 // what was filed under each of its subcategories. Archived categories still count:
 // what was spent in them was still spent.

@@ -551,7 +551,6 @@ describe('someone else signing in on this device', () => {
     server.me = { ...server.me, email: 'ann@example.com', displayName: 'Ann' };
     await reloadApp(server, '/?settings');
     expect(await screen.findByText('Ann')).toBeTruthy();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Close settings' }));
     await goToPlace('Accounts');
     expect(await row('Wallet')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Ryan's savings,/ })).toBeNull();

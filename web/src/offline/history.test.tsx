@@ -96,7 +96,7 @@ function withHistory() {
  * Opens the app online, as a fresh page: the modules the test reads below (the ledger's)
  * are then the ones this page runs
  */
-const openOnline = (server: FakeServer) => reloadApp(server, '/');
+const openOnline = (server: FakeServer) => reloadApp(server, '/?overview');
 
 /** Downloads the history now, as the app does in the background once it's online */
 async function download() {
@@ -138,6 +138,8 @@ const registerTitles = () =>
   within(screen.getByRole('table', { name: 'Transactions' }))
     .getAllByRole('row')
     .slice(1)
+    // A month's name over what's found in it is no entry
+    .filter((row) => within(row).queryAllByRole('cell').length > 0)
     .map((row) => within(row).queryByRole('button')?.textContent?.split(' · ')[0]);
 
 const SEPTEMBER_PATH = '/?activity&from=2026-09-01&to=2026-09-30';
@@ -279,7 +281,7 @@ describe('a download not finished', () => {
     // Back online: it carries on from Cash's second page, not from the start
     back();
     server.pathsDown.delete('/api/transactions');
-    await reloadApp(server, '/');
+    await reloadApp(server, '/?overview');
     await screen.findByRole('navigation', { name: 'Main' });
     vi.mocked(fetch).mockClear();
     await download();
@@ -312,7 +314,7 @@ describe('whose history', () => {
     server.me = { ...server.me, email: 'mei@example.com', displayName: 'Mei' };
     server.transactions = [];
     seed(server, { date: '2026-09-09', amountCents: 4_200, payee: 'Mei’s lunch' });
-    await reloadApp(server, '/');
+    await reloadApp(server, '/?overview');
     await screen.findByRole('navigation', { name: 'Main' });
     await download();
 

@@ -20,9 +20,10 @@ import activityCss from '../activity/Activity.module.css';
 import accountsCss from '../accounts/AccountsPage.module.css';
 
 // Look and start (R-Set-Look, R-Desk-Set-Look; digest 3.14; owner decisions D13-D15): the
-// theme, the accent, the colour of spending, how much Home shows and which page the app
-// opens on, each saved to the account at once. The theme's one-tap switch leaves Home's
-// header for this page. Names and figures are made up.
+// theme, the accent, the colour of spending and how much Overview shows, each saved to the
+// account at once. The app always opens on Activity, so there is no choice of where. The
+// theme's one-tap switch leaves Overview's header for this page. Names and figures are made
+// up.
 
 setupAppTests();
 
@@ -181,7 +182,7 @@ describe.each(SIZES)('Look and start (%s)', (size) => {
     expect(checked(colour)).toEqual(['Expenses in ink']);
     expect(page.getByText('Income is always green with a plus')).toBeTruthy();
 
-    const shows = named('Home shows', 'Home density');
+    const shows = named('Overview shows', 'Overview density');
     expect(
       within(shows)
         .getAllByRole('radio')
@@ -190,14 +191,7 @@ describe.each(SIZES)('Look and start (%s)', (size) => {
     expect(checked(shows)).toEqual(['Everything']);
     expect(page.getByText('Month end only, or everything')).toBeTruthy();
 
-    const start = named('Open the app on', 'Start screen');
-    expect(
-      within(start)
-        .getAllByRole('radio')
-        .map((r) => r.textContent),
-    ).toEqual(['Home', 'Activity', 'Plan']);
-    expect(checked(start)).toEqual(['Home']);
-    expect(page.getByText('Where you land each time')).toBeTruthy();
+    expect(page.queryByText('Open the app on')).toBeNull();
   });
 
   test('Theme: Dark is saved and shown at once, and Light after it', async () => {
@@ -274,22 +268,20 @@ describe.each(SIZES)('Look and start (%s)', (size) => {
     }
   });
 
-  test('Home shows and Open the app on are saved', async () => {
+  test('Overview shows is saved', async () => {
     const server = withWallet();
     const page = await openLook(server, size);
     const user = userEvent.setup();
     await user.click(page.getByRole('radio', { name: 'Essentials' }));
-    await user.click(page.getByRole('radio', { name: 'Plan' }));
     await waitFor(() => expect(server.me.settings.homeDensity).toBe('essentials'));
-    await waitFor(() => expect(server.me.settings.startScreen).toBe('plan'));
     const shows = page.getByRole('radiogroup', {
-      name: size === 'desktop' ? 'Home density' : 'Home shows',
+      name: size === 'desktop' ? 'Overview density' : 'Overview shows',
     });
     expect(checked(shows)).toEqual(['Essentials']);
   });
 
-  test("Home's header has no theme switch: the theme lives here", async () => {
-    renderApp(withWallet(), '/', { size });
+  test("Overview's header has no theme switch: the theme lives here", async () => {
+    renderApp(withWallet(), '/?overview', { size });
     if (size === 'phone') await screen.findByRole('region', { name: 'Expected at month end' });
     else await screen.findByRole('region', { name: /at a glance$/ });
     expect(screen.queryByRole('button', { name: /^Switch to (light|dark) mode$/ })).toBeNull();

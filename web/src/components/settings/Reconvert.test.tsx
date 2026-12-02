@@ -70,12 +70,10 @@ async function pickCurrency(code: string) {
   return user;
 }
 
-/** Back from Settings to the places, as a phone (Back twice) or a computer (Close) does */
+/** From Me to Overview, a place away */
 async function leaveSettings(user: ReturnType<typeof userEvent.setup>) {
-  const close = screen.queryByRole('button', { name: 'Close settings' });
-  if (close != null) return user.click(close);
-  await user.click(await screen.findByRole('button', { name: 'Settings' }));
-  await user.click(await screen.findByRole('button', { name: 'Home' }));
+  const places = await screen.findByRole('navigation', { name: 'Main' });
+  await user.click(within(places).getByRole('link', { name: 'Overview' }));
 }
 
 const together = async () =>
@@ -104,7 +102,7 @@ describe.each(SIZES)('changing the main currency (%s)', (size) => {
 
     // An entry added meanwhile shows at once, says it waits, and is saved once it's done
     await user.clear(search);
-    await goToPlace('Home');
+    await goToPlace('Overview');
     await addEntry('8');
     expect((await screen.findAllByText(/8\.00/)).length).toBeGreaterThan(0);
     expect(await screen.findByText(/^Converting to USD….* · 1 change waiting$/)).toBeTruthy();

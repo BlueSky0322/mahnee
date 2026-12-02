@@ -16,7 +16,7 @@ import classes from './Freshness.module.css';
 // seconds; an amber struck-through cloud with "From this device, 3 h old" while they come
 // from the copy kept on this device, or "Offline · 2 changes waiting" while changes wait
 // without a connection. Words that don't fit end in an ellipsis, whole in the tooltip and
-// for screen readers. Home's open month (this month elsewhere) is what's judged, with the
+// for screen readers. Overview's open month (this month elsewhere) is what's judged, with the
 // balances. Nothing is said until the accounts first load.
 
 const ICONS = { check: CloudCheck, up: CloudArrowUp, slash: CloudSlash };

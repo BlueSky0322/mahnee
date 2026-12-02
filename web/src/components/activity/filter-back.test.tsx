@@ -70,9 +70,9 @@ function withTwo() {
 
 type Size = 'phone' | 'tablet' | 'desktop';
 
-/** Home first, then Activity at `activity` opened from it, a step of its own */
-async function fromHome(size: Size, activity = '?activity') {
-  renderApp(withTwo(), '/', { size });
+/** Overview first, then Activity at `activity` opened from it, a step of its own */
+async function fromOverview(size: Size, activity = '?activity') {
+  renderApp(withTwo(), '/?overview', { size });
   await screen.findByRole('heading', { name: /^November/, level: 1 });
   act(() => navigate(activity));
   await screen.findByRole('heading', { name: /^(Activity|\d+ selected)$/, level: 1 });
@@ -120,17 +120,17 @@ async function back() {
   return was;
 }
 
-/** Back leaves Activity for Home, the page it was opened from */
-async function backToHome() {
+/** Back leaves Activity for Overview, the page it was opened from */
+async function backToOverview() {
   await back();
-  await waitFor(() => expect(window.location.search).toBe(''));
+  await waitFor(() => expect(window.location.search).toBe('?overview'));
   expect(await screen.findByRole('heading', { name: /^November/, level: 1 })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Activity', level: 1 })).toBeNull();
 }
 
 describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
   test('opening a filter, then Back: it closes, and the filter and the page stay', async () => {
-    const user = await fromHome(size, `?activity&account=${WALLET}`);
+    const user = await fromOverview(size, `?activity&account=${WALLET}`);
     await user.click(chip('Wallet'));
     await screen.findByRole('dialog', { name: 'Account' });
     if (size === 'phone') await back();
@@ -140,31 +140,31 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
     expect(screen.getByRole('heading', { name: 'Activity', level: 1 })).toBeTruthy();
     expect(chip('Wallet').getAttribute('aria-pressed')).toBe('true');
     expect(notes()).toEqual(['coffee']);
-    await backToHome();
+    await backToOverview();
   });
 
   test('picking a filter, then Back: Activity is left, never the filter before', async () => {
-    const user = await fromHome(size);
+    const user = await fromOverview(size);
     await openFind(user);
     await pick(user, 'All accounts', 'Bank');
     expect(window.location.search).toBe(`?activity&account=${BANK}`);
     expect(chip('Bank').getAttribute('aria-pressed')).toBe('true');
     await waitFor(() => expect(notes()).toEqual(['rent']));
-    await backToHome();
+    await backToOverview();
   });
 
   test('picking twice in a row, then Back: Activity is left, with neither pick on the way', async () => {
-    const user = await fromHome(size);
+    const user = await fromOverview(size);
     await openFind(user);
     await pick(user, 'All accounts', 'Bank');
     await pick(user, 'Bank', 'Wallet');
     expect(window.location.search).toBe(`?activity&account=${WALLET}`);
     await waitFor(() => expect(notes()).toEqual(['coffee']));
-    await backToHome();
+    await backToOverview();
   });
 
   test('selecting, a filter changed, then Done: selecting ends and leaves no step', async () => {
-    const user = await fromHome(size, `?activity&account=${WALLET}`);
+    const user = await fromOverview(size, `?activity&account=${WALLET}`);
     await user.click(screen.getByRole('button', { name: 'Select' }));
     await screen.findByRole('heading', { name: '0 selected' });
     await pick(user, 'Wallet', 'Bank');
@@ -176,11 +176,11 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
     expect(window.location.search).toBe(`?activity&account=${BANK}`);
     expect(chip('Bank').getAttribute('aria-pressed')).toBe('true');
     expect(notes()).toEqual(['rent']);
-    await backToHome();
+    await backToOverview();
   });
 
   test('selecting, a filter changed, then Back: selecting ends, the new filter stays', async () => {
-    const user = await fromHome(size, `?activity&account=${WALLET}`);
+    const user = await fromOverview(size, `?activity&account=${WALLET}`);
     await user.click(screen.getByRole('button', { name: 'Select' }));
     await screen.findByRole('heading', { name: '0 selected' });
     await pick(user, 'Wallet', 'Bank');
@@ -191,16 +191,16 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
     expect(window.location.search).toBe(`?activity&account=${BANK}`);
     expect(chip('Bank').getAttribute('aria-pressed')).toBe('true');
     expect(notes()).toEqual(['rent']);
-    await backToHome();
+    await backToOverview();
   });
 });
 
 describe('on a computer', () => {
   test('picking a filter, then Back: Activity is left, as before', async () => {
-    const user = await fromHome('desktop');
+    const user = await fromOverview('desktop');
     await pick(user, 'All accounts', 'Bank');
     await pick(user, 'Bank', 'Wallet');
     expect(window.location.search).toBe(`?activity&account=${WALLET}`);
-    await backToHome();
+    await backToOverview();
   });
 });

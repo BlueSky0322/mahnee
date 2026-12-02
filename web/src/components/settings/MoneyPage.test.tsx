@@ -123,7 +123,7 @@ describe('Settings › Money', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'Money' })).toBeTruthy();
       const card = await moneyCard();
       expect(within(card).getByText('When budgets reset')).toBeTruthy();
-      expect(within(card).getByText('For the calendar on Home')).toBeTruthy();
+      expect(within(card).getByText('For the calendar on Overview')).toBeTruthy();
       expect((await monthButton()).textContent).toContain('The 25th');
       const week = within(card).getByRole('radiogroup', { name: 'Week starts on' });
       expect(
@@ -377,7 +377,7 @@ describe('Settings › Money', () => {
   });
 
   test.each(SIZES)(
-    "the week's start is saved at once, and Home's calendar follows it (%s)",
+    "the week's start is saved at once, and Overview's calendar follows it (%s)",
     async (size) => {
       onNovember(10);
       const server = withWallet();
@@ -401,7 +401,7 @@ describe('Settings › Money', () => {
       expect(checked(week)).toEqual(['Sunday']);
       await waitFor(() => expect(server.me.settings.weekStart).toBe('sunday'));
 
-      window.history.pushState(null, '', '/');
+      window.history.pushState(null, '', '/?overview');
       window.dispatchEvent(new PopStateEvent('popstate'));
       const days = await screen.findByRole('region', { name: 'Day by day' });
       expect((await within(days).findAllByRole('columnheader')).map((h) => h.textContent)).toEqual([

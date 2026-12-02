@@ -178,18 +178,15 @@ describe.each(SIZES)('saving settings (%s)', (size) => {
     await waitFor(() => expect(toasts()).toEqual([{ role: 'status', text: 'Name set to Mei' }]));
   });
 
-  test('leaving Settings before the pause still saves, straight away', async () => {
+  test('leaving Me before the pause still saves, straight away', async () => {
     const server = fakeServer();
     const page = await openLook(server, size);
     await settle();
     const { user } = stopClock();
     await user.click(page.getByRole('radio', { name: 'Graphite' }));
-    if (size === 'desktop') {
-      await user.click(screen.getByRole('button', { name: 'Close settings' }));
-    } else {
-      await user.click(screen.getByRole('button', { name: 'Settings' }));
-      await user.click(await screen.findByRole('button', { name: 'Home' }));
-    }
+    // No account yet: Me's own Back goes to the first run (a phone's from Me's index)
+    if (size === 'phone') await user.click(screen.getByRole('button', { name: 'Me' }));
+    await user.click(await screen.findByRole('button', { name: 'Back' }));
     await waitFor(() => expect(server.me.settings.accent).toBe('graphite'));
     expect(saves()).toEqual([{ settings: { accent: 'graphite' } }]);
     vi.useRealTimers();
@@ -544,7 +541,8 @@ test('a save still on its way when the app closes never shows on the app opened 
   const held = holdNext(first, 'PATCH', '/api/me');
   const user = userEvent.setup();
   await user.click(page.getByRole('radio', { name: 'Rust' }));
-  await user.click(screen.getByRole('button', { name: 'Close settings' }));
+  // No account yet: Me's own Back goes to the first run
+  await user.click(screen.getByRole('button', { name: 'Back' }));
   await waitFor(() => expect(saves()).toEqual([{ settings: { accent: 'rust' } }]));
   // The app closes with the save unanswered, and its answer comes once it has closed
   cleanup();
@@ -559,7 +557,7 @@ test('a save still on its way when the app closes never shows on the app opened 
   const next = fakeServer();
   next.me.settings.theme = 'dark';
   localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ theme: 'dark', accent: 'cobalt' }));
-  renderApp(next, '/');
+  renderApp(next, '/?overview');
   await screen.findByRole('heading', { level: 1, name: 'Where do you keep your money?' });
   await settle();
   expect(document.documentElement.dataset.mantineColorScheme).toBe('dark');

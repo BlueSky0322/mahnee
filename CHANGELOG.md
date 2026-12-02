@@ -14,6 +14,10 @@ For agents:
 
 ## 2026-12-02
 
+- Changed: the app opens on Activity, which shows one month at a time with arrows to move between months, or a swipe on a phone or tablet; typing words searches every month, grouped by month [#105]
+- Changed: Home is now Overview, without the latest entries or search; the places are Activity, Overview, Plan and Me [#105]
+- Changed: Settings is Me, a place in the tab bar and sidebar, and Accounts lives in Me [#105]
+- Removed: the Open the app on setting; the app always opens on Activity [#105]
 - Changed: on a phone or tablet, selecting on Activity shows what's ticked as income, expenses and net at the top; the bar at the foot keeps only Delete and Change category [#104]
 - Changed: on a phone, a category with nothing under it is picked with one tap; one with subcategories shows them, and a second tap picks it [#102]
 - Changed: on a phone or tablet, selecting on Activity keeps the day layout, adding a tick to each row [#102]
@@ -262,3 +266,4 @@ For agents:
 [#96]: https://github.com/BlueSky0322/mahnee/pull/96
 [#102]: https://github.com/BlueSky0322/mahnee/pull/102
 [#104]: https://github.com/BlueSky0322/mahnee/pull/104
+[#105]: https://github.com/BlueSky0322/mahnee/pull/105

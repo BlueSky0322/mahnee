@@ -89,7 +89,7 @@ function goOffline(server: FakeServer) {
 }
 
 /** `path` opened once with a connection, so this device keeps what it showed */
-async function seenOnce(server: FakeServer, size: Size, path = '/') {
+async function seenOnce(server: FakeServer, size: Size, path = '/?overview') {
   renderApp(server, path, { size });
   await wallet();
   // What's kept on the device is written just after it's shown
@@ -98,7 +98,9 @@ async function seenOnce(server: FakeServer, size: Size, path = '/') {
 
 /** Where the label is drawn: under Home's title on phones, in the sidebar on a computer */
 function labelArea(size: Size) {
-  if (size === 'desktop') return within(screen.getByRole('complementary'));
+  if (size === 'desktop') {
+    return within(screen.getByRole('navigation', { name: 'Main' }).closest('aside')!);
+  }
   const title = screen.getByRole('heading', { level: 1 });
   return within(title.closest('header')!);
 }
@@ -142,15 +144,15 @@ function watchLabels() {
 }
 
 /** Adds an account on Accounts, where they're listed, and comes back to Home */
-async function addAccount(name: string) {
+async function addAccount(name: string, { onAccounts = false } = {}) {
   const user = userEvent.setup();
-  await goToPlace('Accounts');
+  if (!onAccounts) await goToPlace('Accounts');
   await user.click((await screen.findAllByRole('button', { name: 'Add account' }))[0]);
   const form = within(await screen.findByRole('dialog'));
   await user.type(form.getByLabelText('Name'), name);
   await user.click(form.getByRole('button', { name: 'Add account' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  await goToPlace('Home');
+  if (!onAccounts) await goToPlace('Overview');
 }
 
 describe('how fresh the figures are', () => {
@@ -158,7 +160,7 @@ describe('how fresh the figures are', () => {
     'fresh from the server, it says "Up to date", once, where it belongs (%s)',
     async (size) => {
       const server = withWallet();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await wallet();
       await wait(100);
       expect(labelArea(size).getByText('Up to date')).toBeTruthy();
@@ -173,7 +175,7 @@ describe('how fresh the figures are', () => {
   test('nothing is said while the figures load for the first time', async () => {
     const server = withWallet();
     const accounts = holdNext(server, 'GET', '/api/accounts');
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     try {
       await screen.findByRole('heading', { level: 1 });
       await wait(200);
@@ -194,7 +196,7 @@ describe('how fresh the figures are', () => {
 
       moveOn(2 * HOUR_MS);
       const back = goOffline(server);
-      await reloadApp(server, '/', { size });
+      await reloadApp(server, '/?overview', { size });
       await wallet();
       expect(await labelArea(size).findByText('From this device, 2 h old')).toBeTruthy();
       expect(labels()).toEqual(['From this device, 2 h old']);
@@ -217,7 +219,7 @@ describe('how fresh the figures are', () => {
       moveOn(2 * HOUR_MS);
       const accounts = holdNext(server, 'GET', '/api/accounts');
       try {
-        await reloadApp(server, '/', { size });
+        await reloadApp(server, '/?overview', { size });
         await wallet();
         expect(await labelArea(size).findByText('From this device, 2 h old')).toBeTruthy();
         expect(labels()).toEqual(['From this device, 2 h old']);
@@ -236,7 +238,7 @@ describe('how fresh the figures are', () => {
 
     moveOn(5 * MINUTE_MS);
     goOffline(server);
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     await wallet();
     expect(await labelArea('phone').findByText('From this device, 5 min old')).toBeTruthy();
     // A minute on, with no reload
@@ -256,7 +258,7 @@ describe('how fresh the figures are', () => {
 
     moveOn(HOUR_MS);
     goOffline(server);
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     await wallet();
     expect(await labelArea('phone').findByText('From this device, 3 h old')).toBeTruthy();
   });
@@ -273,7 +275,7 @@ describe('how fresh the figures are', () => {
 
     moveOn(HOUR_MS);
     goOffline(server);
-    await reloadApp(server, '/', { size: 'desktop' });
+    await reloadApp(server, '/?overview', { size: 'desktop' });
     await wallet();
     // November was last confirmed two hours ago
     expect(await labelArea('desktop').findByText('From this device, 2 h old')).toBeTruthy();
@@ -291,7 +293,7 @@ describe('how fresh the figures are', () => {
     'offline with changes waiting, it says how many are waiting to save (%s)',
     async (size) => {
       const server = withWallet();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await wallet();
       const back = goOffline(server);
 
@@ -314,7 +316,7 @@ describe('how fresh the figures are', () => {
     await seenOnce(server, 'phone');
     moveOn(2 * HOUR_MS);
     goOffline(server);
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     await wallet();
     expect(await labelArea('phone').findByText('From this device, 2 h old')).toBeTruthy();
     await addAccount('Savings');
@@ -326,7 +328,7 @@ describe('how fresh the figures are', () => {
     'offline with nothing waiting and the figures fetched before, it says "Offline" (%s)',
     async (size) => {
       const server = withWallet();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await wallet();
       await wait(100);
       goOffline(server);
@@ -339,15 +341,17 @@ describe('how fresh the figures are', () => {
     'a save that takes a while says "Saving" after a moment, then "Saved", then "Up to date" (%s)',
     async (size) => {
       const server = withWallet();
-      renderApp(server, '/', { size });
+      // A computer adds on Accounts, in Me; a phone goes there from Overview, whose header has the label
+      const onAccounts = size === 'desktop';
+      renderApp(server, onAccounts ? '/?accounts' : '/?overview', { size });
       await wallet();
       const seen = watchLabels();
       const held = holdNext(server, 'POST', '/api/changes');
       try {
-        await addAccount('Savings');
+        await addAccount('Savings', { onAccounts });
         expect(await labelArea(size).findByText('Saving')).toBeTruthy();
         // The second waits behind the first; how many isn't counted while merely saving
-        await addAccount('Purse');
+        await addAccount('Purse', { onAccounts });
         await wait(100);
         expect(labels()).toEqual(['Saving']);
         // "Saving" came only once the save had been going a moment
@@ -366,11 +370,13 @@ describe('how fresh the figures are', () => {
 
   test.each(SIZES)('a quick save never flashes "Saving", and says "Saved" (%s)', async (size) => {
     const server = withWallet();
-    renderApp(server, '/', { size });
+    // A computer adds on Accounts, in Me; a phone goes there from Overview, whose header has the label
+    const onAccounts = size === 'desktop';
+    renderApp(server, onAccounts ? '/?accounts' : '/?overview', { size });
     await wallet();
     await wait(100);
     const seen = watchLabels();
-    await addAccount('Savings');
+    await addAccount('Savings', { onAccounts });
     await waitFor(() => expect(server.accounts.map((a) => a.name)).toContain('Savings'));
     expect(await labelArea(size).findByText('Saved')).toBeTruthy();
     expect(await labelArea(size).findByText('Up to date', {}, { timeout: 5000 })).toBeTruthy();
@@ -381,7 +387,7 @@ describe('how fresh the figures are', () => {
     'a long label stays whole for a tooltip and screen readers, and problems are announced once (%s)',
     async (size) => {
       const server = withWallet();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await wallet();
       goOffline(server);
       expect(liveText()).toEqual(['Offline.']);
@@ -414,7 +420,7 @@ describe('how fresh the figures are', () => {
         refused: null,
         progress: { done: 40, total: 100 },
       };
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await wallet();
       for (const name of ['A', 'B', 'C']) await addAccount(name);
       const text = 'Converting to USD… 40% · 3 changes waiting';
@@ -437,7 +443,7 @@ describe('how fresh the figures are', () => {
     mark.content = 'true';
     document.head.append(mark);
     onTestFinished(() => mark.remove());
-    await reloadApp(server, '/', { size: 'phone' });
+    await reloadApp(server, '/?overview', { size: 'phone' });
     await wallet();
     expect(await labelArea('phone').findByText('From this device, 2 h old')).toBeTruthy();
     await addAccount('Savings');
@@ -448,7 +454,7 @@ describe('how fresh the figures are', () => {
 
   test('signed out with changes waiting, it says they wait', async () => {
     const server = withWallet();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     await wallet();
     server.health = 'signedOut';
     await addAccount('Savings');
@@ -469,7 +475,7 @@ describe('how fresh the figures are', () => {
 
   test.each(SIZES)('Settings says so too while changes wait offline (%s)', async (size) => {
     const server = withWallet();
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     await wallet();
     goOffline(server);
     await addAccount('Savings');
@@ -500,7 +506,7 @@ describe("a phone's other pages", () => {
     'say nothing while up to date, and the count while changes wait (%s)',
     async (size) => {
       const server = withWallet();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await wallet();
       await goToPlace('Accounts');
       await wallet();
@@ -526,7 +532,7 @@ describe('the offline notice', () => {
     async (size) => {
       const text = OFFLINE_NOTICE[size];
       const server = withWallet();
-      renderApp(server, '/', { size });
+      renderApp(server, '/?overview', { size });
       await wallet();
       goOffline(server);
       const notice = await screen.findByRole('status');
@@ -632,7 +638,7 @@ describe('the undo toast', () => {
 
   test('a refusal keeps its close button', async () => {
     const server = withWallet();
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     await wallet();
     server.failNext.changes = { status: 409, error: 'Changed somewhere else at the same time.' };
     await addAccount('Savings');

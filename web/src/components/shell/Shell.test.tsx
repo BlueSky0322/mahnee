@@ -7,7 +7,7 @@ import type { FakeServer } from '../../testing/app';
 import { addForm, addSaveButton, fakeServer, renderApp, setupAppTests } from '../../testing/app';
 
 // The places the app is always one tap away from: a tab bar on phones and tablets, a
-// sidebar on computers (the design's "Navigation and shell"). On a running account's page
+// sidebar on computers (the design's "Navigation and shell"): Activity, Overview, Plan and Me. On a running account's page
 // Add opens on that account, as the floating Add did; piece 9 makes that "Add here".
 
 setupAppTests();
@@ -36,31 +36,35 @@ function withAccounts() {
 
 const mainNav = () => screen.findByRole('navigation', { name: 'Main' });
 
+/** What an item is read out as: its label, else its text without what's hidden from readers */
+const readAs = (el: Element) => {
+  const label = el.getAttribute('aria-label');
+  if (label != null) return label;
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+  return copy.textContent?.trim();
+};
+
 /** Each link or button in a navigation, by the name it is read out by, in order */
-const itemNames = (nav: HTMLElement) =>
-  Array.from(nav.querySelectorAll('a, button')).map(
-    (el) => el.getAttribute('aria-label') ?? el.textContent?.trim(),
-  );
+const itemNames = (nav: HTMLElement) => Array.from(nav.querySelectorAll('a, button')).map(readAs);
 
 /** Which of the places is marked as the one open */
 const current = (nav: HTMLElement) =>
-  Array.from(nav.querySelectorAll('[aria-current="page"]')).map(
-    (el) => el.getAttribute('aria-label') ?? el.textContent?.trim(),
-  );
+  Array.from(nav.querySelectorAll('[aria-current="page"]')).map(readAs);
 
 const pageTitle = (name: string) => screen.findByRole('heading', { name, level: 1 });
 
 describe('the tab bar on phones and tablets', () => {
   test.each(['phone', 'tablet'] as const)(
-    'holds Home, Activity, Add, Plan and Accounts, with Home open (%s)',
+    'holds Activity, Overview, Add, Plan and Me, with Activity open first (%s)',
     async (size) => {
       renderApp(withAccounts(), '/', { size });
       const nav = await mainNav();
-      expect(itemNames(nav)).toEqual(['Home', 'Activity', 'Add', 'Plan', 'Accounts']);
-      expect(current(nav)).toEqual(['Home']);
+      expect(itemNames(nav)).toEqual(['Activity', 'Overview', 'Add', 'Plan', 'Me']);
+      expect(current(nav)).toEqual(['Activity']);
       // Add opens a sheet, so it is a button; the others are places
       expect(within(nav).getByRole('button', { name: 'Add' })).toBeTruthy();
-      for (const place of ['Home', 'Activity', 'Plan', 'Accounts']) {
+      for (const place of ['Activity', 'Overview', 'Plan', 'Me']) {
         expect(within(nav).getByRole('link', { name: place })).toBeTruthy();
       }
       // No sidebar: its New entry is the computer's
@@ -69,31 +73,34 @@ describe('the tab bar on phones and tablets', () => {
   );
 
   test('switching tabs shows each place and never adds to history', async () => {
-    renderApp(withAccounts(), '/', { size: 'phone' });
+    renderApp(withAccounts(), '/?overview', { size: 'phone' });
     const user = userEvent.setup();
     const nav = await mainNav();
     const before = window.history.length;
+    expect(current(nav)).toEqual(['Overview']);
 
-    await user.click(within(nav).getByRole('link', { name: 'Activity' }));
-    expect(await pageTitle('Activity')).toBeTruthy();
-    expect(window.location.search).toBe('?activity');
-    expect(current(await mainNav())).toEqual(['Activity']);
-
-    await user.click(within(await mainNav()).getByRole('link', { name: 'Plan' }));
+    await user.click(within(nav).getByRole('link', { name: 'Plan' }));
     expect(await pageTitle('Plan')).toBeTruthy();
     expect(window.location.search).toBe('?plan');
     expect(current(await mainNav())).toEqual(['Plan']);
 
-    await user.click(within(await mainNav()).getByRole('link', { name: 'Accounts' }));
-    expect(await pageTitle('Accounts')).toBeTruthy();
-    expect(window.location.search).toBe('?accounts');
-    expect(current(await mainNav())).toEqual(['Accounts']);
+    await user.click(within(await mainNav()).getByRole('link', { name: 'Me' }));
+    expect(await pageTitle('Me')).toBeTruthy();
+    expect(window.location.search).toBe('?settings');
+    expect(current(await mainNav())).toEqual(['Me']);
 
-    await user.click(within(await mainNav()).getByRole('link', { name: 'Home' }));
+    await user.click(within(await mainNav()).getByRole('link', { name: 'Activity' }));
     await waitFor(() =>
-      expect(current(screen.getByRole('navigation', { name: 'Main' }))).toEqual(['Home']),
+      expect(current(screen.getByRole('navigation', { name: 'Main' }))).toEqual(['Activity']),
     );
+    // Activity's own address: bare, or ?activity once it writes its filters back
     expect(window.location.search).toBe('');
+
+    await user.click(within(await mainNav()).getByRole('link', { name: 'Overview' }));
+    await waitFor(() =>
+      expect(current(screen.getByRole('navigation', { name: 'Main' }))).toEqual(['Overview']),
+    );
+    expect(window.location.search).toBe('?overview');
     // Back never walks through the tabs
     expect(window.history.length).toBe(before);
   });
@@ -123,29 +130,35 @@ describe('the tab bar on phones and tablets', () => {
     expect(await pageTitle('Activity')).toBeTruthy();
   });
 
-  test("on an account's page, Accounts is open and Add puts the entry on that account", async () => {
+  test("on an account's page, Me is open and Add puts the entry on that account", async () => {
     renderApp(withAccounts(), `/?account=${BANK}`, { size: 'phone' });
     const nav = await mainNav();
-    expect(current(nav)).toEqual(['Accounts']);
+    expect(current(nav)).toEqual(['Me']);
     const user = userEvent.setup();
     await user.click(within(nav).getByRole('button', { name: 'Add' }));
     const form = await addForm();
     expect(form.getByRole('button', { name: /^From Bank/ })).toBeTruthy();
   });
 
-  test("an account's page goes back up to Accounts", async () => {
-    renderApp(withAccounts(), '/?accounts', { size: 'phone' });
+  test("an account's page goes back up to Accounts, and Accounts to Me", async () => {
+    renderApp(withAccounts(), '/?settings', { size: 'phone' });
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: /^Accounts/ }));
+    expect(await pageTitle('Accounts')).toBeTruthy();
+    expect(window.location.search).toBe('?accounts');
     await user.click(await screen.findByRole('link', { name: /^Bank, Bank,/ }));
     await user.click(await screen.findByRole('button', { name: 'Accounts' }));
     expect(await pageTitle('Accounts')).toBeTruthy();
     expect(window.location.search).toBe('?accounts');
+    await user.click(screen.getByRole('button', { name: 'Me' }));
+    expect(await pageTitle('Me')).toBeTruthy();
+    expect(window.location.search).toBe('?settings');
   });
 
   test('there is one Add, in the tab bar: nothing floats over the page', async () => {
-    renderApp(withAccounts(), '/', { size: 'phone' });
+    renderApp(withAccounts(), '/?overview', { size: 'phone' });
     const nav = await mainNav();
-    // Home is showing
+    // Overview is showing
     await screen.findByText('Expected at month end');
     const adds = screen.getAllByRole('button', { name: 'Add' });
     expect(adds).toHaveLength(1);
@@ -170,16 +183,20 @@ describe('the tab bar on phones and tablets', () => {
   test('with every account archived, Add stays in its place but can not be used', async () => {
     const server = withAccounts();
     for (const a of server.accounts) a.archived = true;
-    renderApp(server, '/', { size: 'phone' });
+    renderApp(server, '/?overview', { size: 'phone' });
     const nav = await mainNav();
-    expect(itemNames(nav)).toEqual(['Home', 'Activity', 'Add', 'Plan', 'Accounts']);
+    expect(itemNames(nav)).toEqual(['Activity', 'Overview', 'Add', 'Plan', 'Me']);
     expect(within(nav).getByRole('button', { name: 'Add' })).toHaveProperty('disabled', true);
   });
 
-  test('an earlier month on Home still has Home open', async () => {
-    renderApp(withAccounts(), '/?month=2026-01', { size: 'phone' });
-    expect(current(await mainNav())).toEqual(['Home']);
-  });
+  test.each(['/?overview&month=2026-01', '/?month=2026-01'])(
+    'an earlier month on Overview still has Overview open (%s)',
+    async (path) => {
+      renderApp(withAccounts(), path, { size: 'phone' });
+      expect(current(await mainNav())).toEqual(['Overview']);
+      expect(await screen.findByRole('heading', { name: /^Jan/, level: 1 })).toBeTruthy();
+    },
+  );
 
   test('Plan on an earlier month still has Plan open', async () => {
     renderApp(withAccounts(), '/?plan&month=2026-01', { size: 'phone' });
@@ -188,56 +205,59 @@ describe('the tab bar on phones and tablets', () => {
   });
 });
 
-describe('pages without the places', () => {
+describe('Me, a place, and the pages that cover the places', () => {
   test.each(['phone', 'desktop'] as const)(
-    'Settings, its sections and Import cover them, reached once they show (%s)',
+    "Me's sections keep the places; Import covers them (%s)",
     async (size) => {
-      renderApp(withAccounts(), '/', { size });
+      renderApp(withAccounts(), '/?overview', { size });
       const user = userEvent.setup();
-      // The places are known before going anywhere: absence below isn't just early
-      await mainNav();
-      const covered = async (title: string) => {
+      const withPlaces = async (title: string) => {
         expect(await pageTitle(title)).toBeTruthy();
-        expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
-        expect(screen.queryByRole('button', { name: 'New entry' })).toBeNull();
+        expect(current(await mainNav())).toEqual(['Me']);
       };
-      await user.click(
-        await screen.findByRole('link', {
-          name:
-            size === 'phone' ? 'You and settings' : 'Settings: you, categories, import and export',
-        }),
-      );
-      // A computer's Settings opens on My account, its sections down the left
-      await covered(size === 'phone' ? 'Settings' : 'My account');
+      await user.click(within(await mainNav()).getByRole('link', { name: 'Me' }));
+      // A computer's Me opens on My account, its sections down the left
+      await withPlaces(size === 'phone' ? 'Me' : 'My account');
       await user.click(screen.getByRole('link', { name: /^Categories( |$)/ }));
-      await covered('Categories');
-      if (size === 'phone') await user.click(screen.getByRole('button', { name: 'Settings' }));
+      await withPlaces('Categories');
+      if (size === 'phone') await user.click(screen.getByRole('button', { name: 'Me' }));
       await user.click(await screen.findByRole('link', { name: /^Import and export( |$)/ }));
-      await covered('Import and export');
-      // A file chosen there opens the import
+      await withPlaces('Import and export');
+      // A file chosen there opens the import, which covers the places
       await user.upload(
         screen.getByLabelText(size === 'phone' ? 'Choose a file' : 'Import a file'),
         new File(['Date,Amount\r\n05/10/2026,-8.00\r\n'], 'bank.csv', { type: 'text/csv' }),
       );
-      await covered(size === 'phone' ? 'bank.csv into Wallet' : 'Import bank.csv');
+      expect(
+        await pageTitle(size === 'phone' ? 'bank.csv into Wallet' : 'Import bank.csv'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'New entry' })).toBeNull();
     },
   );
 
   test.each(
     (['phone', 'desktop'] as const).flatMap((size) =>
       [
-        ['/?settings', size === 'phone' ? 'Settings' : 'My account'],
+        ['/?settings', size === 'phone' ? 'Me' : 'My account'],
         ['/?settings=categories', 'Categories'],
         ['/?settings=data', 'Import and export'],
-        ['/?import', 'Import'],
+        ['/?accounts', 'Accounts'],
+        ['/?settings=accounts', 'Accounts'],
       ].map(([path, title]) => [path, title, size] as const),
     ),
-  )(
-    '%s, opened at its own address, has no tab bar or sidebar (%s, %s)',
-    async (path, title, size) => {
-      renderApp(withAccounts(), path, { size });
-      expect(await pageTitle(title)).toBeTruthy();
+  )('%s, opened at its own address, is in Me (%s, %s)', async (path, title, size) => {
+    renderApp(withAccounts(), path, { size });
+    expect(await pageTitle(title)).toBeTruthy();
+    expect(current(await mainNav())).toEqual(['Me']);
+  });
+
+  test.each(['phone', 'desktop'] as const)(
+    '/?import, opened at its own address, has no tab bar or sidebar (%s)',
+    async (size) => {
+      renderApp(withAccounts(), '/?import', { size });
+      expect(await pageTitle('Import')).toBeTruthy();
       // Once the accounts are in, which the places wait for
       await waitFor(() =>
         expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/accounts')).toBe(true),
@@ -266,11 +286,11 @@ describe('landmarks', () => {
 });
 
 describe('the sidebar on computers', () => {
-  test('has Mahnee, New entry, the four places with Home open, and Settings', async () => {
+  test('has Mahnee, New entry, and the four places with Activity open first', async () => {
     renderApp(withAccounts(), '/');
     const nav = await mainNav();
-    expect(itemNames(nav)).toEqual(['Home', 'Activity', 'Plan', 'Accounts']);
-    expect(current(nav)).toEqual(['Home']);
+    expect(itemNames(nav)).toEqual(['Activity', 'Overview', 'Plan', 'Me']);
+    expect(current(nav)).toEqual(['Activity']);
 
     const sidebar = nav.closest('aside')!;
     expect(sidebar).toBeTruthy();
@@ -278,12 +298,8 @@ describe('the sidebar on computers', () => {
     const newEntry = within(sidebar).getByRole('button', { name: 'New entry' });
     // Its key, drawn as a keycap
     expect(within(newEntry).getByText('N')).toBeTruthy();
-    const settings = within(sidebar).getByRole('link', {
-      name: 'Settings: you, categories, import and export',
-    });
-    expect(within(settings).getByText('Settings')).toBeTruthy();
-    expect(within(settings).getByText('ryan@example.com')).toBeTruthy();
-    expect(within(settings).getByText('R')).toBeTruthy();
+    // Me is the way to Settings: no second link at the foot
+    expect(within(sidebar).queryAllByRole('link', { name: /settings/i })).toHaveLength(0);
     // No tab bar
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
   });
@@ -296,21 +312,24 @@ describe('the sidebar on computers', () => {
   });
 
   test('moving between places never adds to history', async () => {
-    renderApp(withAccounts(), '/');
+    renderApp(withAccounts(), '/?overview');
     const user = userEvent.setup();
     const before = window.history.length;
-    await user.click(within(await mainNav()).getByRole('link', { name: 'Accounts' }));
-    expect(await pageTitle('Accounts')).toBeTruthy();
-    expect(current(await mainNav())).toEqual(['Accounts']);
+    await user.click(within(await mainNav()).getByRole('link', { name: 'Me' }));
+    expect(await pageTitle('My account')).toBeTruthy();
+    expect(current(await mainNav())).toEqual(['Me']);
     await user.click(within(await mainNav()).getByRole('link', { name: 'Activity' }));
-    expect(await pageTitle('Activity')).toBeTruthy();
-    expect(window.location.search).toBe('?activity');
+    await waitFor(() =>
+      expect(current(screen.getByRole('navigation', { name: 'Main' }))).toEqual(['Activity']),
+    );
+    // Activity's own address: bare, or ?activity once it writes its filters back
+    expect(window.location.search).toBe('');
     expect(window.history.length).toBe(before);
   });
 
-  test("Accounts is open on an account's page", async () => {
+  test("Me is open on an account's page", async () => {
     renderApp(withAccounts(), `/?account=${WALLET}`);
-    expect(current(await mainNav())).toEqual(['Accounts']);
+    expect(current(await mainNav())).toEqual(['Me']);
   });
 
   test("on an archived account's page, New entry opens on an account still in use", async () => {
@@ -326,7 +345,7 @@ describe('the sidebar on computers', () => {
   test('with every account archived, New entry can not be used', async () => {
     const server = withAccounts();
     for (const a of server.accounts) a.archived = true;
-    renderApp(server, '/');
+    renderApp(server, '/?overview');
     expect(await screen.findByRole('button', { name: 'New entry' })).toHaveProperty(
       'disabled',
       true,

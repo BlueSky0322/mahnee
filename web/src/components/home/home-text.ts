@@ -6,7 +6,7 @@ import type { BudgetLine } from '../../ledger/budgets';
 import type { DaySpent } from '../../ledger/day-by-day';
 import { formatAmount, formatMoney } from '../../utils/money';
 
-// Home's words: the line under the month-end figure, the two cards' lines, Tidy up, each
+// Overview's words: the line under the month-end figure, the two cards' lines, Tidy up, each
 // calendar day's name, the weekdays, and each budget's figures. Money is whole cents,
 // shown in the currency amounts are in (useMoney).
 
@@ -175,7 +175,7 @@ export function budgetText(
 }
 
 /**
- * What Coming up lists when Home shows Essentials (owner decision D13): the next scheduled
+ * What Coming up lists when Overview shows Essentials (owner decision D13): the next scheduled
  * item, and every one whose amount is to check, in their order
  */
 export const essentialRows = <T extends { toCheck: boolean }>(rows: readonly T[]): T[] =>

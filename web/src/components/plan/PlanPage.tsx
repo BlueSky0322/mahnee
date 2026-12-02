@@ -37,7 +37,7 @@ import ConversionPending from '../common/ConversionPending';
 // went with each category's share, and what came in by category. On a phone each category opens a
 // page of its own over 12 months (?plan&category=<id>); on a computer, a table of every spending
 // category, with the one chosen open on the right, its budget changed there. Every expense and all
-// income over 12 months (Home's cards open them, ?plan&category=expenses or income) open the same
+// income over 12 months (Overview's cards open them, ?plan&category=expenses or income) open the same
 // way. The arrows step back a month at a time, never past this one (?plan&month=2026-10). Scheduled
 // (?plan=scheduled) is Plan's other half: every scheduled item (ScheduledView), with Schedule (a
 // phone) or Schedule something (a computer) to set one up.

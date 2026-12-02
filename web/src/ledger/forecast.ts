@@ -86,7 +86,7 @@ export function monthEndForecast(ledger: Ledger, today: string, end = monthEnd(t
   };
 }
 
-/** One listed item's next day after today, as Home's Coming up lists it */
+/** One listed item's next day after today, as Overview's Coming up lists it */
 export interface Upcoming {
   recurring: Recurring;
   date: string;
@@ -157,7 +157,7 @@ export function addedOnReturn(ledger: Ledger, at: number, timeZone: string | nul
 /** Whether anything repeats: listed items, whether due or not */
 export const anyRepeating = (ledger: Ledger) => (ledger.recurring ?? []).some((r) => !r.archived);
 
-/** The listed income item next due (overdue or not), for Home's "Salary due Nov 25"; null for none */
+/** The listed income item next due (overdue or not), for Overview's "Salary due Nov 25"; null for none */
 export function nextPay(ledger: Ledger): DueNow | null {
   const pay = byDay(
     (ledger.recurring ?? [])
@@ -192,7 +192,7 @@ export interface NextDays {
  * scheduled, today through the day 30 days on (as the card notes count them), what income
  * brings in and bills take out, and each account at its lowest at the end of a day, with the
  * first day it gets there. A transfer moves both of its accounts and neither total. An
- * occurrence overdue (waiting on Home, or before the server's next run) counts as today's.
+ * occurrence overdue (waiting on Overview, or before the server's next run) counts as today's.
  * Spending that isn't scheduled isn't counted.
  *
  * The same balance limits and forecast allowance apply as for monthEndForecast.

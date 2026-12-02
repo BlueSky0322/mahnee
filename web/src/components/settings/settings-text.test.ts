@@ -23,7 +23,7 @@ describe('section summaries', () => {
   test('read as the design draws them with every setting at its default', () => {
     expect(moneySummary(DEFAULT_SETTINGS)).toBe('MYR · month from the 1st');
     expect(addingSummary(DEFAULT_SETTINGS)).toBe('Amount first · suggestions on');
-    expect(lookSummary(DEFAULT_SETTINGS)).toBe('Match phone · opens on Home');
+    expect(lookSummary(DEFAULT_SETTINGS)).toBe('Match phone · Cobalt');
     expect(budgetsSummary(DEFAULT_SETTINGS)).toBe('Carry over on · daily at 9:00 PM');
   });
 
@@ -54,12 +54,8 @@ describe('section summaries', () => {
     expect(addingSummary(with_({ startWith: 'category', suggestAsYouType: false }))).toBe(
       'Category first · suggestions off',
     );
-    expect(lookSummary(with_({ theme: 'dark', startScreen: 'activity' }))).toBe(
-      'Dark · opens on Activity',
-    );
-    expect(lookSummary(with_({ theme: 'light', startScreen: 'plan' }))).toBe(
-      'Light · opens on Plan',
-    );
+    expect(lookSummary(with_({ theme: 'dark', accent: 'plum' }))).toBe('Dark · Plum');
+    expect(lookSummary(with_({ theme: 'light', accent: 'cobalt' }))).toBe('Light · Cobalt');
     expect(budgetsSummary(with_({ carryOverDefault: false, reminderTime: '08:05' }))).toBe(
       'Carry over off · daily at 8:05 AM',
     );

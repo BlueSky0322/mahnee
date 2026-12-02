@@ -119,13 +119,13 @@ describe('Main currency', () => {
   test('says on Home it is converting, holds changes till done, then sends them as typed', async () => {
     const server = withWallet();
     server.rates.set('MYRUSD', 0.25);
-    // On a computer, where Settings closes back to Home
+    // On a computer, leaving Me for Overview
     renderApp(server, '/?settings=money');
     const { user, dialog } = await openPicker();
     await user.click(dialog.getByRole('option', { name: /^USD/ }));
     await waitFor(() => expect(server.me.conversion).not.toBeNull());
 
-    await user.click(screen.getByRole('button', { name: 'Close settings' }));
+    await goToPlace('Overview');
     expect(await screen.findByText('Converting to USD…')).toBeTruthy();
     // Typed against amounts still in ringgit, and kept on the device meanwhile
     await addEntry('8', async (form) => {

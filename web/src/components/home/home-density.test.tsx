@@ -115,7 +115,7 @@ const comingRows = () =>
 describe.each(SIZES)('Home shows (%s)', (size) => {
   test('Essentials: the month end (a phone: the glance), Tidy up and (on a computer) the next scheduled item, nothing else', async () => {
     onTheTenth();
-    renderApp(aMonth('essentials'), '/', { size });
+    renderApp(aMonth('essentials'), '/?overview', { size });
     if (size === 'desktop') {
       const hero = await monthEnd(size);
       // RM 975.00 today, less RM 189.00 and RM 21.00 of bills
@@ -145,7 +145,7 @@ describe.each(SIZES)('Home shows (%s)', (size) => {
 
   test('Everything: the full Home, as drawn', async () => {
     onTheTenth();
-    renderApp(aMonth('everything'), '/', { size });
+    renderApp(aMonth('everything'), '/?overview', { size });
     const hero = await monthEnd(size);
     await waitFor(() => expect(hero.textContent).toContain('RM 765.00'));
     expect(await screen.findByRole('link', { name: /^Expenses so far/ })).toBeTruthy();
@@ -164,7 +164,7 @@ describe.each(SIZES)('Home shows (%s)', (size) => {
     server.recurring.push(
       repeating('Rent', { amountCents: 5_000, day: 10, nextDue: '2026-11-10', askFirst: true }),
     );
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const due = await screen.findByText('Due: Rent RM 50.00 from Maybank');
     const row = within(screen.getByRole('group', { name: due.textContent ?? '' }));
     expect(row.getByRole('button', { name: 'Log it' })).toBeTruthy();
@@ -184,7 +184,7 @@ describe.each(SIZES)('Home shows (%s)', (size) => {
       position: 0,
       archived: false,
     });
-    renderApp(server, '/', { size });
+    renderApp(server, '/?overview', { size });
     const started = await screen.findByRole('region', { name: 'Getting started' });
     await waitFor(() => expect(started.textContent).toContain('1 of 5 done'));
     expect(screen.queryByRole('region', { name: 'Day by day' })).toBeNull();

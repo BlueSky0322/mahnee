@@ -1,23 +1,21 @@
 import { DownIcon } from '../ui/icons';
 import { useState } from 'react';
 import type { TransactionKind } from '@shared/ledger';
-import { periodMonthOf, shiftMonth } from '@shared/period';
 import { useMonthStart } from '../../ledger/month-start';
 import { useAccounts, useCategories } from '../../ledger/useLedger';
 import { categoryName } from '../common/category-name';
 import Chip from '../ui/Chip';
 import ResponsiveDialog from '../ui/ResponsiveDialog';
 import { kindText, periodText } from './activity-text';
-import type { Days, Filters } from './address';
-import { dayRange, isDefaultKinds, monthDays } from './address';
-import { DateRangeForm, FilterChoices, type DateRange } from '../ui/FilterChoices';
+import type { Filters } from './address';
+import { THIS_MONTH, dayRange, isDefaultKinds } from './address';
+import { FilterChoices } from '../ui/FilterChoices';
 
-type Which = 'account' | 'category' | 'days' | 'kind';
+type Which = 'account' | 'category' | 'kind';
 
 const TITLES: Record<Which, string> = {
   account: 'Account',
   category: 'Category',
-  days: 'When',
   kind: 'Kind',
 };
 
@@ -29,18 +27,13 @@ const KINDS: { label: string; kinds: TransactionKind[] | null }[] = [
   { label: 'All kinds', kinds: null },
 ];
 
-/** Whether the days are exactly the person's month `month`, from `start` */
-const isMonth = (days: Days, month: string, start: number) => {
-  if (days.kind !== 'range') return false;
-  const { from, to } = monthDays(month, start);
-  return days.from === from && days.to === to;
-};
-
-// Activity's four chips (R-Activity): the account, the category, the days and the kind,
-// each naming what it's set to and drawn pressed when it isn't at its default; and, when
-// only what Scheduled added is shown, "From Scheduled", which takes that off. A chip opens
-// its list (a sheet on phones, a dialog elsewhere); picking one sets it, in the address.
-// While a phone is selecting, only the chips that are set show (R-Activity-Select).
+// Activity's chips: the account, the category and the kind, each naming what it's set to and
+// drawn pressed when it isn't at its default. A chip opens its list (a sheet on phones, a
+// dialog elsewhere); picking one sets it, in the address. The month is chosen by Activity's
+// own month header, not here; days another page linked to (a day, some days, every month)
+// show as a chip of their own, which goes back to the month, as "From Scheduled" (only what
+// Scheduled added) takes that off. While a phone is selecting, only the chips that are set
+// show.
 export default function FilterChips({
   filters,
   today,
@@ -73,11 +66,6 @@ export default function FilterChips({
           : categoryName(categories ?? [], filters.category),
       on: filters.category != null,
     },
-    {
-      which: 'days',
-      label: periodText(dayRange(filters.days, today, start), today, start),
-      on: filters.days.kind !== 'month',
-    },
     { which: 'kind', label: kindText(filters.kinds), on: !isDefaultKinds(filters.kinds) },
   ];
   const set = (next: Partial<Filters>) => {
@@ -105,6 +93,15 @@ export default function FilterChips({
             )}
           </Chip>
         ))}
+      {filters.days.kind !== 'month' && (
+        // Days another page asked for; tapping goes back to the month
+        <Chip
+          on
+          onClick={() => onChange({ days: THIS_MONTH })}
+        >
+          {periodText(dayRange(filters.days, today, start), today, start)}
+        </Chip>
+      )}
       {filters.scheduled && (
         // Only what Scheduled added; tapping it takes it off
         <Chip
@@ -150,13 +147,6 @@ export default function FilterChips({
             }))}
           />
         )}
-        {shownList === 'days' && (
-          <DayChoices
-            days={filters.days}
-            today={today}
-            onPick={(days) => set({ days })}
-          />
-        )}
       </ResponsiveDialog>
     </>
   );
@@ -187,58 +177,5 @@ function CategoryChoices({
         ...options.map((o) => ({ label: o.label, on: current === o.id, pick: () => onPick(o.id) })),
       ]}
     />
-  );
-}
-
-function DayChoices({
-  days,
-  today,
-  onPick,
-}: {
-  days: Days;
-  today: string;
-  onPick: (days: Days) => void;
-}) {
-  // The person's months (shared/period.ts)
-  const start = useMonthStart();
-  const last = shiftMonth(periodMonthOf(today, start), -1);
-  const lastMonth = monthDays(last, start);
-  const picking = days.kind === 'day' || (days.kind === 'range' && !isMonth(days, last, start));
-  const [own, setOwn] = useState(picking);
-  const [draft, setDraft] = useState<DateRange>(() =>
-    days.kind === 'month' || days.kind === 'all'
-      ? { from: null, to: null }
-      : dayRange(days, today, start),
-  );
-  return (
-    <>
-      <FilterChoices
-        choices={[
-          {
-            label: 'This month',
-            on: !own && days.kind === 'month',
-            pick: () => onPick({ kind: 'month' }),
-          },
-          {
-            label: 'Last month',
-            on: !own && isMonth(days, last, start),
-            pick: () => onPick({ kind: 'range', ...lastMonth }),
-          },
-          {
-            label: 'All months',
-            on: !own && days.kind === 'all',
-            pick: () => onPick({ kind: 'all' }),
-          },
-          { label: 'Pick dates', on: own, pick: () => setOwn(true) },
-        ]}
-      />
-      {own && (
-        <DateRangeForm
-          value={draft}
-          onChange={setDraft}
-          onApply={(range) => onPick({ kind: 'range', ...range })}
-        />
-      )}
-    </>
   );
 }

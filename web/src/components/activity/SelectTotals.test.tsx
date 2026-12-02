@@ -107,6 +107,12 @@ const lines = (text: string) =>
   );
 const hasLine = (text: string) => expect(lines(text).length).toBeGreaterThan(0);
 
+/** The figures at the top while selecting: Income, Expenses or Net of what's ticked */
+const selectedFigure = (name: 'Income' | 'Expenses' | 'Net') =>
+  within(screen.getByRole('group', { name: 'Selected' }))
+    .getByText(name)
+    .parentElement?.querySelector('dd')?.textContent;
+
 const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
 
 // ---------- A computer ----------
@@ -345,11 +351,7 @@ describe('a filter changed', () => {
     );
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: /^bus, / })).toBeNull());
     expect(await screen.findByRole('heading', { name: '0 selected' })).toBeTruthy();
-    expect(
-      within(screen.getByRole('region', { name: 'Selected' })).getByRole('button', {
-        name: '0 selected · Net RM 0.00',
-      }),
-    ).toBeTruthy();
+    expect(selectedFigure('Net')).toBe('RM 0.00');
     expect(row('pay')).toHaveProperty('checked', false);
     // The kind's list stays open until closed
     await user.keyboard('{Escape}');
@@ -468,7 +470,7 @@ describe('a phone: hold to select', () => {
     expect(await screen.findByRole('dialog', { name: 'bus' })).toBeTruthy();
   });
 
-  test('selecting, taps tick and untick; the bar sums them and opens to the breakdown', async () => {
+  test('selecting, taps tick and untick; the top sums them, the bar keeps only the actions', async () => {
     const user = await openList();
     fireEvent.pointerDown(row('coffee'), finger);
     await wait(550);
@@ -479,16 +481,16 @@ describe('a phone: hold to select', () => {
     await user.click(row('top up'));
     await user.click(row('pay'));
     expect(screen.getByRole('heading', { name: '3 selected' })).toBeTruthy();
-    const summary = within(screen.getByRole('region', { name: 'Selected' })).getByRole('button', {
-      name: '3 selected · Net −RM 6.50 · 1 transfer not counted',
-    });
-    expect(summary.getAttribute('aria-expanded')).toBe('false');
-    expect(lines('Expenses RM 6.50')).toEqual([]);
-    await user.click(summary);
-    expect(summary.getAttribute('aria-expanded')).toBe('true');
-    hasLine('Expenses RM 6.50');
-    hasLine('Income RM 0.00');
-    hasLine('Net −RM 6.50');
+    expect(selectedFigure('Expenses')).toBe('RM 6.50');
+    expect(selectedFigure('Income')).toBe('RM 0.00');
+    expect(selectedFigure('Net')).toBe('−RM 6.50');
+    hasLine('1 transfer not counted');
+    // The bar at the foot holds only the actions
+    expect(
+      within(screen.getByRole('region', { name: 'Selected' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Delete 3', 'Change category']);
     // The actions are still there, and act on what's ticked
     await user.click(screen.getByRole('button', { name: 'Delete 3' }));
     expect(await screen.findByText('Deleted 3 entries')).toBeTruthy();

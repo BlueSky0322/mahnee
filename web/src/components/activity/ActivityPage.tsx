@@ -2,7 +2,7 @@ import { Button, Popover, TextInput } from '@mantine/core';
 import { useCurrency } from '../../profile/ProfileContext';
 import { useNetwork } from '@mantine/hooks';
 import { CloudSlash } from '@phosphor-icons/react';
-import { ActivityIcon, CloseIcon, DownIcon, KeyboardIcon, SearchIcon } from '../ui/icons';
+import { ActivityIcon, CloseIcon, KeyboardIcon, SearchIcon } from '../ui/icons';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { Account, Category, Transaction } from '@shared/api';
@@ -48,7 +48,6 @@ import {
   noMatchLine,
   onDeviceLine,
   overallParts,
-  pickedLine,
   pickedOf,
   pickedParts,
   pickedSaid,
@@ -404,7 +403,6 @@ export default function ActivityPage({ query }: { query: string }) {
     const timer = setTimeout(() => setAnnounced(said), SETTLE_MS);
     return () => clearTimeout(timer);
   }, [said, dragging]);
-  const [breakdown, setBreakdown] = useState(false);
   // A phone's selection bar is at the foot of the screen: messages show above it
   const selectionBar = useBottomBar<HTMLDivElement>();
   // Esc (once the app's messages are put away) stops selecting and lets what's ticked go;
@@ -621,6 +619,11 @@ export default function ActivityPage({ query }: { query: string }) {
         <div className={classes.foundRow}>
           {selecting ? (
             <>
+              <Figures
+                label="Selected"
+                {...pickedParts(picked, currency)}
+                netCents={picked.netCents}
+              />
               <span className={classes.found}>
                 {foundLine(totals.found, currency, { category: categoryShown }, partial)}
                 <ConversionPending />
@@ -920,26 +923,6 @@ export default function ActivityPage({ query }: { query: string }) {
           role="region"
           aria-label="Selected"
         >
-          <button
-            type="button"
-            className={`${classes.pickedSummary} sf-tabular`}
-            aria-expanded={breakdown}
-            onClick={() => setBreakdown((open) => !open)}
-          >
-            {pickedLine(picked, currency)}
-            <DownIcon
-              size={14}
-              aria-hidden
-              className={classes.pickedCaret}
-            />
-          </button>
-          {breakdown && (
-            <PickedTotals
-              picked={picked}
-              currency={currency}
-              stacked
-            />
-          )}
           <div className={classes.selectionActions}>
             <Button
               variant="default"
@@ -1078,67 +1061,85 @@ function Overall({
   currency: string;
   partial: boolean;
 }) {
-  const { expenses, income, net, netCents } = overallParts(totals.found, currency);
+  return (
+    <Figures
+      label={partial ? 'Totals on this device' : 'Totals'}
+      {...overallParts(totals.found, currency)}
+    />
+  );
+}
+
+/**
+ * Income, expenses and net side by side, each in its kind's colour, then anything the net
+ * leaves out: everything found, or while selecting, what's ticked
+ */
+function Figures({
+  label,
+  income,
+  expenses,
+  net,
+  netCents,
+  notes = [],
+}: {
+  label: string;
+  income: string;
+  expenses: string;
+  net: string;
+  netCents: number;
+  notes?: readonly string[];
+}) {
   const netKind = netCents < 0 ? 'expense' : netCents > 0 ? 'income' : 'transfer';
   return (
-    <dl
-      role="group"
-      className={`${classes.overall} sf-tabular`}
-      aria-label={partial ? 'Totals on this device' : 'Totals'}
-    >
-      <div>
-        <dt>Income</dt>
-        <dd
-          className={classes.amount}
-          data-kind="income"
-        >
-          {income}
-        </dd>
-      </div>
-      <div>
-        <dt>Expenses</dt>
-        <dd
-          className={classes.amount}
-          data-kind="expense"
-        >
-          {expenses}
-        </dd>
-      </div>
-      <div>
-        <dt>Net</dt>
-        <dd
-          className={classes.amount}
-          data-kind={netKind}
-        >
-          {net}
-          <ConversionPending />
-        </dd>
-      </div>
-    </dl>
+    <>
+      <dl
+        role="group"
+        className={`${classes.overall} sf-tabular`}
+        aria-label={label}
+      >
+        <div>
+          <dt>Income</dt>
+          <dd
+            className={classes.amount}
+            data-kind="income"
+          >
+            {income}
+          </dd>
+        </div>
+        <div>
+          <dt>Expenses</dt>
+          <dd
+            className={classes.amount}
+            data-kind="expense"
+          >
+            {expenses}
+          </dd>
+        </div>
+        <div>
+          <dt>Net</dt>
+          <dd
+            className={classes.amount}
+            data-kind={netKind}
+          >
+            {net}
+            <ConversionPending />
+          </dd>
+        </div>
+      </dl>
+      {notes.length > 0 && <p className={classes.overallNotes}>{notes.join(' · ')}</p>}
+    </>
   );
 }
 
 /**
  * What the ticked rows add up to: "Expenses RM 21.80 · Income RM 50.00 · Net +RM 28.20",
- * each in its kind's colour, then what the net leaves out ("1 transfer not counted"). In a
- * row in a computer's bar, or one under another in a phone's when opened.
+ * each in its kind's colour, then what the net leaves out ("1 transfer not counted"), in a
+ * row in a computer's bar.
  */
-function PickedTotals({
-  picked,
-  currency,
-  stacked = false,
-}: {
-  picked: Picked;
-  currency: string;
-  stacked?: boolean;
-}) {
+function PickedTotals({ picked, currency }: { picked: Picked; currency: string }) {
   const { expenses, income, net, notes } = pickedParts(picked, currency);
   const netKind = picked.netCents < 0 ? 'expense' : picked.netCents > 0 ? 'income' : 'transfer';
   return (
-    <span
-      className={`${classes.picked} sf-tabular`}
-      data-stacked={stacked || undefined}
-    >
+    <span className={`${classes.picked} sf-tabular`}>
       <span>
         Expenses{' '}
         <span

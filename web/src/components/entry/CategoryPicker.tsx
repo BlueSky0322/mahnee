@@ -28,8 +28,10 @@ import classes from './AddEntry.module.css';
 // A phone's sheet browses instead, in two lists side by side under the search, each
 // scrolling on its own and neither moving as the other changes. On the left every top-level
 // category of the kind, the one shown highlighted, and New category at the foot; on the right
-// what the highlighted one holds: Use it, each subcategory (the one chosen checked), and New
-// subcategory. Tapping one on the left only shows it on the right; a row on the right picks.
+// what the highlighted one holds: each subcategory (the one chosen checked) and New
+// subcategory. Tapping one with nothing under it picks it; tapping one with subcategories
+// shows them on the right, and tapping it again picks it. With nothing under the highlighted
+// one, the right list isn't there and the left one takes the width.
 // The categories picked lately sit in one short row above. Search swaps both lists for one
 // list of what's found. New category and New subcategory name it in a full-width field on the
 // right, saying in full why a name or a place can't be had; Back closes that field first.
@@ -122,15 +124,18 @@ export default function CategoryPicker({
     panel: useId(),
     tab: useId(),
   };
-  // A phone's: the top-level category shown on the right, opening on the one chosen (or
-  // holding it), else the one picked last, else the first; and a new one being named there,
-  // under it ('sub') or at the top level ('top')
+  // A phone's: the top-level category whose subcategories show on the right, opening on the
+  // one chosen (or holding it), else the one picked last, if it has any; and a new one being
+  // named there, under it ('sub') or at the top level ('top')
   const holderOf = (id: string | null | undefined) =>
-    nodes.find((n) => n.id === id || n.subcategories.some((c) => c.id === id))?.id;
+    nodes.find(
+      (n) =>
+        n.subcategories.length > 0 && (n.id === id || n.subcategories.some((c) => c.id === id)),
+    )?.id;
   const [shownId, setShownId] = useState<string | null>(
-    () => holderOf(current) ?? holderOf(lately[0]?.id) ?? nodes[0]?.id ?? null,
+    () => holderOf(current) ?? holderOf(lately[0]?.id) ?? null,
   );
-  const shown = nodes.find((n) => n.id === shownId) ?? nodes[0];
+  const shown = nodes.find((n) => n.id === shownId && n.subcategories.length > 0);
   const [naming, setNaming] = useState<'sub' | 'top' | null>(null);
   const [newName, setNewName] = useState('');
   const startNaming = (what: 'sub' | 'top' | null) => {
@@ -326,18 +331,26 @@ export default function CategoryPicker({
   let body;
   if (phone && name === '') {
     const tabs = nodes.map((n) => n.id);
-    // Up and Down move along the left list, as a list of tabs does
+    // Up and Down move the keyboard along the left list; Enter or Space taps
     const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
       const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-      if (step === 0 || shown == null) return;
+      if (step === 0) return;
       e.preventDefault();
-      const next = tabs[(tabs.indexOf(shown.id) + step + tabs.length) % tabs.length];
-      show(next);
+      const at = tabs.findIndex((id) => document.getElementById(`${ids.tab}-${id}`) === e.target);
+      const next = tabs[(Math.max(at, 0) + step + tabs.length) % tabs.length];
       document.getElementById(`${ids.tab}-${next}`)?.focus();
     };
     const namingTop = naming === 'top';
+    const rightShown = namingTop || shown != null;
+    // A tap picks one with nothing under it, or the one already showing its subcategories;
+    // any other shows what it holds
+    const tapLeft = (n: CategoryNode) => {
+      if (n.subcategories.length === 0 || (!namingTop && n.id === shown?.id)) onPick(n.id);
+      else show(n.id);
+    };
+    const focusable = namingTop || shown == null ? nodes[0]?.id : shown.id;
     body = (
-      <div className={classes.panes}>
+      <div className={rightShown ? classes.panes : `${classes.panes} ${classes.panesOne}`}>
         <div
           ref={leftRef}
           className={classes.paneLeft}
@@ -359,11 +372,13 @@ export default function CategoryPicker({
                   className={classes.sideRow}
                   aria-selected={on}
                   aria-controls={on ? ids.panel : undefined}
-                  tabIndex={on || (namingTop && n.id === shown?.id) ? 0 : -1}
-                  onClick={() => show(n.id)}
+                  tabIndex={n.id === focusable ? 0 : -1}
+                  {...marked(n.id)}
+                  onClick={() => tapLeft(n)}
                 >
                   {dot(n.id)}
                   <span className={classes.sideName}>{n.name}</span>
+                  {n.id === current && check}
                 </button>
               );
             })}
@@ -376,51 +391,43 @@ export default function CategoryPicker({
             namingTop,
           )}
         </div>
-        <div
-          ref={rightRef}
-          id={ids.panel}
-          role="tabpanel"
-          className={classes.paneRight}
-          aria-labelledby={!namingTop && shown != null ? `${ids.tab}-${shown.id}` : undefined}
-          aria-label={namingTop ? `New ${kindWord} category` : undefined}
-        >
-          {namingTop
-            ? nameForm(undefined)
-            : shown != null && (
-                <>
-                  <button
-                    type="button"
-                    className={classes.paneRow}
-                    {...marked(shown.id)}
-                    onClick={() => onPick(shown.id)}
-                  >
-                    {dot(shown.id)}
-                    <span className={classes.optionText}>Use {shown.name}</span>
-                    {shown.id === current && check}
-                  </button>
-                  {shown.subcategories.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={classes.paneRow}
-                      {...marked(c.id)}
-                      onClick={() => onPick(c.id)}
-                    >
-                      <span className={classes.optionText}>{c.name}</span>
-                      {c.id === current && check}
-                    </button>
-                  ))}
-                  {naming === 'sub'
-                    ? nameForm(shown)
-                    : newButton(
-                        'New subcategory',
-                        whyNoNew(shown.id),
-                        `${classes.paneRow} ${classes.paneNew}`,
-                        () => startNaming('sub'),
-                      )}
-                </>
-              )}
-        </div>
+        {rightShown && (
+          <div
+            ref={rightRef}
+            id={ids.panel}
+            role="tabpanel"
+            className={classes.paneRight}
+            aria-labelledby={!namingTop && shown != null ? `${ids.tab}-${shown.id}` : undefined}
+            aria-label={namingTop ? `New ${kindWord} category` : undefined}
+          >
+            {namingTop
+              ? nameForm(undefined)
+              : shown != null && (
+                  <>
+                    {shown.subcategories.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={classes.paneRow}
+                        {...marked(c.id)}
+                        onClick={() => onPick(c.id)}
+                      >
+                        <span className={classes.optionText}>{c.name}</span>
+                        {c.id === current && check}
+                      </button>
+                    ))}
+                    {naming === 'sub'
+                      ? nameForm(shown)
+                      : newButton(
+                          'New subcategory',
+                          whyNoNew(shown.id),
+                          `${classes.paneRow} ${classes.paneNew}`,
+                          () => startNaming('sub'),
+                        )}
+                  </>
+                )}
+          </div>
+        )}
       </div>
     );
   } else if (choosingParent) {

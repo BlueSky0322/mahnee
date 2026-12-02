@@ -145,6 +145,7 @@ describe('where a page opens', () => {
     await screen.findByText('Kopi');
     scrollPage(150);
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Search and filters' }));
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'kopi');
     await waitFor(() => expect(window.location.search).toContain('q=kopi'), { timeout: 3000 });
     expect(window.scrollY).toBe(150);

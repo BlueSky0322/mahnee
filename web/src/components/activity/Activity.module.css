@@ -54,6 +54,74 @@
   font-size: 1.625rem;
 }
 
+/* A phone's search button and Select, together on the heading's right */
+.headerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Search and filters, out of the way: a round button, dotted while anything is set */
+.findButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.findButton[aria-expanded='true'] {
+  background: var(--surface);
+}
+
+.findDot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.clear {
+  flex: none;
+}
+
+/* A phone's summary: income, expenses and net, side by side */
+.overall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+
+.overall > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.overall dt {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.overall dd {
+  margin: 0;
+  font-size: var(--amount-summary-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* A phone's search is the whole width, under the heading */
 .search {
   flex: 1 1 100%;
@@ -267,11 +335,6 @@
 
 .list > li + li {
   border-top: 1px solid var(--line);
-}
-
-/* Selecting, the one list sits a little below what's found (R-Activity-Select) */
-.selectingList {
-  margin-top: 4px;
 }
 
 /* The rule between rows is inside the row's 60px, as drawn */

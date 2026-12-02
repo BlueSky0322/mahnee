@@ -112,7 +112,10 @@ describe.each(['phone', 'tablet'] as const)('Activity (%s)', (size) => {
     const total = within(day).getByText('−RM 24.50');
     const row = await screen.findByRole('button', { name: /^Kopitiam,/ });
     const amount = within(row).getByText('−RM 8.50');
-    const summary = screen.getByText(/^2 found/);
+    // The totals over the list: income, expenses and net
+    const summary = within(await screen.findByRole('group', { name: 'Totals' })).getAllByRole(
+      'definition',
+    )[1];
 
     expect(sizeOf(amount)).toBe(ROW);
     expect(sizeOf(amount)).toBeLessThan(sizeOf(total));

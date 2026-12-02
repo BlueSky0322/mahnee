@@ -2113,7 +2113,8 @@ const parentTab = (name: string) => screen.queryByRole('tab', { name });
 /**
  * Picks a category from For's list by its full name ("Food › Coffee"): straight from the list
  * on tablets and computers (or a phone's recent row), on a phone through its category on the
- * left, then its row on the right (Use Food for the category itself)
+ * left, then its row on the right; the category itself is picked by tapping it on the left,
+ * again if the first tap showed what it holds
  */
 export async function pickCategory(fullName: string) {
   const user = userEvent.setup();
@@ -2128,12 +2129,15 @@ export async function pickCategory(fullName: string) {
     await user.click(listed[0]);
     return;
   }
-  await user.click(parentTab(parent)!);
-  await user.click(
-    within(screen.getByRole('tabpanel', { name: parent })).getByRole('button', {
-      name: child ?? `Use ${parent}`,
-    }),
-  );
+  const panel = () => screen.queryByRole('tabpanel', { name: parent });
+  if (child == null || panel() == null) await user.click(parentTab(parent)!);
+  if (child != null) {
+    await user.click(
+      within(screen.getByRole('tabpanel', { name: parent })).getByRole('button', { name: child }),
+    );
+  } else if (parentTab(parent) != null) {
+    await user.click(parentTab(parent)!);
+  }
 }
 
 /** The button that opens a new entry, if it's there now */

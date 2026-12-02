@@ -90,6 +90,10 @@ describe.each(SIZES)('changing the main currency (%s)', (size) => {
 
     await leaveSettings(user);
     await goToPlace('Activity');
+    // A phone's search waits behind the header's button
+    if (size === 'phone') {
+      await user.click(await screen.findByRole('button', { name: /^Search and filters/ }));
+    }
     const search = await screen.findByRole('searchbox', { name: 'Search' });
     await user.type(search, 'kedai 2');
     expect((search as HTMLInputElement).value).toBe('kedai 2');

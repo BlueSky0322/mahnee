@@ -367,6 +367,21 @@ export function pickedParts(p: Picked, currency: string) {
   };
 }
 
+/**
+ * Everything found, loaded or not, as a phone's summary shows it: "RM 50.00" received,
+ * "RM 21.80" spent and "+RM 28.20" left, in whole cents (the server's sums, each bounded by
+ * MAX_ACCOUNTS x MAX_TRANSACTIONS_PER_ACCOUNT x MAX_TRANSACTION_CENTS)
+ */
+export function overallParts(found: SearchTotals, currency: string) {
+  const netCents = found.receivedCents - found.spentCents;
+  return {
+    income: formatMoney(found.receivedCents, currency),
+    expenses: formatMoney(found.spentCents, currency),
+    net: signedMoney(netCents, currency),
+    netCents,
+  };
+}
+
 /** What a screen reader says once a selection settles: "3 selected. Net −RM 42.50" */
 export function pickedSaid(p: Picked, currency: string) {
   if (p.entries === 0) return '';

@@ -368,12 +368,12 @@ describe('a short phone’s New entry', () => {
     // Nothing folded under Details any more; the recent ones are in For's list
     expect(form.queryByRole('button', { name: /^Details/ })).toBeNull();
     expect(form.queryByRole('radiogroup', { name: 'Recent categories' })).toBeNull();
-    // For's sheet shows the top-level categories beside what the one shown holds, with the
-    // recent picks over them once there are any
+    // For's sheet lists the top-level categories, with the recent picks over them once there
+    // are any; with nothing under the one chosen, there's no list of subcategories beside it
     await user.click(form.getByRole('button', { name: /^For / }));
     const categories = within(await screen.findByRole('dialog', { name: 'Category' }));
     expect(categories.getByRole('tablist', { name: 'Categories' })).toBeTruthy();
-    expect(categories.getByRole('tabpanel', { name: 'Food' })).toBeTruthy();
+    expect(categories.queryByRole('tabpanel')).toBeNull();
   });
 });
 

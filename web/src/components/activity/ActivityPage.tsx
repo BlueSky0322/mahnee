@@ -47,6 +47,7 @@ import {
   listAmount,
   noMatchLine,
   onDeviceLine,
+  overallParts,
   pickedLine,
   pickedOf,
   pickedParts,
@@ -174,6 +175,11 @@ export default function ActivityPage({ query }: { query: string }) {
     filters.category == null &&
     isDefaultKinds(filters.kinds) &&
     filters.q === '';
+  // Anything narrowing the list, words and days included, which a phone's search button marks
+  const anySet = !nothingSet || filters.days.kind !== 'month' || filters.scheduled;
+  // A phone's or tablet's search and filters wait behind the header's button, opened by it or
+  // by words already searched for
+  const [findOpen, setFindOpen] = useState(() => searchFocused || filters.q !== '');
   const empty = rows != null && rows.length === 0;
   // Nothing yet only when the person has no entry at all, as the server says: a transfer
   // alone (left out until asked for) is something, so the filters show, with nothing matching
@@ -484,6 +490,13 @@ export default function ActivityPage({ query }: { query: string }) {
     open == null || accounts == null || categories == null
       ? null
       : rowText(open, { accounts, categories, q: '', selecting: false, today }).title;
+  /** Every filter and the words back as Activity opens, the search put away */
+  const clearAll = () => {
+    setText('');
+    typed.current = '';
+    setFilters({ ...NO_FILTERS, q: '', days: { kind: 'month' } });
+    setFindOpen(false);
+  };
   const selectAllOrNone = () =>
     ticked.size > 0 && ticked.size >= count ? setTicked(new Set()) : void selectAll();
   // A computer's bar of what's ticked floats at the foot of the window, as wide as the
@@ -524,20 +537,35 @@ export default function ActivityPage({ query }: { query: string }) {
               </Button>
             ) : (
               !nothingYet && (
-                <Button
-                  variant="light"
-                  size="xs"
-                  className={classes.quiet}
-                  onClick={() => startSelecting()}
-                >
-                  Select
-                </Button>
+                <span className={classes.headerActions}>
+                  {!isDesktop && (
+                    <button
+                      type="button"
+                      className={classes.findButton}
+                      aria-label={anySet ? 'Search and filters, on' : 'Search and filters'}
+                      aria-expanded={findOpen}
+                      data-on={anySet || undefined}
+                      onClick={() => setFindOpen((was) => !was)}
+                    >
+                      <SearchIcon size={20} />
+                      {anySet && <span className={classes.findDot} />}
+                    </button>
+                  )}
+                  <Button
+                    variant="light"
+                    size="xs"
+                    className={classes.quiet}
+                    onClick={() => startSelecting()}
+                  >
+                    Select
+                  </Button>
+                </span>
               )
             )}
             {isDesktop && !nothingYet && <ShortcutsHelp />}
           </>
         )}
-        {!selecting && !(nothingYet && !isDesktop) && (
+        {(isDesktop || (!selecting && !nothingYet && findOpen)) && (
           <TextInput
             type="search"
             aria-label="Search"
@@ -559,15 +587,25 @@ export default function ActivityPage({ query }: { query: string }) {
         className={classes.chips}
         role="group"
         aria-label="Filters"
-        hidden={nothingYet}
+        hidden={nothingYet || (!isDesktop && !findOpen && !anySet)}
       >
         <FilterChips
           filters={filters}
           today={today}
-          onlySet={selecting}
+          onlySet={selecting || (!isDesktop && !findOpen)}
           carets={!isDesktop && !selecting}
           onChange={setFilters}
         />
+        {!isDesktop && !selecting && anySet && (
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            className={classes.clear}
+            onClick={clearAll}
+          >
+            Clear
+          </Button>
+        )}
         {isDesktop && totals != null && (
           <span className={classes.found}>
             <FoundLine
@@ -597,13 +635,11 @@ export default function ActivityPage({ query }: { query: string }) {
               </Button>
             </>
           ) : (
-            <span className={classes.found}>
-              <FoundLine
-                totals={totals}
-                currency={currency}
-                partial={partial}
-              />
-            </span>
+            <Overall
+              totals={totals}
+              currency={currency}
+              partial={partial}
+            />
           )}
         </div>
       )}
@@ -1029,6 +1065,60 @@ function FoundLine({
 }
 
 /**
+ * A phone's and tablet's summary over the list: everything found, loaded or not, spent,
+ * received and what's left, each in its kind's colour, and whether it's only what this
+ * device holds
+ */
+function Overall({
+  totals,
+  currency,
+  partial,
+}: {
+  totals: Totals;
+  currency: string;
+  partial: boolean;
+}) {
+  const { expenses, income, net, netCents } = overallParts(totals.found, currency);
+  const netKind = netCents < 0 ? 'expense' : netCents > 0 ? 'income' : 'transfer';
+  return (
+    <dl
+      role="group"
+      className={`${classes.overall} sf-tabular`}
+      aria-label={partial ? 'Totals on this device' : 'Totals'}
+    >
+      <div>
+        <dt>Income</dt>
+        <dd
+          className={classes.amount}
+          data-kind="income"
+        >
+          {income}
+        </dd>
+      </div>
+      <div>
+        <dt>Expenses</dt>
+        <dd
+          className={classes.amount}
+          data-kind="expense"
+        >
+          {expenses}
+        </dd>
+      </div>
+      <div>
+        <dt>Net</dt>
+        <dd
+          className={classes.amount}
+          data-kind={netKind}
+        >
+          {net}
+          <ConversionPending />
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+/**
  * What the ticked rows add up to: "Expenses RM 21.80 · Income RM 50.00 · Net +RM 28.20",
  * each in its kind's colour, then what the net leaves out ("1 transfer not counted"). In a
  * row in a computer's bar, or one under another in a phone's when opened.
@@ -1180,10 +1270,15 @@ function DayList({
       accounts,
       categories,
       q,
-      selecting,
+      selecting: false,
       today,
     });
-    const name = `${title}, ${subtitle}, ${amountWords(t, listAmount(t, currency), SIGNS[t.kind], currency)}`;
+    // A tick box also says its day, as a screen reader moving box to box doesn't hear the
+    // day's heading
+    const said = selecting
+      ? rowText(t, { accounts, categories, q, selecting, today }).subtitle
+      : subtitle;
+    const name = `${title}, ${said}, ${amountWords(t, listAmount(t, currency), SIGNS[t.kind], currency)}`;
     const body = (
       <>
         <span className={classes.rowText}>
@@ -1238,19 +1333,6 @@ function DayList({
       </li>
     );
   };
-
-  // Selecting, it's one list, each row saying its day (R-Activity-Select)
-  if (selecting) {
-    return (
-      <ul
-        className={`${classes.list} ${classes.selectingList}`}
-        aria-label="Entries"
-        onPointerDown={onDragFrom}
-      >
-        {rows.map(row)}
-      </ul>
-    );
-  }
 
   return (
     <div

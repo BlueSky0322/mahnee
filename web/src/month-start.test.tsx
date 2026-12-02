@@ -528,6 +528,9 @@ describe("Activity and an account's days, with the month from the 25th", () => {
       await screen.findByRole('heading', { level: 1, name: 'Activity' });
       await waitFor(() => expect(asksFor('2026-11-25', '2026-12-24')).toBe(true));
       const user = userEvent.setup();
+      // A phone's filters wait behind the header's search button
+      const find = screen.queryByRole('button', { name: /^Search and filters/ });
+      if (find != null) await user.click(find);
       await user.click(screen.getByRole('button', { name: /^This month/ }));
       const list = within(await screen.findByRole('dialog'));
       await user.click(list.getByRole('radio', { name: 'Last month' }));

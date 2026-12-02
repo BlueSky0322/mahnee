@@ -12,6 +12,12 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-02
+
+- Changed: on a phone, a category with nothing under it is picked with one tap; one with subcategories shows them, and a second tap picks it [#102]
+- Changed: on a phone or tablet, selecting on Activity keeps the day layout, adding a tick to each row [#102]
+- Changed: on a phone or tablet, Activity shows income, expenses and net at the top, with search and filters behind an icon in the header [#102]
+
 ## 2026-12-01
 
 - Changed: wherever entries are listed, each day's or group's total is larger than the amounts under it, and the summary above leads both [#98]
@@ -253,3 +259,4 @@ For agents:
 [#81]: https://github.com/BlueSky0322/mahnee/pull/81
 [#89]: https://github.com/BlueSky0322/mahnee/pull/89
 [#96]: https://github.com/BlueSky0322/mahnee/pull/96
+[#102]: https://github.com/BlueSky0322/mahnee/pull/102

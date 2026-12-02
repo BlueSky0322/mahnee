@@ -83,6 +83,11 @@ async function fromHome(size: Size, activity = '?activity') {
   return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
+/** A phone's or tablet's search and filters, behind the header's button until opened */
+async function openFind(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /^Search and filters/ }));
+}
+
 const chip = (name: string) =>
   within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name });
 
@@ -140,6 +145,7 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
 
   test('picking a filter, then Back: Activity is left, never the filter before', async () => {
     const user = await fromHome(size);
+    await openFind(user);
     await pick(user, 'All accounts', 'Bank');
     expect(window.location.search).toBe(`?activity&account=${BANK}`);
     expect(chip('Bank').getAttribute('aria-pressed')).toBe('true');
@@ -149,6 +155,7 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
 
   test('picking twice in a row, then Back: Activity is left, with neither pick on the way', async () => {
     const user = await fromHome(size);
+    await openFind(user);
     await pick(user, 'All accounts', 'Bank');
     await pick(user, 'Bank', 'Wallet');
     expect(window.location.search).toBe(`?activity&account=${WALLET}`);

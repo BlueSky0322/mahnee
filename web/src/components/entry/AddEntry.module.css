@@ -1282,6 +1282,15 @@ button.rateHint {
   border-top: 1px solid var(--line);
 }
 
+/* With nothing under the highlighted category, the left list takes the width */
+.panesOne {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panesOne .paneLeft {
+  border-right: 0;
+}
+
 .paneLeft,
 .paneRight,
 .found {

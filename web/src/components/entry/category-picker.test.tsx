@@ -9,9 +9,10 @@ import { addButton, fakeServer, renderApp, setupAppTests } from '../../testing/a
 
 // A phone's For sheet: two lists side by side under the search. On the left every top-level
 // category of the entry's kind, the one shown highlighted, New category at the foot; on the
-// right what the highlighted one holds: Use it, each subcategory, New subcategory. Tapping a
-// category on the left only shows its list on the right, so nothing moves and nothing is
-// picked until a row on the right is tapped. Recent picks sit in one short row above. Search
+// right what the highlighted one holds: each subcategory, New subcategory. Tapping a category
+// with nothing under it picks it; tapping one with subcategories shows them on the right
+// without moving any row, and tapping it again picks it. With nothing under the highlighted
+// one there is no right list. Recent picks sit in one short row above. Search
 // swaps both lists for one list of what's found, in place. A new category or subcategory is
 // named in a full-width field on the right, every refusal said in full, and saved with the
 // entry; Back closes that field before the sheet. Tablets keep their list. The figures and
@@ -110,6 +111,12 @@ const rows = (sheet: Within, name: string) =>
   right(sheet, name)
     .getAllByRole('button')
     .map((b) => b.textContent);
+/** The rows on the left marked as the category chosen now */
+const leftChecked = (sheet: Within) =>
+  leftList(sheet)
+    .getAllByRole('tab')
+    .filter((t) => t.getAttribute('aria-current') === 'true')
+    .map((t) => t.textContent);
 /** The rows on the right marked as the category chosen now */
 const checked = (sheet: Within, name: string) =>
   right(sheet, name)
@@ -149,10 +156,10 @@ describe('a phone’s category sheet', () => {
     ).toBe(true);
     // New category at the foot of the left list
     expect(sheet.getByRole('button', { name: 'New category' })).toBeTruthy();
-    // Food is what For holds, so it's highlighted and checked
-    expect(highlighted(sheet)).toEqual(['Food']);
-    expect(rows(sheet, 'Food')).toEqual(['Use Food', 'New subcategory']);
-    expect(checked(sheet, 'Food')).toEqual(['Use Food']);
+    // Food is what For holds: checked on the left, and with nothing under it, no right list
+    expect(leftChecked(sheet)).toEqual(['Food']);
+    expect(highlighted(sheet)).toEqual([]);
+    expect(sheet.queryByRole('tabpanel')).toBeNull();
     // The search waits for a tap
     expect(document.activeElement).not.toBe(
       sheet.getByRole('searchbox', { name: 'Find or create a category' }),
@@ -164,10 +171,10 @@ describe('a phone’s category sheet', () => {
     await user.click(form.getByRole('button', { name: /^From Salary/ }));
     const income = within(await screen.findByRole('dialog', { name: 'Category' }));
     expect(lefts(income)).toEqual(['Salary', 'Other income']);
-    expect(highlighted(income)).toEqual(['Salary']);
+    expect(leftChecked(income)).toEqual(['Salary']);
   });
 
-  test('tapping a category on the left shows its list, picks nothing and moves no row', async () => {
+  test('tapping a category with subcategories shows them, picks nothing and moves no row', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     const sheet = await openFor(user, form);
@@ -176,14 +183,7 @@ describe('a phone’s category sheet', () => {
 
     await user.click(left(sheet, 'Transport'));
     expect(highlighted(sheet)).toEqual(['Transport']);
-    expect(rows(sheet, 'Transport')).toEqual([
-      'Use Transport',
-      'Parking',
-      'Petrol',
-      LONG,
-      'New subcategory',
-    ]);
-    expect(sheet.queryByRole('tabpanel', { name: 'Food' })).toBeNull();
+    expect(rows(sheet, 'Transport')).toEqual(['Parking', 'Petrol', LONG, 'New subcategory']);
     // Nothing picked: the sheet is still open and For still holds Food
     expect(screen.getByRole('dialog', { name: 'Category' })).toBeTruthy();
     expect(checked(sheet, 'Transport')).toEqual([]);
@@ -194,38 +194,43 @@ describe('a phone’s category sheet', () => {
     after.forEach((t, i) => expect(t).toBe(before[i]));
     expect(sheet.getByRole('button', { name: 'New category' })).toBe(newCategory);
 
-    // Another one, and a tap on the highlighted one again changes nothing
-    await user.click(left(sheet, 'Fun'));
-    expect(rows(sheet, 'Fun')).toEqual(['Use Fun', 'Cinema', 'New subcategory']);
+    // Another one shows its list in place
     await user.click(left(sheet, 'Fun'));
     expect(highlighted(sheet)).toEqual(['Fun']);
+    expect(rows(sheet, 'Fun')).toEqual(['Cinema', 'New subcategory']);
     expect(screen.getByRole('dialog', { name: 'Category' })).toBeTruthy();
     leftList(sheet)
       .getAllByRole('tab')
       .forEach((t, i) => expect(t).toBe(before[i]));
   });
 
-  test('Use picks the category itself, a subcategory row picks it', async () => {
+  test('a second tap picks the category itself, a subcategory row picks it', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const form = await openAdd(user);
     let sheet = await openFor(user, form);
     await user.click(left(sheet, 'Transport'));
-    await user.click(right(sheet, 'Transport').getByRole('button', { name: 'Use Transport' }));
+    expect(screen.getByRole('dialog', { name: 'Category' })).toBeTruthy();
+    await user.click(left(sheet, 'Transport'));
     expect(screen.queryByRole('dialog', { name: 'Category' })).toBeNull();
     expect(form.getByRole('button', { name: /^For Transport$/ })).toBeTruthy();
 
+    // It opens on Transport's list, Transport checked on the left; one tap picks it again
     sheet = await openFor(user, form);
     expect(highlighted(sheet)).toEqual(['Transport']);
-    expect(checked(sheet, 'Transport')).toEqual(['Use Transport']);
+    expect(leftChecked(sheet)).toEqual(['Transport']);
+    expect(checked(sheet, 'Transport')).toEqual([]);
     await user.click(right(sheet, 'Transport').getByRole('button', { name: 'Parking' }));
     expect(screen.queryByRole('dialog', { name: 'Category' })).toBeNull();
     expect(form.getByRole('button', { name: 'For Transport › Parking' })).toBeTruthy();
+  });
 
-    // A category with nothing under it still has Use, then New subcategory
-    sheet = await openFor(user, form);
+  test('one tap picks a category with nothing under it, no second list shown', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const form = await openAdd(user);
+    const sheet = await openFor(user, form);
+    await user.click(left(sheet, 'Transport'));
     await user.click(left(sheet, 'Groceries'));
-    expect(rows(sheet, 'Groceries')).toEqual(['Use Groceries', 'New subcategory']);
-    await user.click(sheet.getByRole('button', { name: 'Use Groceries' }));
+    expect(screen.queryByRole('dialog', { name: 'Category' })).toBeNull();
     expect(form.getByRole('button', { name: 'For Groceries' })).toBeTruthy();
   });
 
@@ -290,7 +295,7 @@ describe('a phone’s category sheet', () => {
     expect(dialog.className).toBe(look);
     await user.clear(search);
     expect(highlighted(sheet)).toEqual(['Fun']);
-    expect(rows(sheet, 'Fun')).toEqual(['Use Fun', 'Cinema', 'New subcategory']);
+    expect(rows(sheet, 'Fun')).toEqual(['Cinema', 'New subcategory']);
     await user.type(search, 'park');
     await user.click(sheet.getByRole('button', { name: /^Transport › Parking/ }));
     expect(form.getByRole('button', { name: 'For Transport › Parking' })).toBeTruthy();
@@ -307,7 +312,6 @@ describe('a phone’s category sheet', () => {
     const inPane = right(sheet, 'Transport');
     expect(inPane.getByText('New subcategory in Transport')).toBeTruthy();
     expect(inPane.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Use Transport',
       'Parking',
       'Petrol',
       LONG,
@@ -330,13 +334,7 @@ describe('a phone’s category sheet', () => {
     // Cancel puts New subcategory back, keeping nothing
     await user.click(inPane.getByRole('button', { name: 'Cancel' }));
     expect(sheet.queryByRole('textbox', { name: 'Name' })).toBeNull();
-    expect(rows(sheet, 'Transport')).toEqual([
-      'Use Transport',
-      'Parking',
-      'Petrol',
-      LONG,
-      'New subcategory',
-    ]);
+    expect(rows(sheet, 'Transport')).toEqual(['Parking', 'Petrol', LONG, 'New subcategory']);
     await user.click(sheet.getByRole('button', { name: 'New subcategory' }));
     expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', '');
     // Switching category on the left leaves the half-made one behind

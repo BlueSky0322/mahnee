@@ -225,8 +225,27 @@ async function open(server: FakeServer, size: Size, path = '/?activity') {
   return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 }
 
+/** A phone's or tablet's search and filters, opened from the header's button when shut */
+async function showFilters(user: ReturnType<typeof userEvent.setup>) {
+  const button = screen.queryByRole('button', { name: /^Search and filters/ });
+  if (button?.getAttribute('aria-expanded') === 'false') await user.click(button);
+}
+
+/** A phone's or tablet's totals over the list: income, expenses and net */
+const overall = () =>
+  within(screen.getByRole('group', { name: /^Totals/ }))
+    .getAllByRole('definition')
+    .map((d) => d.textContent);
+
+/** What's found: a computer's line, or a phone's income, expenses and net */
+function hasFound(size: Size, line: string, totals: [string, string, string]) {
+  if (size === 'desktop') hasLine(line);
+  else expect(overall()).toEqual(totals);
+}
+
 /** Picks `option` from a chip's list */
 async function pick(user: ReturnType<typeof userEvent.setup>, chipName: string, option: string) {
+  await showFilters(user);
   await user.click(chip(chipName));
   const list = within(await screen.findByRole('dialog'));
   await user.click(list.getByRole('radio', { name: option }));
@@ -235,16 +254,32 @@ async function pick(user: ReturnType<typeof userEvent.setup>, chipName: string, 
 
 describe('the page', () => {
   test('on a phone: this month by day, each day with its total, signed by which way it went', async () => {
-    await open(withMonth(), 'phone', ALL_KINDS);
+    const user = await open(withMonth(), 'phone', ALL_KINDS);
+    // Search and the filters wait behind the header's button, marked while one is set; only
+    // what's set shows, with Clear
+    expect(screen.queryByRole('searchbox', { name: 'Search' })).toBeNull();
+    expect(chip('Select')).toBeTruthy();
+    const filters = within(screen.getByRole('group', { name: 'Filters' }));
+    expect(filters.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'All kinds',
+      'Clear',
+    ]);
+    expect(chip('All kinds').getAttribute('aria-pressed')).toBe('true');
+    // The top says what everything found came to, in place of a count
+    await waitFor(() => expect(overall()).toEqual(['RM 3,250.00', 'RM 92.05', '+RM 3,157.95']));
+    expect(
+      within(screen.getByRole('group', { name: 'Totals' }))
+        .getAllByRole('term')
+        .map((t) => t.textContent),
+    ).toEqual(['Income', 'Expenses', 'Net']);
+    expect(lines(FOUND)).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Search and filters, on' }));
     expect(screen.getByRole('searchbox', { name: 'Search' }).getAttribute('placeholder')).toBe(
       'Payee, note, category or amount',
     );
-    expect(chip('Select')).toBeTruthy();
     for (const name of ['All accounts', 'All categories', 'This month']) {
       expect(chip(name).getAttribute('aria-pressed')).toBe('false');
     }
-    expect(chip('All kinds').getAttribute('aria-pressed')).toBe('true');
-    await waitFor(() => hasLine(FOUND));
     expect(
       within(results())
         .getAllByRole('heading', { level: 2 })
@@ -329,7 +364,8 @@ describe('the page', () => {
         seed(server, { date: '2026-11-01', amountCents: 100, payee: `Kiosk ${i}` });
       const user = await open(server, size);
       const all = '256 found · RM 342.05 spent · RM 3,250.00 received';
-      await waitFor(() => hasLine(all));
+      const allTotals = ['RM 3,250.00', 'RM 342.05', '+RM 2,907.95'] as const;
+      await waitFor(() => hasFound(size, all, [...allTotals]));
       if (size === 'phone') {
         expect(screen.getByRole('heading', { name: /^Sun, Nov 1/ }).textContent).toBe(
           'Sun, Nov 1−RM 250.00',
@@ -337,7 +373,7 @@ describe('the page', () => {
       }
       await user.click(screen.getByRole('button', { name: 'Load more' }));
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull());
-      hasLine(all);
+      hasFound(size, all, [...allTotals]);
       if (size === 'phone') {
         expect(screen.getByRole('heading', { name: /^Sun, Nov 1/ }).textContent).toBe(
           'Sun, Nov 1−RM 250.00',
@@ -427,6 +463,7 @@ describe('the filters', () => {
     const user = await open(withMonth(), size, ALL_KINDS);
     await waitFor(() => expect(titles(size)).toEqual(THIS_MONTH));
     // A phone's sheet keeps an entry of its own for Back while it's open: counted once opened
+    await showFilters(user);
     await user.click(chip('All accounts'));
     await screen.findByRole('dialog');
     await user.keyboard('{Escape}');
@@ -460,7 +497,7 @@ describe('the filters', () => {
     await waitFor(() => expect(titles(size)).toEqual(SHOWN));
     await pick(user, 'Expenses and income', 'Income');
     await waitFor(() => expect(titles(size)).toEqual(['Acme']));
-    hasLine('1 found · RM 3,250.00 received');
+    hasFound(size, '1 found · RM 3,250.00 received', ['RM 3,250.00', 'RM 0.00', '+RM 3,250.00']);
     expect(new URLSearchParams(window.location.search).get('kind')).toBe('income');
     await pick(user, 'Income', 'Transfers');
     await waitFor(() => expect(titles(size)).toEqual(['top-up']));
@@ -472,18 +509,23 @@ describe('the filters', () => {
     await waitFor(() =>
       expect(titles(size)).toEqual(THIS_MONTH.filter((t) => t !== 'top-up' && t !== 'Acme')),
     );
-    hasLine('5 found · RM 92.05 spent');
+    hasFound(size, '5 found · RM 92.05 spent', ['RM 0.00', 'RM 92.05', '−RM 92.05']);
   });
 
   test.each(SIZES)(
     'the kind starts on expenses and income, leaving transfers out (%s)',
     async (size) => {
-      await open(withMonth(), size);
+      const user = await open(withMonth(), size);
       await waitFor(() => expect(titles(size)).toEqual(SHOWN));
+      await showFilters(user);
       expect(chip('Expenses and income').getAttribute('aria-pressed')).toBe('false');
       expect(screen.queryByRole('button', { name: 'All kinds' })).toBeNull();
       // What's found and its figures count what's shown, not the transfer
-      hasLine('6 found · RM 92.05 spent · RM 3,250.00 received');
+      hasFound(size, '6 found · RM 92.05 spent · RM 3,250.00 received', [
+        'RM 3,250.00',
+        'RM 92.05',
+        '+RM 3,157.95',
+      ]);
       expect(window.location.search).toBe('?activity');
     },
   );
@@ -495,7 +537,7 @@ describe('the filters', () => {
       const user = await open(server, size);
       await pick(user, 'Expenses and income', 'All kinds');
       await waitFor(() => expect(titles(size)).toEqual(THIS_MONTH));
-      hasLine(FOUND);
+      hasFound(size, FOUND, ['RM 3,250.00', 'RM 92.05', '+RM 3,157.95']);
       expect(chip('All kinds').getAttribute('aria-pressed')).toBe('true');
       expect(window.location.search).toBe('?activity&kind=all');
       await reloadApp(server, '/?activity&kind=all', { size });
@@ -503,7 +545,7 @@ describe('the filters', () => {
       expect(chip('All kinds').getAttribute('aria-pressed')).toBe('true');
       await pick(user, 'All kinds', 'Transfers');
       await waitFor(() => expect(titles(size)).toEqual(['top-up']));
-      hasLine('1 found');
+      hasFound(size, '1 found', ['RM 0.00', 'RM 0.00', 'RM 0.00']);
       expect(window.location.search).toBe('?activity&kind=transfer');
       // Back to the start leaves the address plain
       await pick(user, 'Transfers', 'Expenses and income');
@@ -540,6 +582,7 @@ describe('the filters', () => {
     'words: the payee, the note, a category, an amount; a note found shows in place of the category (%s)',
     async (size) => {
       const user = await open(withMonth(), size);
+      await showFilters(user);
       const box = screen.getByRole('searchbox', { name: 'Search' });
       await user.type(box, 'kopitiam');
       await waitFor(() => expect(titles(size)).toEqual(['Kopitiam', 'Kopitiam']));
@@ -560,12 +603,55 @@ describe('the filters', () => {
   );
 });
 
+describe('search and filters on a phone', () => {
+  test('wait behind the header button, marked while set, and Clear puts everything back', async () => {
+    const user = await open(withMonth(), 'phone');
+    await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    // Nothing set: no search, no chips, the button plain
+    const button = () => screen.getByRole('button', { name: /^Search and filters/ });
+    expect(button().getAttribute('aria-label')).toBe('Search and filters');
+    expect(screen.queryByRole('searchbox', { name: 'Search' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Filters' })).toBeNull();
+
+    await user.click(button());
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'kopitiam');
+    await waitFor(() => expect(titles('phone')).toEqual(['Kopitiam', 'Kopitiam']));
+    await pick(user, 'All accounts', 'Bank');
+    expect(button().getAttribute('aria-label')).toBe('Search and filters, on');
+
+    // Put away, what's set still shows, with Clear
+    await user.click(button());
+    expect(screen.queryByRole('searchbox', { name: 'Search' })).toBeNull();
+    const filters = within(screen.getByRole('group', { name: 'Filters' }));
+    expect(filters.getAllByRole('button').map((b) => b.textContent)).toEqual(['Bank', 'Clear']);
+
+    await user.click(filters.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(window.location.search).toBe('?activity'));
+    await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    expect(button().getAttribute('aria-label')).toBe('Search and filters');
+    expect(screen.queryByRole('group', { name: 'Filters' })).toBeNull();
+    // Opened again, the search is empty
+    await user.click(button());
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveProperty('value', '');
+  });
+
+  test('words in the address open it, typed in the search', async () => {
+    await open(withMonth(), 'phone', '/?activity&q=kopitiam');
+    await waitFor(() => expect(titles('phone')).toEqual(['Kopitiam', 'Kopitiam']));
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveProperty('value', 'kopitiam');
+    expect(
+      screen.getByRole('button', { name: 'Search and filters, on' }).getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+});
+
 describe('addresses other pages link to', () => {
   test.each(SIZES)('&day= is that day alone (%s)', async (size) => {
     await open(withMonth(), size, '/?activity&day=2026-11-10');
     await waitFor(() => expect(titles(size)).toEqual(['Kedai Ali', 'Kopitiam']));
     expect(chip('Tue, Nov 10').getAttribute('aria-pressed')).toBe('true');
-    hasLine('2 found · RM 11.85 spent');
+    hasFound(size, '2 found · RM 11.85 spent', ['RM 0.00', 'RM 11.85', '−RM 11.85']);
   });
 
   test("Tidy up's: Other since a day, selecting, on a phone with no tab bar until Done", async () => {
@@ -590,16 +676,25 @@ describe('addresses other pages link to', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
   });
 
-  test('on a phone, selecting lists every entry in one list, each with its day, no day headings', async () => {
+  test('on a phone, selecting keeps the days as they were, a tick box on each row', async () => {
     const user = await open(withMonth(), 'phone');
     await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
+    const dayHeadings = () =>
+      within(results())
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent);
+    const before = dayHeadings();
     await user.click(chip('Select'));
     await screen.findByRole('heading', { name: '0 selected' });
-    expect(within(results()).queryAllByRole('heading')).toHaveLength(0);
-    const lists = within(results()).getAllByRole('list');
-    expect(lists).toHaveLength(1);
+    // The same day headings and one list a day, not one list of every entry
+    expect(dayHeadings()).toEqual(before);
+    expect(within(results()).getAllByRole('list')).toHaveLength(before.length);
+    const today = within(screen.getByRole('list', { name: 'Today' }));
+    // Each row reads as it did, its tick box also naming its day for a screen reader
+    expect(today.getByText('Food · Cash')).toBeTruthy();
+    expect(today.queryByText(/Nov 10/)).toBeNull();
     expect(
-      within(lists[0])
+      within(results())
         .getAllByRole('checkbox')
         .map((box) => box.getAttribute('aria-label')),
     ).toEqual([
@@ -836,7 +931,7 @@ describe('changing one', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Restoran Hana' }));
     await user.click(sheet.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(titles('phone')).not.toContain('Restoran Hana'));
-    hasLine('5 found · RM 28.65 spent · RM 3,250.00 received');
+    expect(overall()).toEqual(['RM 3,250.00', 'RM 28.65', '+RM 3,221.35']);
     expect(await screen.findByText('Deleted RM 63.40, Food')).toBeTruthy();
     await waitFor(() =>
       expect(server.transactions.some((t) => t.payee === 'Restoran Hana')).toBe(false),

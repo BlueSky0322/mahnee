@@ -4,10 +4,10 @@ import { navigate } from '../../hooks/useRoute';
 
 /** The places, in the order the tab bar and sidebar list them, and each one's address */
 export const PLACES: { place: Place; label: string; address: string }[] = [
-  { place: 'activity', label: 'Activity', address: '' },
+  { place: 'me', label: 'Me', address: '?settings' },
   { place: 'overview', label: 'Overview', address: '?overview' },
   { place: 'plan', label: 'Plan', address: '?plan' },
-  { place: 'me', label: 'Me', address: '?settings' },
+  { place: 'activity', label: 'Activity', address: '' },
 ];
 
 /**

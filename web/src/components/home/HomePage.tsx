@@ -268,8 +268,9 @@ function Header({ month, isDesktop }: { month: string; isDesktop: boolean }) {
     </MonthNavigation>
   );
   if (isDesktop) return <header className={classes.header}>{arrows}</header>;
+  // A phone's or tablet's month and its arrows stay at the top as the figures scroll
   return (
-    <header className={classes.header}>
+    <header className={`${classes.header} sf-pinned`}>
       <div className={classes.heading}>
         {arrows}
         <Freshness
@@ -399,7 +400,6 @@ function Answers({
   const card = (label: string, cents: number | null, sub: string | null, href: string) => (
     <PageLink
       href={href}
-      push
       className={`${classes.card} ${classes.answer}`}
     >
       <span className={classes.answerLabel}>{label}</span>

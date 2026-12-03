@@ -169,7 +169,6 @@ export default function SpendingBreakdown({
               <li key={s.id}>
                 <PageLink
                   href={`?plan&category=${s.id}${monthQuery}`}
-                  push
                   className={classes.row}
                   style={{ '--dot': s.colour } as CSSProperties}
                 >

@@ -53,7 +53,6 @@ export default function HomeBudgets({
           <p>No budgets yet.</p>
           <PageLink
             href="?settings=categories&budget"
-            push
             className={classes.lineButton}
           >
             Set a budget

@@ -172,12 +172,14 @@ function Header({
     >
       <PageLink
         href="?plan"
+        replace
         aria-current={half === 'budgets' ? 'page' : undefined}
       >
         Budgets
       </PageLink>
       <PageLink
         href="?plan=scheduled"
+        replace
         aria-current={half === 'scheduled' ? 'page' : undefined}
       >
         Scheduled
@@ -214,15 +216,16 @@ function Header({
       </header>
     );
   }
+  // A phone's or tablet's title, month and halves stay at the top as the month scrolls
   return (
-    <>
+    <div className="sf-pinned">
       <header className={classes.header}>
         <h1 className={classes.title}>Plan</h1>
         {arrows}
         {schedule}
       </header>
       {halves}
-    </>
+    </div>
   );
 }
 
@@ -405,7 +408,6 @@ function PhoneBudgets({ data, shown }: { data: Month; shown: PlanMonth }) {
         </p>
         <PageLink
           href="?settings=categories&budget"
-          push
           className={classes.primaryLink}
         >
           Set a budget
@@ -434,7 +436,6 @@ function PhoneBudgets({ data, shown }: { data: Month; shown: PlanMonth }) {
         {shown.isCurrent && (
           <PageLink
             href="?settings=categories"
-            push
             className={classes.more}
           >
             <PlusIcon
@@ -585,6 +586,7 @@ function Income({
           {received === 0 && 'Nothing in yet. '}
           <PageLink
             href="?plan=scheduled"
+            replace
             className={classes.inlineLink}
           >
             Schedule your pay
@@ -667,7 +669,7 @@ function BreakdownRows({
             {known ? (
               <PageLink
                 href={planAddress({ month, category: row.id })}
-                push={open === undefined}
+                replace={open !== undefined}
                 aria-current={row.id === open ? 'true' : undefined}
                 className={classes.row}
               >
@@ -760,7 +762,6 @@ function ExpensesTable({
           </span>
           <PageLink
             href="?settings=categories"
-            push
             className={classes.more}
           >
             Edit categories

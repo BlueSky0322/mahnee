@@ -194,11 +194,14 @@ function SettingsIndex() {
   return (
     <div className={classes.page}>
       <FirstRunBack />
-      <h1 className={classes.title}>Me</h1>
-      <SettingsSearch
-        words={words}
-        onChange={setWords}
-      />
+      {/* The title and search stay at the top as the sections scroll */}
+      <div className="sf-pinned">
+        <h1 className={classes.title}>Me</h1>
+        <SettingsSearch
+          words={words}
+          onChange={setWords}
+        />
+      </div>
       {words.trim() !== '' ? (
         <SearchResults
           words={words}
@@ -272,20 +275,6 @@ function SettingsIndex() {
             </div>
           )}
 
-          <section
-            className={classes.card}
-            aria-label="Money"
-          >
-            <SectionLink
-              section="accounts"
-              summary={
-                accounts == null
-                  ? null
-                  : accountsSummary(accounts, accounts[0]?.currency ?? homeCurrency)
-              }
-            />
-          </section>
-
           <p
             className={classes.eyebrow}
             aria-hidden
@@ -315,6 +304,14 @@ function SettingsIndex() {
             className={classes.card}
             aria-label="Your data"
           >
+            <SectionLink
+              section="accounts"
+              summary={
+                accounts == null
+                  ? null
+                  : accountsSummary(accounts, accounts[0]?.currency ?? homeCurrency)
+              }
+            />
             <SectionLink
               section="categories"
               summary={categories == null ? null : categoriesSummary(categories)}
@@ -436,7 +433,7 @@ function DesktopSettings({
               desktop
             />
           ) : (
-            (['account', 'accounts', ...APP_SECTIONS, 'categories', 'data'] as const).map(
+            (['account', ...APP_SECTIONS, 'accounts', 'categories', 'data'] as const).map(
               (s, i) => (
                 <NavLink
                   key={s}

@@ -657,8 +657,14 @@ function AddForm({
         inputSlot={forSlot}
         onPick={pickCategory}
         onCreate={(next) => {
-          setMade({ id: newId(), ...next });
-          setPicking(null);
+          // Saved at once through the ledger, so it's listed everywhere straight away (and
+          // kept to send offline); the entry then picks it like any other
+          const id = newId();
+          change({
+            op: 'addCategory',
+            category: { id, name: next.name, kind: categoryKind, parentId: next.parentId },
+          });
+          pickCategory(id);
         }}
         onBack={() => setPicking(null)}
       />

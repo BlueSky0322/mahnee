@@ -13,6 +13,8 @@ import {
   renderApp,
   settle,
   setupAppTests,
+  startSelecting,
+  selectingStopped,
 } from '../../testing/app';
 import { queryClient } from '../../query-client';
 
@@ -175,7 +177,7 @@ async function openActivity(server: FakeServer, size: Size, path = '/?activity&d
   // "bus fare" has no payee, so it's the row's title on a phone and in the register
   await screen.findAllByText(/bus fare/);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  await user.click(screen.getByRole('button', { name: 'Select' }));
+  await startSelecting();
   return user;
 }
 
@@ -462,10 +464,10 @@ describe('deleting several', () => {
         expect(
           screen.getByRole('button', { name: /^Stall, Other · Wallet, −RM 2\.00$/ }),
         ).toBeTruthy();
-        await user.click(screen.getByRole('button', { name: 'Select' }));
+        await startSelecting();
         expect(tick('second other')).toHaveProperty('checked', false);
         await user.click(screen.getByRole('button', { name: 'Done' }));
-        await screen.findByRole('button', { name: 'Select' });
+        await selectingStopped();
       } else {
         // A computer stays selecting, ready to tick more
         expect(tick('second other')).toHaveProperty('checked', false);

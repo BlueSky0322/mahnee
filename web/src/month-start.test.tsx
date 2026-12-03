@@ -7,7 +7,14 @@ import type { BudgetRow } from '@shared/budgets';
 import type { MonthSummary, Recurring, Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES, OTHER_EXPENSE_ID } from '@shared/categories';
 import type { FakeServer } from './testing/app';
-import { fakeServer, holdNext, reloadApp, renderApp, setupAppTests } from './testing/app';
+import {
+  fakeServer,
+  holdNext,
+  reloadApp,
+  renderApp,
+  setupAppTests,
+  startSelecting,
+} from './testing/app';
 import { pickRepeats } from './testing/pick';
 
 // Every monthly figure follows the month start day (owner decision D7): Home's month, its
@@ -556,7 +563,7 @@ describe("Activity and an account's days, with the month from the 25th", () => {
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
     const user = userEvent.setup();
     await screen.findAllByText(/entry 5/);
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await user.click(screen.getByRole('checkbox', { name: /^entry 5, / }));
     await user.click(screen.getByRole('button', { name: 'Change category' }));
     const sheet = within(await screen.findByRole('dialog'));

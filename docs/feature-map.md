@@ -392,7 +392,10 @@ last and five recent categories, and the last transfer target, per person in
 `localStorage`, let go on signing out. Add's draft is the screen's own state, kept per
 person by [components/entry/add-draft.ts](../web/src/components/entry/add-draft.ts)
 (`mahnee:addDraft:<email>`, let go on signing out; read back only when every field is one
-Add could have made and its ids are still listed).
+Add could have made and its ids are still listed). A category made from Add's category
+picker is saved through `change()` (`addCategory`) as soon as it's made, so it's listed
+everywhere at once and kept to send offline; the entry then names it like any other, and is
+held back with it if the server refuses it.
 
 **Parts.**
 
@@ -1260,6 +1263,15 @@ on `/api/me`, then shows the last account's copy.
 Back does. Four places, Activity (the first screen), Overview, Plan and Me, are always a tap
 away: a tab bar with Add on phones and tablets, a sidebar on computers. Me holds Settings'
 sections and Accounts. Import, the first run and a few sub-pages cover the places.
+
+Back follows the path taken, as a stack. Moving between places (the tab bar, the sidebar)
+and changing a filter, month or half within a page take the page's place, so Back never
+walks through them. A link from one page into another with what it shows (Overview's day,
+category or card, Plan to Activity's days, an account's search, Me to Accounts to an
+account) opens over the page it was tapped on (`PageLink` pushes unless told `replace`), so
+Back returns there as it was. Anything open over a page on a phone or tablet (a sheet, a
+dialog, selecting, Activity's search and filters from the header's button) holds one step
+through `useBackDismiss` or `ResponsiveDialog`, and Back closes only it.
 
 **Owner.**
 

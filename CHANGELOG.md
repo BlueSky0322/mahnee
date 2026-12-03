@@ -14,6 +14,11 @@ For agents:
 
 ## 2026-12-03
 
+- Fixed: a category made while adding an entry is listed straight away, before the entry is saved [#108]
+- Changed: on a phone or tablet, Activity's heading, month and income, expenses and net stay at the top as the list scrolls, lined up with the entries, and the headings of Me, Overview and Plan stay too [#108]
+- Changed: on a phone or tablet, Activity has no Select button; a long press on an entry selects [#108]
+- Changed: Accounts sits under Your data in Me, and the places run Me, Plan, Overview, Activity [#108]
+- Fixed: on a phone, Back closes what's open first, and returns from a day, category or card to the page it was opened from [#108]
 - Changed: Overview is the month in figures: where it will land, a ring and list of where the spending went with each category's share and usual, the day-by-day calendar and budgets, on every screen size [#107]
 - Changed: what's due to log or skip, and Tidy up, are at the top of Activity over this month's entries [#107]
 - Removed: Getting started, Coming up, the phone's shorter glance and the Overview shows setting [#107]
@@ -276,3 +281,4 @@ For agents:
 [#105]: https://github.com/BlueSky0322/mahnee/pull/105
 [#106]: https://github.com/BlueSky0322/mahnee/pull/106
 [#107]: https://github.com/BlueSky0322/mahnee/pull/107
+[#108]: https://github.com/BlueSky0322/mahnee/pull/108

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer } from '../../testing/app';
-import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
+import { fakeServer, renderApp, setupAppTests, startSelecting } from '../../testing/app';
 
 // Activity on a computer opens to read: a plain register with no tick boxes, no keys
 // spelled out and no category to change in each row. A click (or Enter on the row J, K or
@@ -190,7 +190,7 @@ describe('view, then edit', () => {
 describe('selecting', () => {
   test('Select shows the tick boxes and the bar; Done hides them and lets the ticks go', async () => {
     const user = await start();
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     expect(window.location.search).toBe('?activity&select');
     expect(ticks()).toHaveLength(5);
     const selected = within(bar()!);
@@ -214,7 +214,7 @@ describe('selecting', () => {
     expect(ticks()).toHaveLength(0);
     expect(bar()).toBeNull();
     expect(window.location.search).toBe('?activity');
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     expect(tickedPayees()).toEqual([]);
   });
 
@@ -263,7 +263,7 @@ describe('selecting', () => {
 
   test('Esc puts the message away first, then stops selecting', async () => {
     const user = await start();
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await user.click(within(row('Florist')).getByRole('checkbox'));
     await user.click(within(bar()!).getByRole('button', { name: 'Change category' }));
     const sheet = within(await screen.findByRole('dialog'));
@@ -300,7 +300,7 @@ describe('changing a category', () => {
       name: 'Kopi',
     });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await user.click(within(row('Bakery')).getByRole('checkbox'));
     await user.click(within(bar()!).getByRole('button', { name: 'Change category' }));
     const sheet = within(
@@ -332,10 +332,9 @@ describe('changing a category', () => {
 
 describe('phones and tablets', () => {
   test.each(['phone', 'tablet'] as const)(
-    'keep their list by day, with Select (%s)',
+    'keep their list by day, selecting from a long press with no Select button (%s)',
     async (size) => {
       renderApp(withFour(), '/?activity', { size });
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       expect(await screen.findByRole('button', { name: /^Kopi, / })).toBeTruthy();
       expect(screen.queryByRole('table')).toBeNull();
       expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
@@ -343,7 +342,8 @@ describe('phones and tablets', () => {
       expect(screen.getByRole('heading', { name: /^Today/ })).toBeTruthy();
       expect(screen.getByRole('heading', { name: /^Yesterday/ })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Keyboard shortcuts' })).toBeNull();
-      await user.click(screen.getByRole('button', { name: 'Select' }));
+      expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+      await startSelecting();
       expect(await screen.findByRole('heading', { name: '0 selected' })).toBeTruthy();
       expect(screen.getAllByRole('checkbox')).toHaveLength(4);
     },

@@ -279,6 +279,25 @@ textarea {
 }
 
 /* Text helpers */
+/*
+ * A page's heading and the controls under it, kept at the top of a phone's or tablet's
+ * screen while the rest scrolls under them, on the page's own ground so nothing shows
+ * through, clear of the status bar
+ */
+@media (max-width: 1023.98px) {
+  .sf-pinned {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: inherit;
+    margin: calc(-1 * env(safe-area-inset-top, 0px)) -16px 0;
+    padding: env(safe-area-inset-top, 0px) 16px 8px;
+    background: var(--ground);
+  }
+}
+
 .sf-tabular {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;

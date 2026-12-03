@@ -60,7 +60,7 @@ describe('the tab bar on phones and tablets', () => {
     async (size) => {
       renderApp(withAccounts(), '/', { size });
       const nav = await mainNav();
-      expect(itemNames(nav)).toEqual(['Me', 'Overview', 'Add', 'Plan', 'Activity']);
+      expect(itemNames(nav)).toEqual(['Me', 'Plan', 'Add', 'Overview', 'Activity']);
       expect(current(nav)).toEqual(['Activity']);
       // Add opens a sheet, so it is a button; the others are places
       expect(within(nav).getByRole('button', { name: 'Add' })).toBeTruthy();
@@ -185,7 +185,7 @@ describe('the tab bar on phones and tablets', () => {
     for (const a of server.accounts) a.archived = true;
     renderApp(server, '/?overview', { size: 'phone' });
     const nav = await mainNav();
-    expect(itemNames(nav)).toEqual(['Me', 'Overview', 'Add', 'Plan', 'Activity']);
+    expect(itemNames(nav)).toEqual(['Me', 'Plan', 'Add', 'Overview', 'Activity']);
     expect(within(nav).getByRole('button', { name: 'Add' })).toHaveProperty('disabled', true);
   });
 
@@ -289,7 +289,7 @@ describe('the sidebar on computers', () => {
   test('has Mahnee, New entry, and the four places with Activity open first', async () => {
     renderApp(withAccounts(), '/');
     const nav = await mainNav();
-    expect(itemNames(nav)).toEqual(['Me', 'Overview', 'Plan', 'Activity']);
+    expect(itemNames(nav)).toEqual(['Me', 'Plan', 'Overview', 'Activity']);
     expect(current(nav)).toEqual(['Activity']);
 
     const sidebar = nav.closest('aside')!;

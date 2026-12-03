@@ -104,7 +104,9 @@ describe('Settings on phones and tablets', () => {
     );
     const me = await screen.findByRole('link', { name: /^Ryan ryan@example\.com/ });
     expect(text(me)).toBe('R Ryan ryan@example.com');
-    await waitFor(() => expect(linksIn('Money')).toEqual(['Accounts 1 account · RM 100.00']));
+    // Accounts is part of Your data, with the categories and imports
+    expect(screen.queryByRole('region', { name: 'Money' })).toBeNull();
+    await waitFor(() => expect(linksIn('App')).toHaveLength(4));
     expect(linksIn('App')).toEqual([
       'Money MYR · month from the 1st',
       'Adding entries Amount first · suggestions on',
@@ -114,6 +116,7 @@ describe('Settings on phones and tablets', () => {
     // Nothing saved yet: the default categories, and no import
     await waitFor(() =>
       expect(linksIn('Your data')).toEqual([
+        'Accounts 1 account · RM 100.00',
         'Categories 8 expense, 2 income',
         'Import and export No imports yet',
       ]),
@@ -170,6 +173,7 @@ describe('Settings on phones and tablets', () => {
     );
     await waitFor(() =>
       expect(linksIn('Your data')).toEqual([
+        expect.stringMatching(/^Accounts \d+ accounts? · /),
         'Categories 7 expense, 2 income',
         'Import and export Last import Jan 3',
       ]),
@@ -452,11 +456,11 @@ describe('Me on computers', () => {
     expect(nav.getByText('Ctrl K')).toBeTruthy();
     expect(nav.getAllByRole('link').map(text)).toEqual([
       'My account',
-      'Accounts',
       'Money',
       'Adding entries',
       'Look and start',
       'Budgets and reminders',
+      'Accounts',
       'Categories',
       'Import and export',
     ]);

@@ -215,6 +215,17 @@ export default function ActivityPage({ query }: { query: string }) {
   // A phone's or tablet's search and filters wait behind the header's button, opened by it or
   // by words already searched for
   const [findOpen, setFindOpen] = useState(() => searchFocused || filters.q !== '');
+  // Opened from the header's button on a phone or tablet, the search and filters hold a step
+  // of their own, so Back puts them away before it leaves Activity
+  const [findTapped, setFindTapped] = useState(false);
+  useBackDismiss(
+    findOpen && findTapped,
+    () => {
+      setFindOpen(false);
+      setFindTapped(false);
+    },
+    { tablets: true },
+  );
   const empty = rows != null && rows.length === 0;
   // Nothing yet only when the person has no entry at all, as the server says: a transfer
   // alone (left out until asked for) is something, so the filters show, with nothing matching
@@ -566,23 +577,12 @@ export default function ActivityPage({ query }: { query: string }) {
       data-layout={isDesktop ? 'register' : 'list'}
       data-dragging={dragging || undefined}
     >
-      <header className={classes.header}>
-        {selecting ? (
-          <>
-            <h1 className={classes.selectingTitle}>{ticked.size} selected</h1>
-            <Button
-              variant="light"
-              size="xs"
-              className={classes.quiet}
-              onClick={stopSelecting}
-            >
-              Done
-            </Button>
-          </>
-        ) : (
-          <>
-            <h1 className={classes.title}>Activity</h1>
-            {deskSelecting ? (
+      {/* A phone's or tablet's heading, month and figures stay at the top as the list scrolls */}
+      <div className={isDesktop ? classes.top : `${classes.top} sf-pinned`}>
+        <header className={classes.header}>
+          {selecting ? (
+            <>
+              <h1 className={classes.selectingTitle}>{ticked.size} selected</h1>
               <Button
                 variant="light"
                 size="xs"
@@ -591,129 +591,149 @@ export default function ActivityPage({ query }: { query: string }) {
               >
                 Done
               </Button>
-            ) : (
-              !nothingYet && (
-                <span className={classes.headerActions}>
-                  {!isDesktop && (
-                    <button
-                      type="button"
-                      className={classes.findButton}
-                      aria-label={anySet ? 'Search and filters, on' : 'Search and filters'}
-                      aria-expanded={findOpen}
-                      data-on={anySet || undefined}
-                      onClick={() => setFindOpen((was) => !was)}
-                    >
-                      <SearchIcon size={20} />
-                      {anySet && <span className={classes.findDot} />}
-                    </button>
-                  )}
-                  <Button
-                    variant="light"
-                    size="xs"
-                    className={classes.quiet}
-                    onClick={() => startSelecting()}
-                  >
-                    Select
-                  </Button>
-                </span>
-              )
-            )}
-            {isDesktop && !nothingYet && <ShortcutsHelp />}
-          </>
-        )}
-        {(isDesktop || (!selecting && !nothingYet && findOpen)) && (
-          <TextInput
-            type="search"
-            aria-label="Search"
-            className={classes.search}
-            autoFocus={searchFocused}
-            placeholder="Payee, note, category or amount"
-            leftSection={<SearchIcon size={isDesktop ? 18 : 20} />}
-            leftSectionWidth={isDesktop ? 42 : 44}
-            leftSectionProps={{ className: 'sf-lead' }}
-            rightSection={isDesktop ? <Key>/</Key> : undefined}
-            maxLength={MAX_SEARCH_TEXT}
-            value={text}
-            onChange={(e) => setText(e.currentTarget.value)}
-          />
-        )}
-      </header>
-
-      {month != null && !nothingYet && !selecting && (
-        <MonthBar
-          month={month}
-          today={today}
-          start={start}
-          isCurrent={month === current}
-          onMove={moveMonth}
-        />
-      )}
-
-      <div
-        className={classes.chips}
-        role="group"
-        aria-label="Filters"
-        hidden={nothingYet || (!isDesktop && !findOpen && !anySet)}
-      >
-        <FilterChips
-          filters={filters}
-          today={today}
-          onlySet={selecting || (!isDesktop && !findOpen)}
-          carets={!isDesktop && !selecting}
-          onChange={setFilters}
-        />
-        {!isDesktop && !selecting && anySet && (
-          <Button
-            variant="subtle"
-            size="compact-sm"
-            className={classes.clear}
-            onClick={clearAll}
-          >
-            Clear
-          </Button>
-        )}
-        {isDesktop && totals != null && (
-          <span className={classes.found}>
-            <FoundLine
-              totals={totals}
-              currency={currency}
-              partial={partial}
-            />
-          </span>
-        )}
-      </div>
-
-      {!isDesktop && totals != null && count > 0 && (
-        <div className={classes.foundRow}>
-          {selecting ? (
-            <>
-              <Figures
-                label="Selected"
-                {...pickedParts(picked, currency)}
-                netCents={picked.netCents}
-              />
-              <span className={classes.found}>
-                {foundLine(totals.found, currency, { category: categoryShown }, partial)}
-                <ConversionPending />
-              </span>
-              <Button
-                variant="subtle"
-                size="compact-sm"
-                className={classes.selectAll}
-                onClick={() => void selectAll()}
-              >
-                Select all {count}
-              </Button>
             </>
           ) : (
-            <Overall
-              totals={totals}
-              currency={currency}
-              partial={partial}
+            <>
+              <h1 className={classes.title}>Activity</h1>
+              {deskSelecting ? (
+                <Button
+                  variant="light"
+                  size="xs"
+                  className={classes.quiet}
+                  onClick={stopSelecting}
+                >
+                  Done
+                </Button>
+              ) : (
+                !nothingYet && (
+                  <span className={classes.headerActions}>
+                    {!isDesktop && (
+                      <button
+                        type="button"
+                        className={classes.findButton}
+                        aria-label={anySet ? 'Search and filters, on' : 'Search and filters'}
+                        aria-expanded={findOpen}
+                        data-on={anySet || undefined}
+                        onClick={() => {
+                          setFindTapped(!findOpen);
+                          setFindOpen(!findOpen);
+                        }}
+                      >
+                        <SearchIcon size={20} />
+                        {anySet && <span className={classes.findDot} />}
+                      </button>
+                    )}
+                    {/* A phone or tablet starts selecting with a long press on a row */}
+                    {isDesktop && (
+                      <Button
+                        variant="light"
+                        size="xs"
+                        className={classes.quiet}
+                        onClick={() => startSelecting()}
+                      >
+                        Select
+                      </Button>
+                    )}
+                  </span>
+                )
+              )}
+              {isDesktop && !nothingYet && <ShortcutsHelp />}
+            </>
+          )}
+          {(isDesktop || (!selecting && !nothingYet && findOpen)) && (
+            <TextInput
+              type="search"
+              aria-label="Search"
+              className={classes.search}
+              autoFocus={searchFocused}
+              placeholder="Payee, note, category or amount"
+              leftSection={<SearchIcon size={isDesktop ? 18 : 20} />}
+              leftSectionWidth={isDesktop ? 42 : 44}
+              leftSectionProps={{ className: 'sf-lead' }}
+              rightSection={isDesktop ? <Key>/</Key> : undefined}
+              maxLength={MAX_SEARCH_TEXT}
+              value={text}
+              onChange={(e) => setText(e.currentTarget.value)}
             />
           )}
+        </header>
+
+        {month != null && !nothingYet && !selecting && (
+          <MonthBar
+            month={month}
+            today={today}
+            start={start}
+            isCurrent={month === current}
+            onMove={moveMonth}
+          />
+        )}
+
+        <div
+          className={classes.chips}
+          role="group"
+          aria-label="Filters"
+          hidden={nothingYet || (!isDesktop && !findOpen && !anySet)}
+        >
+          <FilterChips
+            filters={filters}
+            today={today}
+            onlySet={selecting || (!isDesktop && !findOpen)}
+            carets={!isDesktop && !selecting}
+            onChange={setFilters}
+          />
+          {!isDesktop && !selecting && anySet && (
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              className={classes.clear}
+              onClick={clearAll}
+            >
+              Clear
+            </Button>
+          )}
+          {isDesktop && totals != null && (
+            <span className={classes.found}>
+              <FoundLine
+                totals={totals}
+                currency={currency}
+                partial={partial}
+              />
+            </span>
+          )}
         </div>
-      )}
+
+        {!isDesktop && totals != null && count > 0 && (
+          <div className={classes.foundRow}>
+            {selecting ? (
+              <>
+                <Figures
+                  label="Selected"
+                  {...pickedParts(picked, currency)}
+                  netCents={picked.netCents}
+                />
+                <span className={classes.found}>
+                  {foundLine(totals.found, currency, { category: categoryShown }, partial)}
+                  <ConversionPending />
+                </span>
+                <Button
+                  variant="subtle"
+                  size="compact-sm"
+                  className={classes.selectAll}
+                  onClick={() => void selectAll()}
+                >
+                  Select all {count}
+                </Button>
+              </>
+            ) : (
+              <Overall
+                totals={totals}
+                currency={currency}
+                partial={partial}
+              />
+            )}
+          </div>
+        )}
+      </div>
 
       {month === current && !selecting && <NeedsYou month={current} />}
 

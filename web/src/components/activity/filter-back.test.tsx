@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer } from '../../testing/app';
-import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
+import {
+  fakeServer,
+  renderApp,
+  setupAppTests,
+  startSelecting,
+  selectingStopped,
+} from '../../testing/app';
 import { navigate } from '../../hooks/useRoute';
 
 // Back after Activity's filters (R-Activity, R-Activity-Select). A filter's list opens over
@@ -150,6 +156,10 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
     expect(window.location.search).toBe(`?activity&account=${BANK}`);
     expect(chip('Bank').getAttribute('aria-pressed')).toBe('true');
     await waitFor(() => expect(notes()).toEqual(['rent']));
+    // The search and filters, opened from the header, close first, the pick kept
+    await back();
+    expect(screen.queryByRole('searchbox', { name: 'Search' })).toBeNull();
+    expect(window.location.search).toBe(`?activity&account=${BANK}`);
     await backToOverview();
   });
 
@@ -160,18 +170,21 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
     await pick(user, 'Bank', 'Wallet');
     expect(window.location.search).toBe(`?activity&account=${WALLET}`);
     await waitFor(() => expect(notes()).toEqual(['coffee']));
+    await back();
+    expect(screen.queryByRole('searchbox', { name: 'Search' })).toBeNull();
+    expect(window.location.search).toBe(`?activity&account=${WALLET}`);
     await backToOverview();
   });
 
   test('selecting, a filter changed, then Done: selecting ends and leaves no step', async () => {
     const user = await fromOverview(size, `?activity&account=${WALLET}`);
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await screen.findByRole('heading', { name: '0 selected' });
     await pick(user, 'Wallet', 'Bank');
     await waitFor(() => expect(notes()).toEqual(['rent']));
     expect(screen.getByRole('heading', { name: '0 selected' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    await screen.findByRole('button', { name: 'Select' });
+    await selectingStopped();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(window.location.search).toBe(`?activity&account=${BANK}`);
     expect(chip('Bank').getAttribute('aria-pressed')).toBe('true');
@@ -181,12 +194,12 @@ describe.each(['phone', 'tablet'] as const)('on a %s', (size) => {
 
   test('selecting, a filter changed, then Back: selecting ends, the new filter stays', async () => {
     const user = await fromOverview(size, `?activity&account=${WALLET}`);
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await screen.findByRole('heading', { name: '0 selected' });
     await pick(user, 'Wallet', 'Bank');
     await waitFor(() => expect(notes()).toEqual(['rent']));
     await back();
-    expect(await screen.findByRole('button', { name: 'Select' })).toBeTruthy();
+    await selectingStopped();
     expect(screen.queryByRole('heading', { name: /selected$/ })).toBeNull();
     expect(window.location.search).toBe(`?activity&account=${BANK}`);
     expect(chip('Bank').getAttribute('aria-pressed')).toBe('true');

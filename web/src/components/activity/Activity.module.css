@@ -13,6 +13,16 @@
   padding: 24px 32px 48px;
 }
 
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page[data-layout='register'] .top {
+  gap: 16px;
+}
+
 .header {
   display: flex;
   flex-wrap: wrap;
@@ -110,6 +120,18 @@
   min-width: 0;
 }
 
+/* In the list's own column: Income from where the day headings start, Net right-aligned
+   over the entries' amounts, Expenses between them */
+.overall > div:nth-child(2) {
+  align-items: center;
+  text-align: center;
+}
+
+.overall > div:nth-child(3) {
+  align-items: flex-end;
+  text-align: right;
+}
+
 .overall dt {
   font-size: 0.75rem;
   color: var(--ink-3);
@@ -178,7 +200,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 4px 0;
+  /* The day headings' insets, so the figures line up with the entries under them */
+  padding: 4px 17px 0;
 }
 
 /* What's found leads every amount under it */

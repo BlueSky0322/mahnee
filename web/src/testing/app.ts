@@ -12,6 +12,7 @@ import { clearToasts } from '../utils/toasts';
 import { onlineManager } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { afterEach, beforeEach, expect, onTestFinished, vi } from 'vitest';
+import { navigate } from '../hooks/useRoute';
 import {
   isTimeOfDay,
   isTimeZone,
@@ -2379,3 +2380,22 @@ export function setupAppTests() {
     vi.unstubAllGlobals();
   });
 }
+
+/**
+ * Starts selecting on Activity: Select on a computer; on a phone or tablet, which start it
+ * with a long press on a row, through the address the long press writes, nothing ticked
+ */
+export async function startSelecting() {
+  const select = screen.queryByRole('button', { name: 'Select' });
+  if (select != null) {
+    await userEvent.setup().click(select);
+    return;
+  }
+  const search = window.location.search === '' ? '?activity' : window.location.search;
+  act(() => navigate(`${search}&select`, { replace: true }));
+  await screen.findByRole('button', { name: 'Done' });
+}
+
+/** Waits until Activity has stopped selecting: its Done is gone */
+export const selectingStopped = () =>
+  waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).toBeNull());

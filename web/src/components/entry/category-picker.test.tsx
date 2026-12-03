@@ -346,12 +346,17 @@ describe('a phone’s category sheet', () => {
 
     expect(screen.queryByRole('dialog', { name: 'Category' })).toBeNull();
     expect(form.getByRole('button', { name: `For Transport › ${forty}` })).toBeTruthy();
+    // Listed at once, before the entry is saved: reopened, it's under Transport, checked
+    const again = await openFor(user, form);
+    expect(rows(again, 'Transport')).toContain(forty);
+    expect(checked(again, 'Transport')).toEqual([forty]);
+    await user.click(screen.getByRole('button', { name: 'Entry' }));
     await user.click(form.getByRole('button', { name: '7' }));
     await user.click(form.getByRole('button', { name: 'Save RM 7.00' }));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
+    // The category was saved as soon as it was made, the entry naming it after
     const posts = sentPosts();
-    expect(posts).toHaveLength(1);
-    expect(posts[0].map((c) => c.op)).toEqual(['addCategory', 'addTransaction']);
+    expect(posts.map((p) => p.map((c) => c.op))).toEqual([['addCategory'], ['addTransaction']]);
     const madeOne = server.categories.find((c) => c.name === forty);
     expect(madeOne).toMatchObject({ parentId: TRANSPORT, kind: 'expense' });
     expect(server.transactions[0].categoryId).toBe(madeOne!.id);
@@ -412,8 +417,15 @@ describe('a phone’s category sheet', () => {
     await user.click(form.getByRole('button', { name: '3' }));
     await user.click(form.getByRole('button', { name: 'Save RM 3.00' }));
     await waitFor(() => expect(server.transactions).toHaveLength(1));
-    expect(sentPosts()[0].map((c) => c.op)).toEqual(['addCategory', 'addTransaction']);
+    expect(sentPosts().map((p) => p.map((c) => c.op))).toEqual([
+      ['addCategory'],
+      ['addTransaction'],
+    ]);
     expect(server.categories.find((c) => c.name === 'Pets')).toMatchObject({ parentId: null });
+    // Listed on the left with the rest the next time
+    await user.click(await addButton());
+    const next = within(await screen.findByRole('form', { name: 'Add a transaction' }));
+    expect(lefts(await openFor(user, next))).toContain('Pets');
   });
 
   test('says in full why a name or a place can’t be had, and adds nothing', async () => {

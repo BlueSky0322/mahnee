@@ -966,7 +966,7 @@ describe('the draft', () => {
 
 describe('a new category from Add', () => {
   test.each(SIZES)(
-    'is made under the category the payee was last in, before the entry, in one save (%s)',
+    'is made under the category the payee was last in, saved at once, before the entry (%s)',
     async (size) => {
       const server = withAccounts();
       seedTransaction(server, { payee: 'Kedai Mesra', categoryId: categoryId('Groceries') });
@@ -995,8 +995,8 @@ describe('a new category from Add', () => {
       expect(server.transactions[1]).toEqual(
         expect.objectContaining({ categoryId: made!.id, payee: 'kedai mesra', amountCents: 1_400 }),
       );
-      // The category first, then the entry that names it, in one request
-      expect(changePosts()).toHaveLength(1);
+      // The category as soon as it's made, then the entry that names it
+      expect(changePosts()).toHaveLength(2);
       expect(sentChanges().map((c) => c.op)).toEqual(['addCategory', 'addTransaction']);
     },
   );
@@ -1200,8 +1200,9 @@ describe('saving', () => {
       } else expect(await screen.findByText('All categories')).toBeTruthy();
       expect(screen.queryByRole('button', { name: /Tea leaves/ })).toBeNull();
       expect(screen.queryByRole('tab', { name: /Tea leaves/ })).toBeNull();
+      // The category went first and was refused; the entry naming it was held back with it
       expect(changePosts()).toHaveLength(1);
-      expect(sentChanges().map((c) => c.op)).toEqual(['addCategory', 'addTransaction']);
+      expect(sentChanges().map((c) => c.op)).toEqual(['addCategory']);
     },
   );
 

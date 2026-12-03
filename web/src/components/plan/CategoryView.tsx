@@ -82,7 +82,6 @@ export default function CategoryView({
       {category != null && (
         <PageLink
           href="?settings=categories"
-          push
           className={classes.quietButton}
         >
           Edit category

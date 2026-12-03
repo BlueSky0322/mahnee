@@ -5,7 +5,14 @@ import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Account, Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer } from '../../testing/app';
-import { fakeServer, goToPlace, reloadApp, renderApp, setupAppTests } from '../../testing/app';
+import {
+  fakeServer,
+  goToPlace,
+  reloadApp,
+  renderApp,
+  setupAppTests,
+  startSelecting,
+} from '../../testing/app';
 import { change } from '../../ledger/ledger';
 import { pick as pickIn } from '../../testing/pick';
 
@@ -260,7 +267,8 @@ describe('the page', () => {
     // Search and the filters wait behind the header's button, marked while one is set; only
     // what's set shows, with Clear
     expect(screen.queryByRole('searchbox', { name: 'Search' })).toBeNull();
-    expect(chip('Select')).toBeTruthy();
+    // A long press on a row selects, so there's no Select button
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
     const filters = within(screen.getByRole('group', { name: 'Filters' }));
     expect(filters.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'All kinds',
@@ -355,11 +363,11 @@ describe('the page', () => {
     expect(screen.getByRole('button', { name: 'Keyboard shortcuts' })).toBeTruthy();
   });
 
-  test('on a tablet: the list by day, Select, and a sheet to change one', async () => {
+  test('on a tablet: the list by day, no Select, and a sheet to change one', async () => {
     const user = await open(withMonth(), 'tablet');
     await waitFor(() => expect(titles('tablet')).toEqual(SHOWN));
     expect(screen.queryByRole('table')).toBeNull();
-    expect(chip('Select')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Restoran Hana, / }));
     expect(await screen.findByRole('dialog', { name: 'Restoran Hana' })).toBeTruthy();
   });
@@ -644,9 +652,9 @@ describe('the filters', () => {
   });
 
   test('while selecting, a swipe ticks nothing and moves no month', async () => {
-    const user = await open(withMonth(), 'phone');
+    await open(withMonth(), 'phone');
     await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await screen.findByRole('heading', { name: '0 selected' });
     expect(screen.queryByRole('navigation', { name: 'Month' })).toBeNull();
     const list = results();
@@ -762,14 +770,14 @@ describe('addresses other pages link to', () => {
   });
 
   test('on a phone, selecting keeps the days as they were, a tick box on each row', async () => {
-    const user = await open(withMonth(), 'phone');
+    await open(withMonth(), 'phone');
     await waitFor(() => expect(titles('phone')).toEqual(SHOWN));
     const dayHeadings = () =>
       within(results())
         .getAllByRole('heading', { level: 2 })
         .map((h) => h.textContent);
     const before = dayHeadings();
-    await user.click(chip('Select'));
+    await startSelecting();
     await screen.findByRole('heading', { name: '0 selected' });
     // The same day headings and one list a day, not one list of every entry
     expect(dayHeadings()).toEqual(before);
@@ -954,7 +962,7 @@ describe('nothing to show', () => {
       if (size === 'desktop') hasLine('0 found');
       else {
         expect(lines('0 found')).toHaveLength(0);
-        expect(chip('Select')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
       }
       // No entry is open beside nothing
       expect(within(screen.getByRole('main')).queryByRole('complementary')).toBeNull();

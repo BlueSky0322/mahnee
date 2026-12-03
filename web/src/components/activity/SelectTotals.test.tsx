@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer } from '../../testing/app';
-import { fakeServer, renderApp, setupAppTests } from '../../testing/app';
+import {
+  fakeServer,
+  renderApp,
+  setupAppTests,
+  startSelecting,
+  selectingStopped,
+} from '../../testing/app';
 
 // Selecting many of Activity's rows by gesture, and what the selection adds up to
 // (R-Activity-Select, R-Desk-Bulk). On a computer a mouse drags over rows to tick a range,
@@ -429,7 +435,7 @@ const row = (note: string) =>
  */
 async function done(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Done' }));
-  await screen.findByRole('button', { name: 'Select' });
+  await selectingStopped();
 }
 
 describe('a phone: hold to select', () => {
@@ -495,7 +501,7 @@ describe('a phone: hold to select', () => {
     await user.click(screen.getByRole('button', { name: 'Delete 3' }));
     expect(await screen.findByText('Deleted 3 entries')).toBeTruthy();
     // Everything ticked is gone, so selecting stops by itself
-    expect(await screen.findByRole('button', { name: 'Select' })).toBeTruthy();
+    await selectingStopped();
   });
 
   test('Back stops selecting first, and Done leaves no step behind for Back', async () => {
@@ -505,12 +511,12 @@ describe('a phone: hold to select', () => {
     fireEvent.pointerUp(row('coffee'), finger);
     await screen.findByRole('heading', { name: '1 selected' });
     act(() => window.history.back());
-    expect(await screen.findByRole('button', { name: 'Select' })).toBeTruthy();
+    await selectingStopped();
     expect(screen.queryByRole('heading', { name: /selected$/ })).toBeNull();
     expect(window.location.search).not.toMatch(/select/);
     expect(screen.getByRole('heading', { name: 'Activity', level: 1 })).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await screen.findByRole('heading', { name: '0 selected' });
     await done(user);
     await wait(50);

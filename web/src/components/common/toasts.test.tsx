@@ -13,6 +13,8 @@ import {
   resizeScreen,
   settle,
   setupAppTests,
+  startSelecting,
+  selectingStopped,
 } from '../../testing/app';
 import { pick } from '../../testing/pick';
 
@@ -98,7 +100,7 @@ async function openActivity(server: FakeServer, size: Size) {
   await screen.findByRole('heading', { name: 'Activity', level: 1 });
   await screen.findAllByText(/bakery/);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  await user.click(screen.getByRole('button', { name: 'Select' }));
+  await startSelecting();
   return user;
 }
 
@@ -247,7 +249,7 @@ describe('putting a message away', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await goToPlace('Activity');
     await screen.findAllByText(/bakery/);
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await deleteOne(user, 'kiosk');
     const toast = await screen.findByRole('alert');
     swipe(toast, 0, 90);
@@ -580,14 +582,14 @@ describe('deleting what was ticked, selecting on a phone', () => {
     // Opened from Accounts with a step of its own, as a link opens it
     act(() => navigate('?activity&dates=all'));
     await screen.findAllByText(/bakery/);
-    await user.click(screen.getByRole('button', { name: 'Select' }));
+    await startSelecting();
     await screen.findByRole('heading', { name: '0 selected' });
     await user.click(tick('kiosk'));
     await user.click(tick('tram'));
     await user.click(tick('bakery'));
     await user.click(screen.getByRole('button', { name: 'Delete 3' }));
     expect(await screen.findByText('Deleted 3 entries')).toBeTruthy();
-    expect(await screen.findByRole('button', { name: 'Select' })).toBeTruthy();
+    await selectingStopped();
     expect(screen.queryByRole('heading', { name: /selected$/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull();
     expect(window.location.search).not.toMatch(/select/);

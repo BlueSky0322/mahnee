@@ -1,9 +1,10 @@
-/* Where it went: the ring beside its list on wide screens, over it on a phone */
+/* Where it went: Expenses and Income, the ring with its callouts, the picked category's
+   line, then every category as a list */
 
 .card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -16,83 +17,197 @@
   font-weight: 600;
 }
 
+/* Expenses and Income, each with its total, the one shown underlined in the accent */
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 4px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tabTotal {
+  font-size: 15px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .empty {
-  margin: 0;
+  margin: 8px 0;
   color: var(--ink-2);
   font-size: 14px;
 }
 
-.breakdown {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  margin: 0 auto;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-@media (min-width: 768px) {
-  .breakdown {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 24px;
-  }
-}
-
-.ring {
-  flex: none;
-  width: 176px;
-  height: 176px;
-}
-
-/* A 2px gap of the card's own colour between slices */
+/* A 2px gap of the card's own colour between slices; one not picked fades while another is */
 .slice {
   stroke: var(--surface);
   stroke-width: 2px;
   stroke-linejoin: round;
+  cursor: pointer;
+  transition: opacity 150ms ease;
 }
 
-.ringLabel {
+/* One category alone: a whole ring in its colour */
+.whole {
+  cursor: pointer;
+}
+
+.slice[data-faded],
+.callout[data-faded] {
+  opacity: 0.3;
+}
+
+.callout {
+  transition: opacity 150ms ease;
+}
+
+.leader {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1px;
+}
+
+.calloutName {
+  fill: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.calloutShare {
   fill: var(--ink-2);
   font-size: 11px;
 }
 
-.ringTotal {
+.middleLabel {
+  fill: var(--ink-2);
+  font-size: 11px;
+}
+
+.middleTotal {
   fill: var(--ink);
   font-size: 15px;
   font-weight: 600;
 }
 
+/* The picked category in words, with the way to its 12 months */
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--sunk);
+  font-size: 13px;
+}
+
+.captionText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  color: var(--ink-3);
+}
+
+.more {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .legend {
   display: flex;
-  flex: 1;
   flex-direction: column;
   width: 100%;
-  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.legend li + li {
+  border-top: 1px solid var(--line);
+}
+
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 6px 4px;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  border: 0;
   border-radius: 10px;
+  background: none;
   color: inherit;
-  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 150ms ease;
 }
 
 .row:hover {
   background: var(--sunk);
 }
 
-.dot {
+.row[aria-pressed='true'] {
+  background: var(--sunk);
+}
+
+.row[data-faded] {
+  opacity: 0.55;
+}
+
+/* The share in a pill tinted with the category's colour, edged in it, the figure in ink */
+.pill {
   flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--dot);
+  min-width: 48px;
+  padding: 3px 8px;
+  border: 1px solid var(--dot);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dot) 24%, var(--surface));
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .name {
@@ -109,19 +224,8 @@
   font-size: 12px;
 }
 
-.figures {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  flex: none;
-}
-
 .amount {
+  flex: none;
   font-size: 14px;
   font-weight: 500;
-}
-
-.share {
-  color: var(--ink-2);
-  font-size: 12px;
 }

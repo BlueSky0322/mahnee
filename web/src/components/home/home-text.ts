@@ -175,9 +175,13 @@ export function usualShort(against: AgainstAverage, currency: string): string {
   return `${formatMoney(against.byCents, currency)} ${how} usual`;
 }
 
-/** The chart's name: "Spending by category: Food RM 120.00, 40%; Bills RM 90.00, 30%" */
+/**
+ * The chart's name: "Spending by category: Food RM 120.00, 40%; Bills RM 90.00, 30%", or
+ * "Income by category: ..."
+ */
 export function breakdownLabel(
   rows: readonly { name: string; amount: string; share: string }[],
+  what: 'Spending' | 'Income' = 'Spending',
 ): string {
-  return `Spending by category: ${rows.map((r) => `${r.name} ${r.amount}, ${r.share}`).join('; ')}`;
+  return `${what} by category: ${rows.map((r) => `${r.name} ${r.amount}, ${r.share}`).join('; ')}`;
 }

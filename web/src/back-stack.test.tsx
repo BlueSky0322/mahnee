@@ -102,7 +102,8 @@ describe('Back on a phone follows the path taken', () => {
     renderApp(withSpending(), '/?overview', { size: 'phone' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const list = await screen.findByRole('list', { name: 'Categories, largest first' });
-    await user.click(within(list).getByRole('link', { name: /^Food/ }));
+    await user.click(within(list).getByRole('button', { name: /% Food/ }));
+    await user.click(screen.getByRole('link', { name: 'See 12 months' }));
     await waitFor(() => expect(window.location.search).toBe(`?plan&category=${FOOD}`));
     back();
     await waitFor(() => expect(window.location.search).toBe('?overview'));

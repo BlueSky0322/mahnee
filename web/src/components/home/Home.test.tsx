@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Recurring, Transaction } from '@shared/api';
@@ -284,7 +284,9 @@ describe('Overview', () => {
 
       const legend = ['more', 'less', 'bill or pay due'];
       for (const words of legend) expect(within(days).getByText(words)).toBeTruthy();
-      expect(within(days).queryByText('Tap a day to see it') != null).toBe(size === 'phone');
+      expect(
+        within(days).queryByText('Tap a day to see it, hold and drag to pick days') != null,
+      ).toBe(size === 'phone');
 
       await userEvent.setup().click(today);
       await screen.findByRole('heading', { level: 1, name: 'Activity' });
@@ -452,6 +454,11 @@ describe('where it went', () => {
     within(within(region).getByRole('list', { name: 'Categories, largest first' }))
       .getAllByRole('listitem')
       .map(text);
+  const row = (region: HTMLElement, name: RegExp) =>
+    within(within(region).getByRole('list', { name: 'Categories, largest first' })).getByRole(
+      'button',
+      { name },
+    );
 
   test.each(SIZES)(
     'splits the month by category, largest first, with each share and the usual (%s)',
@@ -464,9 +471,9 @@ describe('where it went', () => {
       // RM 4.00 in October, an average of 36 cents
       await waitFor(() =>
         expect(legend(went)).toEqual([
-          'Food RM 24.00 over usual RM 24.00 62%',
-          'Other RM 11.64 over usual RM 12.00 31%',
-          'Transport RM 3.00 over usual RM 3.00 8%',
+          '62% Food RM 24.00 over usual RM 24.00',
+          '31% Other RM 11.64 over usual RM 12.00',
+          '8% Transport RM 3.00 over usual RM 3.00',
         ]),
       );
       expect(
@@ -474,26 +481,110 @@ describe('where it went', () => {
           name: 'Spending by category: Food RM 24.00, 62%; Other RM 12.00, 31%; Transport RM 3.00, 8%',
         }),
       ).toBeTruthy();
-      // Each opens the category's 12 months on Plan, over Overview so Back returns
-      const food = within(went).getByRole('link', { name: /^Food/ });
-      expect(food.getAttribute('href')).toBe(`?plan&category=${FOOD}`);
-      await userEvent.setup().click(food);
-      await waitFor(() => expect(window.location.search).toBe(`?plan&category=${FOOD}`));
+      expect(
+        within(went).getByRole('tab', { name: 'Expenses RM 39.00', selected: true }),
+      ).toBeTruthy();
+      // The bigger slices are named beside the ring, to one decimal
+      const callouts = [...went.querySelectorAll('svg g text')].map((t) => t.textContent);
+      expect(callouts).toEqual(['Food', '61.5%', 'Other', '30.8%', 'Transport', '7.7%']);
+    },
+  );
+
+  test.each(SIZES)(
+    'a tap picks a category: it says what it came to, and opens its 12 months on Plan (%s)',
+    async (size) => {
+      tenthJustAfterMidnight();
+      renderApp(aMonthUnderWay(), '/?overview', { size });
+      const user = userEvent.setup();
+      const went = await screen.findByRole('region', { name: 'Where it went' });
+      await waitFor(() => expect(legend(went)).toHaveLength(3));
+      expect(within(went).getByText('Tap a slice or a category to see it')).toBeTruthy();
+
+      await user.click(row(went, /^62% Food/));
+      expect(row(went, /^62% Food/).getAttribute('aria-pressed')).toBe('true');
+      expect(row(went, /^31% Other/).getAttribute('aria-pressed')).toBe('false');
+      // The ring's middle and the line under it say what Food came to
+      expect(text(within(went).getByRole('img'))).toContain('Food RM 24.00');
+      expect(text(went)).toContain('Food RM 24.00 · 62% · RM 24.00 over usual See 12 months');
+
+      // Tapped again, it lets go
+      await user.click(row(went, /^62% Food/));
+      expect(row(went, /^62% Food/).getAttribute('aria-pressed')).toBe('false');
+      expect(within(went).queryByRole('link', { name: 'See 12 months' })).toBeNull();
+
+      // Picked again, its 12 months open on Plan over Overview, so Back returns
+      await user.click(row(went, /^8% Transport/));
+      const more = within(went).getByRole('link', { name: 'See 12 months' });
+      expect(more.getAttribute('href')).toBe(`?plan&category=${TRANSPORT}`);
+      await user.click(more);
+      await waitFor(() => expect(window.location.search).toBe(`?plan&category=${TRANSPORT}`));
       window.history.back();
       await waitFor(() => expect(window.location.search).toBe('?overview'));
     },
   );
 
+  test('tapping anywhere else on the card, or Esc, lets a pick go', async () => {
+    tenthJustAfterMidnight();
+    renderApp(aMonthUnderWay(), '/?overview', { size: 'phone' });
+    const user = userEvent.setup();
+    const went = await screen.findByRole('region', { name: 'Where it went' });
+    await waitFor(() => expect(legend(went)).toHaveLength(3));
+    await user.click(row(went, /^31% Other/));
+    await user.click(within(went).getByRole('heading', { name: 'Where it went' }));
+    expect(row(went, /^31% Other/).getAttribute('aria-pressed')).toBe('false');
+    await user.click(row(went, /^31% Other/));
+    await user.keyboard('{Escape}');
+    expect(row(went, /^31% Other/).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  test('on a computer, Up and Down move the pick along the list', async () => {
+    tenthJustAfterMidnight();
+    renderApp(aMonthUnderWay(), '/?overview', { size: 'desktop' });
+    const user = userEvent.setup();
+    const went = await screen.findByRole('region', { name: 'Where it went' });
+    await waitFor(() => expect(legend(went)).toHaveLength(3));
+    await user.click(row(went, /^62% Food/));
+    await user.keyboard('{ArrowDown}');
+    expect(row(went, /^31% Other/).getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(row(went, /^31% Other/));
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(row(went, /^8% Transport/).getAttribute('aria-pressed')).toBe('true');
+    await user.keyboard('{ArrowUp}');
+    expect(row(went, /^31% Other/).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test.each(SIZES)('Income shows where the money came from (%s)', async (size) => {
+    tenthJustAfterMidnight();
+    renderApp(aMonthUnderWay(), '/?overview', { size });
+    const user = userEvent.setup();
+    const went = await screen.findByRole('region', { name: 'Where it went' });
+    await waitFor(() => expect(legend(went)).toHaveLength(3));
+    await user.click(row(went, /^62% Food/));
+    await user.click(within(went).getByRole('tab', { name: 'Income RM 3,000.00' }));
+    expect(
+      within(went).getByRole('tab', { name: 'Income RM 3,000.00', selected: true }),
+    ).toBeTruthy();
+    // A pick is let go with the switch, and Salary had no usual before
+    expect(legend(went)).toEqual(['100% Salary RM 3,000.00 over usual RM 3,000.00']);
+    expect(
+      within(went).getByRole('img', { name: 'Income by category: Salary RM 3,000.00, 100%' }),
+    ).toBeTruthy();
+    expect(within(went).queryByRole('link', { name: 'See 12 months' })).toBeNull();
+    await user.click(row(went, /^100% Salary/));
+    expect(within(went).getByRole('link', { name: 'See 12 months' }).getAttribute('href')).toBe(
+      `?plan&category=${SALARY}`,
+    );
+  });
+
   test.each(SIZES)('an earlier month opens its own month on Plan (%s)', async (size) => {
     tenthJustAfterMidnight();
     renderApp(aMonthUnderWay(), '/?overview&month=2026-10', { size });
     const went = await screen.findByRole('region', { name: 'Where it went' });
-    await waitFor(() => expect(legend(went)).toEqual(['Other RM 4.00 over usual RM 4.00 100%']));
-    expect(
-      within(went)
-        .getByRole('link', { name: /^Other/ })
-        .getAttribute('href'),
-    ).toBe(`?plan&category=${OTHER_EXPENSE_ID}&month=2026-10`);
+    await waitFor(() => expect(legend(went)).toEqual(['100% Other RM 4.00 over usual RM 4.00']));
+    await userEvent.setup().click(row(went, /^100% Other/));
+    expect(within(went).getByRole('link', { name: 'See 12 months' }).getAttribute('href')).toBe(
+      `?plan&category=${OTHER_EXPENSE_ID}&month=2026-10`,
+    );
   });
 
   test.each(SIZES)(
@@ -504,10 +595,137 @@ describe('where it went', () => {
       const went = await screen.findByRole('region', { name: 'Where it went' });
       expect(within(went).getByText('Nothing spent yet this month.')).toBeTruthy();
       expect(within(went).queryByRole('img')).toBeNull();
+      await userEvent.setup().click(within(went).getByRole('tab', { name: /^Income/ }));
+      expect(within(went).getByText('Nothing received yet this month.')).toBeTruthy();
       expect(await screen.findByRole('region', { name: 'Day by day' })).toBeTruthy();
       expect(await screen.findByRole('region', { name: 'Budgets' })).toBeTruthy();
     },
   );
+});
+
+describe('picking days on the calendar', () => {
+  const finger = { pointerType: 'touch', pointerId: 7, clientX: 40, clientY: 40 };
+  const mouse = { pointerType: 'mouse', pointerId: 1, button: 0, clientX: 40, clientY: 40 };
+  const hold = () => new Promise((r) => setTimeout(r, 550));
+  const dayLink = (days: HTMLElement, n: number) =>
+    within(days).getByRole('link', { name: new RegExp(`^November ${n},`) });
+  /** The calendar, once its days are drawn */
+  async function calendar(size: 'phone' | 'desktop') {
+    tenthJustAfterMidnight();
+    renderApp(aMonthUnderWay(), '/?overview', { size });
+    const days = await screen.findByRole('region', { name: 'Day by day' });
+    await waitFor(() => expect(text(days)).toContain('Median daily spend RM 1.50'));
+    return days;
+  }
+  const picked = (days: HTMLElement) =>
+    within(days)
+      .getAllByRole('gridcell', { selected: true })
+      .map((c) => Number(c.textContent?.match(/^\d+/)?.[0]));
+
+  test('on a phone, hold a day and drag: the days picked say what they came to', async () => {
+    const days = await calendar('phone');
+    fireEvent.pointerDown(dayLink(days, 3), finger);
+    await hold();
+    fireEvent.pointerMove(dayLink(days, 4), { ...finger, clientX: 90 });
+    fireEvent.pointerMove(dayLink(days, 5), { ...finger, clientX: 140 });
+    fireEvent.pointerUp(dayLink(days, 5), { ...finger, clientX: 140 });
+    expect(picked(days)).toEqual([3, 4, 5]);
+    // 3.00 + 0 + 5.00 over three days: 2.67 a day, rounded half up; the 3rd and 5th went
+    // over the median of 1.50; the 5th was the biggest
+    const range = within(days).getByRole('region', { name: 'Days picked' });
+    expect(text(range)).toBe(
+      'Nov 3 – Nov 5, 3 days Clear Spent RM 8.00 A day RM 2.67 Biggest RM 5.00, Nov 5 ' +
+        '2 days over the median See these entries',
+    );
+    expect(
+      within(range).getByRole('link', { name: 'See these entries' }).getAttribute('href'),
+    ).toBe('?activity&from=2026-11-03&to=2026-11-05');
+    // Said once picked, for a screen reader
+    expect(
+      within(days).getByText(
+        'Nov 3 – Nov 5, 3 days, spent RM 8.00, RM 2.67 a day, 2 days over the median, ' +
+          'biggest Nov 5, RM 5.00.',
+      ),
+    ).toBeTruthy();
+    // The click the lifted finger brings opens nothing and keeps them
+    fireEvent.click(dayLink(days, 5));
+    expect(picked(days)).toEqual([3, 4, 5]);
+    expect(window.location.search).toBe('?overview');
+    // A tap after lets them go, opening nothing
+    await hold();
+    fireEvent.click(dayLink(days, 9));
+    expect(within(days).queryByRole('region', { name: 'Days picked' })).toBeNull();
+    expect(window.location.search).toBe('?overview');
+  });
+
+  test('on a phone, a tap without holding still opens the day on Activity', async () => {
+    const days = await calendar('phone');
+    fireEvent.pointerDown(dayLink(days, 3), finger);
+    fireEvent.pointerUp(dayLink(days, 3), finger);
+    await userEvent.setup().click(dayLink(days, 3));
+    await waitFor(() => expect(window.location.search).toBe('?activity&day=2026-11-03'));
+  });
+
+  test('a finger that moves before holding scrolls, and picks nothing', async () => {
+    const days = await calendar('phone');
+    fireEvent.pointerDown(dayLink(days, 3), finger);
+    fireEvent.pointerMove(dayLink(days, 3), { ...finger, clientY: 90 });
+    await hold();
+    fireEvent.pointerUp(dayLink(days, 3), { ...finger, clientY: 90 });
+    expect(within(days).queryByRole('region', { name: 'Days picked' })).toBeNull();
+  });
+
+  test('on a computer, a drag picks days, stopping at today; the click after opens nothing', async () => {
+    const days = await calendar('desktop');
+    fireEvent.pointerDown(dayLink(days, 1), mouse);
+    fireEvent.pointerMove(dayLink(days, 9), { ...mouse, clientX: 300 });
+    fireEvent.pointerMove(dayLink(days, 20), { ...mouse, clientX: 400 });
+    fireEvent.pointerUp(dayLink(days, 20), { ...mouse, clientX: 400 });
+    fireEvent.click(dayLink(days, 1));
+    expect(window.location.search).toBe('?overview');
+    // The 20th is still to come, so the pick stops at the 10th
+    expect(picked(days)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const range = within(days).getByRole('region', { name: 'Days picked' });
+    // 39.00 over ten days is 3.90 a day; the 1st, 3rd, 5th, 9th and 10th went over 1.50
+    expect(text(range)).toBe(
+      'Nov 1 – Nov 10, 10 days Clear Spent RM 39.00 A day RM 3.90 Biggest RM 12.00, Nov 9 ' +
+        '5 days over the median See these entries',
+    );
+    // Esc lets them go
+    await userEvent.setup().keyboard('{Escape}');
+    expect(within(days).queryByRole('region', { name: 'Days picked' })).toBeNull();
+  });
+
+  test('on a computer, Shift-click picks from one day to another', async () => {
+    const days = await calendar('desktop');
+    fireEvent.click(dayLink(days, 9), { shiftKey: true });
+    fireEvent.click(dayLink(days, 7), { shiftKey: true });
+    expect(window.location.search).toBe('?overview');
+    expect(picked(days)).toEqual([7, 8, 9]);
+    expect(text(within(days).getByRole('region', { name: 'Days picked' }))).toContain(
+      'Nov 7 – Nov 9, 3 days Clear Spent RM 12.00 A day RM 4.00 Biggest RM 12.00, Nov 9 ' +
+        '1 day over the median',
+    );
+    await userEvent.setup().click(within(days).getByRole('button', { name: 'Clear' }));
+    expect(within(days).queryAllByRole('gridcell', { selected: true })).toEqual([]);
+  });
+
+  test('See these entries opens them on Activity, and Back finds them still picked', async () => {
+    const days = await calendar('phone');
+    fireEvent.pointerDown(dayLink(days, 9), finger);
+    await hold();
+    fireEvent.pointerMove(dayLink(days, 10), { ...finger, clientX: 90 });
+    fireEvent.pointerUp(dayLink(days, 10), { ...finger, clientX: 90 });
+    await userEvent.setup().click(within(days).getByRole('link', { name: 'See these entries' }));
+    await waitFor(() =>
+      expect(window.location.search).toBe('?activity&from=2026-11-09&to=2026-11-10'),
+    );
+    window.history.back();
+    await waitFor(() => expect(window.location.search).toBe('?overview'));
+    const again = await screen.findByRole('region', { name: 'Day by day' });
+    expect(await within(again).findByRole('region', { name: 'Days picked' })).toBeTruthy();
+    expect(picked(again)).toEqual([9, 10]);
+  });
 });
 
 describe('Day by day against the median daily spend', () => {

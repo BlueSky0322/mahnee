@@ -581,10 +581,13 @@ and the month cases in [worker/test/api.test.ts](../worker/test/api.test.ts).
 
 **What it is.** The month in figures (`?overview`, or `?overview&month=2026-10` for an
 earlier month; an old bare `?month=` opens it too): where the month will land, what was
-spent and what came in (each opening its 12 months), where the spending went (a ring of the
-top-level categories beside a list of them, largest first, with each one's share and how it
-went against its usual, each opening its 12 months on Plan), a day-by-day calendar against
-the median daily spend, and the budgets. An earlier month shows what it left instead of
+spent and what came in (each opening its 12 months), Where it went (Expenses or Income: a
+ring of the top-level categories with the bigger slices named beside it, over a list of
+them, largest first, with each one's share and how it went against its usual; a tap picks
+one, and "See 12 months" opens it on Plan), a day-by-day calendar against the median daily
+spend, where days can be picked together (held and dragged on a phone, dragged or
+Shift-clicked on a computer) to see what they came to and open their entries on Activity,
+and the budgets. An earlier month shows what it left instead of
 where it will land. Every size shows all of it; what's due and Tidy up are on Activity. With
 no account, Activity and Overview are the first run (`FirstScreen` in `App.tsx`), which asks
 where the money is kept.
@@ -592,14 +595,20 @@ where the money is kept.
 **Owner.** No state of its own: it reads the ledger (`useWholeLedger`, `useAccounts`), the
 month's totals and its 12 months (`useMonthSummary`, `useMonthTrend`) and the settings
 (`useProfile`), owned as in Month view, Budgets and Repeating bills; every change it offers
-goes through those owners. It keeps nothing on the device of its own.
+goes through those owners. It keeps nothing on the device of its own; the days picked on
+the calendar are kept with the page's place in the history (`history.state.days`), so Back
+finds them, and nowhere else.
 
 **Parts.**
 
 - UI: [components/home/HomePage.tsx](../web/src/components/home/HomePage.tsx) (layout and
   the month end), [SpendingBreakdown.tsx](../web/src/components/home/SpendingBreakdown.tsx)
-  (Where it went, a hand-drawn SVG ring in the categories' own colours),
-  [DayByDay.tsx](../web/src/components/home/DayByDay.tsx),
+  (Where it went, a hand-drawn SVG ring in the categories' own colours, income's from
+  `sliceColour`) with [breakdown-chart.ts](../web/src/components/home/breakdown-chart.ts)
+  (the ring, one-decimal shares in whole numbers, callouts laid out so none overlap),
+  [DayByDay.tsx](../web/src/components/home/DayByDay.tsx) with
+  [day-range.ts](../web/src/components/home/day-range.ts) (what the days picked came to,
+  in whole cents),
   [HomeBudgets.tsx](../web/src/components/home/HomeBudgets.tsx),
   [FirstRun.tsx](../web/src/components/home/FirstRun.tsx),
   [PageLink.tsx](../web/src/components/home/PageLink.tsx) (links to places replace
@@ -629,6 +638,8 @@ goes through those owners. It keeps nothing on the device of its own.
 
 **Tests.** [Home.test.tsx](../web/src/components/home/Home.test.tsx),
 [home-text.test.ts](../web/src/components/home/home-text.test.ts),
+[breakdown-chart.test.ts](../web/src/components/home/breakdown-chart.test.ts),
+[day-range.test.ts](../web/src/components/home/day-range.test.ts),
 [scheduled-home.test.tsx](../web/src/components/home/scheduled-home.test.tsx) and
 [forecast.test.ts](../web/src/ledger/forecast.test.ts).
 

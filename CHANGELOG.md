@@ -14,6 +14,8 @@ For agents:
 
 ## 2026-12-03
 
+- Added: on Overview, hold and drag across the calendar's days on a phone, or drag or Shift-click on a computer, to see what they came to and open their entries [#109]
+- Changed: Where it went shows Expenses or Income, names the bigger slices beside the ring, and a tap on a slice or category says what it came to, with its 12 months a tap away [#109]
 - Fixed: a category made while adding an entry is listed straight away, before the entry is saved [#108]
 - Changed: on a phone or tablet, Activity's heading, month and income, expenses and net stay at the top as the list scrolls, lined up with the entries, and the headings of Me, Overview and Plan stay too [#108]
 - Changed: on a phone or tablet, Activity has no Select button; a long press on an entry selects [#108]
@@ -282,3 +284,4 @@ For agents:
 [#106]: https://github.com/BlueSky0322/mahnee/pull/106
 [#107]: https://github.com/BlueSky0322/mahnee/pull/107
 [#108]: https://github.com/BlueSky0322/mahnee/pull/108
+[#109]: https://github.com/BlueSky0322/mahnee/pull/109

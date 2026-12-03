@@ -12,6 +12,10 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-03
+
+- Changed: the places run Me, Overview, Plan, Activity, with Activity at the end of the tab bar and sidebar [#106]
+
 ## 2026-12-02
 
 - Changed: the app opens on Activity, which shows one month at a time with arrows to move between months, or a swipe on a phone or tablet; typing words searches every month, grouped by month [#105]
@@ -267,3 +271,4 @@ For agents:
 [#102]: https://github.com/BlueSky0322/mahnee/pull/102
 [#104]: https://github.com/BlueSky0322/mahnee/pull/104
 [#105]: https://github.com/BlueSky0322/mahnee/pull/105
+[#106]: https://github.com/BlueSky0322/mahnee/pull/106

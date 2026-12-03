@@ -580,7 +580,8 @@ and the month cases in [worker/test/api.test.ts](../worker/test/api.test.ts).
 ## Overview
 
 **What it is.** The month in figures (`?overview`, or `?overview&month=2026-10` for an
-earlier month; an old bare `?month=` opens it too): where the month will land, what was
+earlier month; an old bare `?month=` opens it too), under the title Overview with how fresh
+the figures are at its end and the month bar (`MonthBar`, as Activity's) under it: where the month will land, what was
 spent and what came in (each opening its 12 months), Where it went (Expenses or Income: a
 ring of the top-level categories with the bigger slices named beside it, over a list of
 them, largest first, with each one's share and how it went against its usual; a tap picks
@@ -718,7 +719,7 @@ expected, not a fault.
 
 **What it is.** Activity (`?activity`; the old `?search` still opens it) lists one of the
 person's months at a time (`&month=`, this one when absent, never later), newest first, 200
-at a time. Its header steps to the month before or after, and on phones and tablets a
+at a time. Its month bar (`MonthBar`) steps to the month before or after or picks any, and on phones and tablets a
 sideways swipe over the list does too (`components/activity/month-swipe.ts`: far enough, mostly
 across, not from the screen's edges, never while selecting or with a sheet open). Words
 match the payee, the note and the category (or its parent), case-insensitive for A to Z;
@@ -1276,8 +1277,9 @@ away: a tab bar with Add on phones and tablets, a sidebar on computers. Me holds
 sections and Accounts. Import, the first run and a few sub-pages cover the places.
 
 Back follows the path taken, as a stack. Moving between places (the tab bar, the sidebar)
-and changing a filter, month or half within a page take the page's place, so Back never
-walks through them. A link from one page into another with what it shows (Overview's day,
+and changing a filter, Activity's month or a half within a page take the page's place, so
+Back never walks through them; each of Overview's months is a visit of its own, so Back
+steps back through the months seen there. A link from one page into another with what it shows (Overview's day,
 category or card, Plan to Activity's days, an account's search, Me to Accounts to an
 account) opens over the page it was tapped on (`PageLink` pushes unless told `replace`), so
 Back returns there as it was. Anything open over a page on a phone or tablet (a sheet, a
@@ -1335,6 +1337,11 @@ parameters after it. `?search` and `?categories` are old addresses replaced in p
   is the tab bar's height, which the page's end and the notices keep clear of.
 - [ResponsiveDialog](../web/src/components/ui/ResponsiveDialog.tsx): a sheet on phones, a
   dialog elsewhere.
+- [common/MonthBar.tsx](../web/src/components/common/MonthBar.tsx): the month under
+  Activity's and Overview's titles, the person's month named with its days
+  ([month-text.ts](../web/src/components/common/month-text.ts)), arrows either side, and the
+  name opening a picker of every month from January 2000 to this one, a year at a time.
+  Each page says what moving to a month does (`onGo`), keeping it in its own address.
 - [Skeleton](../web/src/components/ui/Skeleton.tsx): placeholders in the shape of what will
   replace them, in a region marked busy.
 - The look: colours, light and dark, in [theme/tokens.css](../web/src/theme/tokens.css);

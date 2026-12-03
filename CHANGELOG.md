@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-12-03
 
+- Changed: Overview's top is titled Overview like Activity's, with its month under it; tapping the month on either page opens a picker to go straight to any month [#109]
 - Added: on Overview, hold and drag across the calendar's days on a phone, or drag or Shift-click on a computer, to see what they came to and open their entries [#109]
 - Changed: Where it went shows Expenses or Income, names the bigger slices beside the ring, and a tap on a slice or category says what it came to, with its 12 months a tap away [#109]
 - Fixed: a category made while adding an entry is listed straight away, before the entry is saved [#108]

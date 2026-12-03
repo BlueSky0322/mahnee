@@ -2,14 +2,8 @@ import { Button, Popover, TextInput } from '@mantine/core';
 import { useCurrency } from '../../profile/ProfileContext';
 import { useNetwork } from '@mantine/hooks';
 import { CloudSlash } from '@phosphor-icons/react';
-import {
-  ActivityIcon,
-  BackIcon,
-  CloseIcon,
-  ForwardIcon,
-  KeyboardIcon,
-  SearchIcon,
-} from '../ui/icons';
+import { ActivityIcon, CloseIcon, KeyboardIcon, SearchIcon } from '../ui/icons';
+import MonthBar from '../common/MonthBar';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { Account, Category, Transaction } from '@shared/api';
@@ -54,7 +48,6 @@ import {
   foundLine,
   SIGNS,
   listAmount,
-  monthShown,
   noMatchLine,
   onDeviceLine,
   overallParts,
@@ -192,11 +185,12 @@ export default function ActivityPage({ query }: { query: string }) {
     filters.days.kind === 'month' && !everyMonth ? shownMonth(filters.days, today, start) : null;
   const current = periodMonthOf(today, start);
   /** Steps the month shown `by` months, never past this one nor before the first */
-  const moveMonth = (by: -1 | 1) => {
-    if (month == null) return;
-    const next = shiftMonth(month, by);
+  const goToMonth = (next: string) => {
     if (next < FIRST_MONTH || next > current) return;
     setFilters({ days: next === current ? THIS_MONTH : { kind: 'month', month: next } });
+  };
+  const moveMonth = (by: -1 | 1) => {
+    if (month != null) goToMonth(shiftMonth(month, by));
   };
   // Offline, from a history this device doesn't hold every asked-for day of yet
   const partial = found.onDevice != null && !holdsFrom(found.onDevice, days.from);
@@ -661,10 +655,7 @@ export default function ActivityPage({ query }: { query: string }) {
         {month != null && !nothingYet && !selecting && (
           <MonthBar
             month={month}
-            today={today}
-            start={start}
-            isCurrent={month === current}
-            onMove={moveMonth}
+            onGo={goToMonth}
           />
         )}
 
@@ -1271,55 +1262,6 @@ function PickedTotals({ picked, currency }: { picked: Picked; currency: string }
         </span>
       ))}
     </span>
-  );
-}
-
-/**
- * The month shown, its name and days, with the month before and the one after (none past
- * this one) a press away
- */
-function MonthBar({
-  month,
-  today,
-  start,
-  isCurrent,
-  onMove,
-}: {
-  month: string;
-  today: string;
-  start: number;
-  isCurrent: boolean;
-  onMove: (by: -1 | 1) => void;
-}) {
-  const { title, days } = monthShown(month, today, start);
-  return (
-    <nav
-      className={classes.monthBar}
-      aria-label="Month"
-    >
-      <button
-        type="button"
-        className={classes.monthStep}
-        aria-label="Previous month"
-        disabled={month <= FIRST_MONTH}
-        onClick={() => onMove(-1)}
-      >
-        <BackIcon size={18} />
-      </button>
-      <span className={classes.monthName}>
-        <h2 className={classes.monthHeading}>{title}</h2>
-        <span className={classes.monthDays}>{days}</span>
-      </span>
-      <button
-        type="button"
-        className={classes.monthStep}
-        aria-label="Next month"
-        disabled={isCurrent}
-        onClick={() => onMove(1)}
-      >
-        <ForwardIcon size={18} />
-      </button>
-    </nav>
   );
 }
 

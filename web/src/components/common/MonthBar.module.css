@@ -1,0 +1,113 @@
+/* The month under a page's title: its name and days between two arrows, the name opening
+   the picker */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.name {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 2px 12px;
+  text-align: center;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.days {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+/* Laid over the name, so the whole of it is one target */
+.choose {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+}
+
+.choose:hover,
+.choose:focus-visible {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.step:disabled {
+  color: var(--line-2);
+  cursor: default;
+}
+
+.years {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.year {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Twelve months, four across */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.month {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.month:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.month[aria-current='date'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.month:disabled {
+  color: var(--line-2);
+  cursor: default;
+}

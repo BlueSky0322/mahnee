@@ -201,8 +201,8 @@ describe('Overview', () => {
   test.each(SIZES)('names the month, with arrows back but not past this one (%s)', async (size) => {
     tenthJustAfterMidnight();
     renderApp(aMonthUnderWay(), '/?overview', { size });
-    const title = size === 'phone' ? 'November' : 'November 2026';
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: 'November' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Next month' }).hasAttribute('disabled')).toBe(true);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Previous month' }));
     await waitFor(() => expect(window.location.search).toBe('?overview&month=2026-10'));

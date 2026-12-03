@@ -58,43 +58,31 @@
 
 /* The header: month arrows and name, the freshness label, the initial; search on a computer */
 
+/* The page's title over the month it shows, as Activity's */
 .header {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* The title at the start, how fresh the figures are at the end, as Activity's actions */
+.titleRow {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
-}
-
-/* A computer's header is as tall as what's in it */
-.desktop .header {
-  min-height: 0;
-}
-
-.heading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  /* A long freshness label ends in an ellipsis rather than pushing the initial over */
-  flex: 1 1 0;
   min-width: 0;
 }
 
-.monthNav {
-  margin-left: -12px;
-}
-
 .title {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
   margin: 0;
-  font-size: 20px;
+  padding: 0 4px;
+  font-size: 1.75rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.desktop .title {
-  font-size: 26px;
   letter-spacing: -0.03em;
 }
 

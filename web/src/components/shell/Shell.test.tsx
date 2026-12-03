@@ -194,7 +194,7 @@ describe('the tab bar on phones and tablets', () => {
     async (path) => {
       renderApp(withAccounts(), path, { size: 'phone' });
       expect(current(await mainNav())).toEqual(['Overview']);
-      expect(await screen.findByRole('heading', { name: /^Jan/, level: 1 })).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: /^Jan/, level: 2 })).toBeTruthy();
     },
   );
 

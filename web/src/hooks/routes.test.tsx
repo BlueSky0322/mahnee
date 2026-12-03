@@ -134,17 +134,17 @@ describe('addresses', () => {
     onTheSixth();
     // An address Home had for an earlier month still opens it
     renderApp(withWallet(), '/?month=2026-10');
-    const month = (name: string) => screen.findByRole('heading', { level: 1, name });
+    const month = (name: string) => screen.findByRole('heading', { level: 2, name });
     const arrow = (name: 'Previous month' | 'Next month') => screen.getByRole('button', { name });
-    expect(await month('October 2026')).toBeTruthy();
+    expect(await month('October')).toBeTruthy();
     const user = userEvent.setup();
     await user.click(arrow('Previous month'));
-    expect(await month('September 2026')).toBeTruthy();
+    expect(await month('September')).toBeTruthy();
     expect(window.location.search).toBe('?overview&month=2026-09');
     await user.click(arrow('Next month'));
-    expect(await month('October 2026')).toBeTruthy();
+    expect(await month('October')).toBeTruthy();
     await user.click(arrow('Next month'));
-    expect(await month('November 2026')).toBeTruthy();
+    expect(await month('November')).toBeTruthy();
     expect(window.location.search).toBe('?overview');
   });
 

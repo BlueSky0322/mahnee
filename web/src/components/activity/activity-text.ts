@@ -99,19 +99,7 @@ function periodPhrase({ from, to }: Period, today: string, start: number) {
 
 // ---------- The month shown ----------
 
-/**
- * The month Activity shows, named as a heading ("November", with its year when it isn't
- * `today`'s) and its days ("Nov 25 – Dec 24"), the person's month from `start`
- */
-export function monthShown(month: string, today: string, start = 1) {
-  const { firstDay, lastDay } = periodOf(month, start);
-  const short = (day: string) =>
-    fromDateInput(day)?.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) ?? day;
-  return {
-    title: monthHeading(month, { short: month.slice(0, 4) === today.slice(0, 4) }),
-    days: `${short(firstDay)} – ${short(lastDay)}`,
-  };
-}
+export { monthShown } from '../common/month-text';
 
 // ---------- The filters ----------
 

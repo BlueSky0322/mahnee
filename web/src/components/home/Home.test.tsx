@@ -5,22 +5,14 @@ import { afterAll, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Recurring, Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES, OTHER_EXPENSE_ID } from '@shared/categories';
 import type { FakeServer } from '../../testing/app';
-import {
-  addForm,
-  addSaveButton,
-  fakeServer,
-  holdNext,
-  reloadApp,
-  renderApp,
-  setupAppTests,
-  typeAmount,
-} from '../../testing/app';
+import { fakeServer, reloadApp, renderApp, setupAppTests } from '../../testing/app';
 
-// Home at a glance (R-Home, R-Desk-Home; first day R-Empty-Home, R-Desk-Empty-Home; first
-// run R-FirstRun, R-Desk-FirstRun). Where the month will land, with the sum under it;
-// spent so far and what came in; what needs you (Tidy up, Coming up); a day-by-day
-// calendar against the median daily spend; and budgets with a today marker. With no account yet,
-// the first run asks where the money is kept.
+// Overview, the month in figures (R-Home, R-Desk-Home; first run R-FirstRun, R-Desk-FirstRun).
+// Where the month will land, with the sum under it; spent so far and what came in; where the
+// spending went by category against the usual; a day-by-day calendar against the median
+// daily spend; and budgets with a today marker. What needs the person (what's due, Tidy up)
+// is on Activity, over the month's entries. With no account yet, the first run asks where
+// the money is kept.
 
 // Where the person is: Malaysia, eight hours ahead of UTC. The clock reads 00:30 on Tuesday
 // 10 November there, still the 9th in UTC, so a day taken from UTC shows on the wrong day.
@@ -177,7 +169,7 @@ async function monthEnd(size: (typeof SIZES)[number], name = 'Expected at month 
 const rows = (region: HTMLElement) =>
   within(within(region).getByRole('list')).getAllByRole('listitem').map(text);
 
-describe('Home at a glance', () => {
+describe('Overview', () => {
   test.each(SIZES)('says where the month will land, and the sum under it (%s)', async (size) => {
     tenthJustAfterMidnight();
     renderApp(aMonthUnderWay(), '/?overview', { size });
@@ -234,10 +226,11 @@ describe('Home at a glance', () => {
   );
 
   test.each(SIZES)(
-    "asks to sort what's still in Other, opening Activity to do it (%s)",
+    "Activity asks to sort what's still in Other, ticking them there (%s)",
     async (size) => {
       tenthJustAfterMidnight();
-      renderApp(aMonthUnderWay(), '/?overview', { size });
+      renderApp(aMonthUnderWay(), '/', { size });
+      await screen.findByRole('heading', { level: 1, name: 'Activity' });
       await waitFor(() => expect(tidyUp()).not.toBeNull());
       const tidy = tidyUp()!;
       // The 9 November entry and the one from 20 October
@@ -339,39 +332,32 @@ describe('Home at a glance', () => {
     },
   );
 
-  test("a phone's Home leaves what's coming up to the calendar's dots and Scheduled, as drawn", async () => {
-    tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/?overview', { size: 'phone' });
-    const days = await screen.findByRole('region', { name: 'Day by day' });
-    await waitFor(() =>
-      expect(
-        within(days).getByRole('link', { name: 'November 20, TNB electricity due' }),
-      ).toBeTruthy(),
-    );
-    expect(await screen.findByRole('region', { name: 'Budgets' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'All scheduled' })).toBeNull();
-  });
-
-  test('on a computer, lists what is coming up and opens Scheduled', async () => {
-    tenthJustAfterMidnight();
-    renderApp(aMonthUnderWay(), '/?overview', { size: 'desktop' });
-    const coming = await screen.findByRole('region', { name: 'Coming up' });
-    expect(rows(coming)).toEqual([
-      'TNB electricity · RM 189.00 Nov 20 · Maybank Savings',
-      'Salary · +RM 6,800.00 Nov 25 · Maybank Savings',
-      'Rent · RM 1,200.00 Dec 1 · Maybank Savings',
-    ]);
-    await userEvent.setup().click(within(coming).getByRole('link', { name: 'All scheduled' }));
-    expect(await screen.findByRole('button', { name: 'Schedule something' })).toBeTruthy();
-  });
+  test.each(SIZES)(
+    "leaves what's coming up to the calendar's dots and Scheduled (%s)",
+    async (size) => {
+      tenthJustAfterMidnight();
+      renderApp(aMonthUnderWay(), '/?overview', { size });
+      const days = await screen.findByRole('region', { name: 'Day by day' });
+      await waitFor(() =>
+        expect(
+          within(days).getByRole('link', { name: 'November 20, TNB electricity due' }),
+        ).toBeTruthy(),
+      );
+      expect(await screen.findByRole('region', { name: 'Budgets' })).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'All scheduled' })).toBeNull();
+      // What needs the person is on Activity, not here
+      expect(screen.queryByRole('region', { name: 'Due now' })).toBeNull();
+      expect(tidyUp()).toBeNull();
+    },
+  );
 
   test.each(SIZES)('leaves the lists to Activity and Accounts (%s)', async (size) => {
     tenthJustAfterMidnight();
     renderApp(aMonthUnderWay(), '/?overview', { size });
     await screen.findByRole('region', { name: 'Day by day' });
     expect(screen.queryByRole('heading', { name: 'Accounts' })).toBeNull();
-    // Every step done: a person under way isn't shown Getting started
+    // Overview has no Getting started
     expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
   });
 
@@ -407,7 +393,7 @@ describe('Home at a glance', () => {
   });
 
   test.each(SIZES)(
-    'lists a transfer coming up unsigned, from one account to the other (%s)',
+    'leaves a transfer coming up out of the bills and the pay (%s)',
     async (size) => {
       tenthJustAfterMidnight();
       const server = firstDay();
@@ -423,17 +409,11 @@ describe('Home at a glance', () => {
         }),
       );
       renderApp(server, '/?overview', { size });
-      // Listed in Coming up on a computer; a phone's Home has none (as drawn)
-      if (size === 'desktop') {
-        const coming = await screen.findByRole('region', { name: 'Coming up' });
-        expect(rows(coming)).toEqual(['Top-up · RM 300.00 Nov 28 · Maybank Savings to Cash']);
-      }
       // Moving money between the person's own accounts is neither a bill nor pay
       const hero = await monthEnd(size);
       await waitFor(() => expect(text(hero)).toContain('RM 5,200.00 today'));
       expect(text(hero)).not.toContain('bills');
       expect(text(hero)).not.toContain('pay');
-      if (size === 'phone') expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull();
     },
   );
 
@@ -467,223 +447,67 @@ describe('Home at a glance', () => {
   );
 });
 
-describe('the first day', () => {
+describe('where it went', () => {
+  const legend = (region: HTMLElement) =>
+    within(within(region).getByRole('list', { name: 'Categories, largest first' }))
+      .getAllByRole('listitem')
+      .map(text);
+
   test.each(SIZES)(
-    'starts from the one account, with nothing spent or scheduled (%s)',
+    'splits the month by category, largest first, with each share and the usual (%s)',
+    async (size) => {
+      tenthJustAfterMidnight();
+      renderApp(aMonthUnderWay(), '/?overview', { size });
+      const went = await screen.findByRole('region', { name: 'Where it went' });
+      // Food 24.00, Other 12.00 and Transport 3.00 of RM 39.00: 61.5% rounds to 62%, 30.8%
+      // to 31% and 7.7% to 8%. The usual is the 11 months before: nothing but Other's
+      // RM 4.00 in October, an average of 36 cents
+      await waitFor(() =>
+        expect(legend(went)).toEqual([
+          'Food RM 24.00 over usual RM 24.00 62%',
+          'Other RM 11.64 over usual RM 12.00 31%',
+          'Transport RM 3.00 over usual RM 3.00 8%',
+        ]),
+      );
+      expect(
+        within(went).getByRole('img', {
+          name: 'Spending by category: Food RM 24.00, 62%; Other RM 12.00, 31%; Transport RM 3.00, 8%',
+        }),
+      ).toBeTruthy();
+      // Each opens the category's 12 months on Plan, over Overview so Back returns
+      const food = within(went).getByRole('link', { name: /^Food/ });
+      expect(food.getAttribute('href')).toBe(`?plan&category=${FOOD}`);
+      await userEvent.setup().click(food);
+      await waitFor(() => expect(window.location.search).toBe(`?plan&category=${FOOD}`));
+      window.history.back();
+      await waitFor(() => expect(window.location.search).toBe('?overview'));
+    },
+  );
+
+  test.each(SIZES)('an earlier month opens its own month on Plan (%s)', async (size) => {
+    tenthJustAfterMidnight();
+    renderApp(aMonthUnderWay(), '/?overview&month=2026-10', { size });
+    const went = await screen.findByRole('region', { name: 'Where it went' });
+    await waitFor(() => expect(legend(went)).toEqual(['Other RM 4.00 over usual RM 4.00 100%']));
+    expect(
+      within(went)
+        .getByRole('link', { name: /^Other/ })
+        .getAttribute('href'),
+    ).toBe(`?plan&category=${OTHER_EXPENSE_ID}&month=2026-10`);
+  });
+
+  test.each(SIZES)(
+    'says so when nothing was spent, the calendar and budgets still there (%s)',
     async (size) => {
       tenthJustAfterMidnight();
       renderApp(firstDay(), '/?overview', { size });
-      const hero = await monthEnd(size);
-      await waitFor(() => expect(text(hero)).toContain('RM 5,000.00'));
-      expect(text(hero)).toContain('Maybank Savings today');
-      const spent = screen.getByRole('link', { name: /^Expenses so far/ });
-      expect(text(spent)).toBe('Expenses so far RM 0.00 None yet');
-      const income = screen.getByRole('link', { name: /^Income/ });
-      expect(text(income)).toBe('Income RM 0.00 No pay scheduled');
-      expect(tidyUp()).toBeNull();
-      expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull();
-
-      // Setting a budget has one way in: Getting started's step, not a second in Budgets
-      const budgets = screen.getByRole('region', { name: 'Budgets' });
-      expect(within(budgets).getByText('No budgets yet.')).toBeTruthy();
-      await screen.findByRole('region', { name: 'Getting started' });
-      expect(within(budgets).queryByRole('link', { name: 'Set a budget' })).toBeNull();
-      expect(screen.getAllByRole('link', { name: /^Set a budget/ })).toHaveLength(1);
-      const days = screen.getByRole('region', { name: 'Day by day' });
-      expect(within(days).getByText('Fills in as you log.')).toBeTruthy();
-      expect(within(days).queryByRole('grid')).toBeNull();
+      const went = await screen.findByRole('region', { name: 'Where it went' });
+      expect(within(went).getByText('Nothing spent yet this month.')).toBeTruthy();
+      expect(within(went).queryByRole('img')).toBeNull();
+      expect(await screen.findByRole('region', { name: 'Day by day' })).toBeTruthy();
+      expect(await screen.findByRole('region', { name: 'Budgets' })).toBeTruthy();
     },
   );
-
-  test.each(SIZES)('lists the four steps left, the one done folded away (%s)', async (size) => {
-    tenthJustAfterMidnight();
-    renderApp(firstDay(), '/?overview', { size });
-    const started = await screen.findByRole('region', { name: 'Getting started' });
-    await waitFor(() => expect(text(started)).toContain('1 of 5 done ·'));
-    expect(rows(started)).toEqual([
-      'Log your first expense Amount, category, Save Add',
-      "Import past transactions From a bank's CSV Import",
-      'Add rent, bills and pay Counted in the month end Schedule',
-      'Set a budget A monthly amount per category Set one',
-    ]);
-    // What's done is a tap away, crossed off
-    const done = within(started).getByRole('button', { name: 'Show 1 done' });
-    expect(done.getAttribute('aria-expanded')).toBe('false');
-    await userEvent.setup().click(done);
-    expect(rows(started)[0]).toBe('Add where your money is Maybank Savings, RM 5,000.00');
-    expect(within(started).getByRole('button', { name: 'Hide 1 done' })).toBeTruthy();
-    // Each step still to do is a tap from where it's done: the whole row, named by what it says
-    const go = (title: string) =>
-      within(started).getByRole('link', { name: new RegExp(`^${title}`) });
-    expect(go('Import past transactions').getAttribute('href')).toBe('?settings=data');
-    expect(go('Add rent, bills and pay').getAttribute('href')).toBe('?plan=scheduled');
-    expect(go('Set a budget').getAttribute('href')).toBe('?settings=categories&budget');
-    // Add opens a new entry; logging one ticks off its step
-    const user = userEvent.setup();
-    await user.click(within(started).getByRole('button', { name: /^Log your first expense/ }));
-    const form = await addForm();
-    await typeAmount(form, '12');
-    await user.click(addSaveButton(form));
-    await waitFor(() =>
-      expect(screen.queryByRole('form', { name: 'Add a transaction' })).toBeNull(),
-    );
-    await waitFor(() => expect(text(started)).toContain('2 of 5 done ·'));
-    expect(within(started).queryByRole('button', { name: /^Log your first expense/ })).toBeNull();
-  });
-
-  test.each([
-    [
-      'an entry last month',
-      (server: FakeServer) => {
-        server.accounts.push({ ...account(CASH, 'Cash', 'cash', 20_000), position: 1 });
-        // Spending last month only: the past is filled in, this month's first expense isn't
-        entry(server, '2026-10-14', 500, FOOD);
-      },
-      "Import past transactions From a bank's CSV",
-      'Import past transactions',
-    ],
-    [
-      'a repeating item',
-      (server: FakeServer) => {
-        server.recurring.push(repeating('Rent', { amountCents: 120_000, nextDue: '2026-12-01' }));
-      },
-      'Add rent, bills and pay Counted in the month end',
-      'Add rent, bills and pay',
-    ],
-    [
-      'a budget this month',
-      (server: FakeServer) => {
-        // A budget is set on a saved category: the first change saves the defaults
-        server.categories = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
-        server.budgets.push({
-          categoryId: FOOD,
-          fromMonth: '2026-11',
-          amountCents: 6_000,
-          carryOver: false,
-        });
-      },
-      'Set a budget A monthly amount per category',
-      'Set a budget',
-    ],
-  ] as const)('ticks off its step with %s', async (_what, add, step, go) => {
-    tenthJustAfterMidnight();
-    const server = firstDay();
-    add(server);
-    renderApp(server, '/?overview', { size: 'phone' });
-    const started = await screen.findByRole('region', { name: 'Getting started' });
-    await waitFor(() => expect(text(started)).toContain('2 of 5 done ·'));
-    // Done steps fold away as the person goes, a tap from showing again
-    expect(rows(started)).not.toContain(step);
-    await userEvent.setup().click(within(started).getByRole('button', { name: 'Show 2 done' }));
-    expect(rows(started)).toContain(step);
-    expect(within(started).queryByRole('link', { name: new RegExp(`^${go}`) })).toBeNull();
-    expect(within(started).queryByRole('button', { name: new RegExp(`^${go}`) })).toBeNull();
-  });
-
-  test.each(SIZES)('Hide puts Getting started away on this device for good (%s)', async (size) => {
-    tenthJustAfterMidnight();
-    const server = firstDay();
-    renderApp(server, '/?overview', { size });
-    const started = await screen.findByRole('region', { name: 'Getting started' });
-    await userEvent.setup().click(within(started).getByRole('button', { name: 'Hide' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull(),
-    );
-    await reloadApp(server, '/?overview', { size });
-    await screen.findByRole('region', { name: 'Day by day' });
-    expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain(
-      '/api/summary?month=2026-10',
-    );
-  });
-});
-
-describe('Getting started nearly done', () => {
-  /** Everything but past months: an expense this month, a repeating item and a budget */
-  function allButPastMonths(density: 'everything' | 'essentials') {
-    const server = firstDay();
-    server.me.settings.homeDensity = density;
-    server.accounts.push({ ...account(CASH, 'Cash', 'cash', 20_000), position: 1 });
-    server.categories = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
-    entry(server, '2026-11-03', 500, FOOD);
-    server.recurring.push(repeating('Rent', { amountCents: 120_000, nextDue: '2026-12-01' }));
-    server.budgets.push({
-      categoryId: FOOD,
-      fromMonth: '2026-11',
-      amountCents: 6_000,
-      carryOver: false,
-    });
-    return server;
-  }
-
-  test.each(
-    SIZES.flatMap((size) => (['everything', 'essentials'] as const).map((d) => [size, d] as const)),
-  )('one step left is one row, with how far along and Hide (%s, %s)', async (size, density) => {
-    tenthJustAfterMidnight();
-    renderApp(allButPastMonths(density), '/?overview', { size });
-    const started = await screen.findByRole('region', { name: 'Getting started' });
-    await waitFor(() => expect(text(started)).toContain('4 of 5 done'));
-    expect(text(started)).toBe("Import past transactions From a bank's CSV 4 of 5 done · Hide");
-    expect(
-      within(started)
-        .getByRole('link', { name: /^Import past transactions/ })
-        .getAttribute('href'),
-    ).toBe('?settings=data');
-    expect(within(started).queryByRole('list')).toBeNull();
-    expect(within(started).queryByRole('button', { name: /done$/ })).toBeNull();
-    await userEvent.setup().click(within(started).getByRole('button', { name: 'Hide' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull(),
-    );
-  });
-
-  test.each(SIZES)(
-    'Budgets waits to know whether Getting started offers a budget (%s)',
-    async (size) => {
-      tenthJustAfterMidnight();
-      const server = firstDay();
-      // This month's totals, then last month's, which Getting started needs, held back
-      const thisMonth = holdNext(server, 'GET', '/api/summary');
-      const lastMonth = holdNext(server, 'GET', '/api/summary');
-      renderApp(server, '/?overview', { size });
-      thisMonth.release();
-      const budgets = await screen.findByRole('region', { name: 'Budgets' });
-      await new Promise((r) => setTimeout(r, 200));
-      expect(within(budgets).getByText('No budgets yet.')).toBeTruthy();
-      expect(within(budgets).queryByRole('link', { name: 'Set a budget' })).toBeNull();
-      lastMonth.release();
-      await screen.findByRole('region', { name: 'Getting started' });
-      expect(within(budgets).queryByRole('link', { name: 'Set a budget' })).toBeNull();
-      expect(screen.getAllByRole('link', { name: /^Set a budget/ })).toHaveLength(1);
-    },
-  );
-
-  test.each(SIZES)(
-    'with Getting started hidden, Budgets offers its own way in (%s)',
-    async (size) => {
-      tenthJustAfterMidnight();
-      const server = firstDay();
-      localStorage.setItem(`getting-started-hidden:${server.me.email}`, '1');
-      renderApp(server, '/?overview', { size });
-      const budgets = await screen.findByRole('region', { name: 'Budgets' });
-      await waitFor(() =>
-        expect(
-          within(budgets).getByRole('link', { name: 'Set a budget' }).getAttribute('href'),
-        ).toBe('?settings=categories&budget'),
-      );
-    },
-  );
-
-  test('on a computer, Tidy up sits with Getting started rather than across the page', async () => {
-    tenthJustAfterMidnight();
-    const server = firstDay();
-    server.accounts.push({ ...account(CASH, 'Cash', 'cash', 20_000), position: 1 });
-    entry(server, '2026-11-03', 500, OTHER_EXPENSE_ID);
-    renderApp(server, '/?overview', { size: 'desktop' });
-    const started = await screen.findByRole('region', { name: 'Getting started' });
-    await waitFor(() => expect(tidyUp()).not.toBeNull());
-    expect(started.parentElement!.contains(tidyUp())).toBe(true);
-  });
 });
 
 describe('Day by day against the median daily spend', () => {
@@ -727,49 +551,7 @@ describe('Day by day against the median daily spend', () => {
   });
 });
 
-describe('what Home keeps and offers whatever loads first', () => {
-  const hiddenFor = (email: string) => `getting-started-hidden:${email}`;
-
-  // The figures wait for who's signed in (the device's copies are kept per account), so
-  // Home can't show before the profile; this holds that a slow profile still finds Hide
-  test.each(SIZES)(
-    "keeps Getting started hidden when who's signed in is slow to answer (%s)",
-    async (size) => {
-      tenthJustAfterMidnight();
-      const server = firstDay();
-      // Hidden on this device before, by this account
-      localStorage.setItem(hiddenFor(server.me.email), '1');
-      const me = holdNext(server, 'GET', '/api/me');
-      renderApp(server, '/?overview', { size });
-      try {
-        await new Promise((r) => setTimeout(r, 300));
-        expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
-      } finally {
-        me.release();
-      }
-      await screen.findByText('Fills in as you log.');
-      await new Promise((r) => setTimeout(r, 100));
-      expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
-      // Nothing is kept on the device without an account to keep it for
-      expect(localStorage.getItem(hiddenFor(''))).toBeNull();
-    },
-  );
-
-  test("another account on this device doesn't inherit Hide", async () => {
-    tenthJustAfterMidnight();
-    const server = firstDay();
-    localStorage.setItem(hiddenFor(server.me.email), '1');
-    server.me = { ...server.me, email: 'ann@example.com', displayName: 'Ann' };
-    renderApp(server, '/?overview', { size: 'phone' });
-    const started = await screen.findByRole('region', { name: 'Getting started' });
-    await userEvent.setup().click(within(started).getByRole('button', { name: 'Hide' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull(),
-    );
-    expect(localStorage.getItem(hiddenFor('ann@example.com'))).toBe('1');
-    expect(localStorage.getItem(hiddenFor(''))).toBeNull();
-  });
-
+describe('what Overview and Activity keep whatever loads first', () => {
   test('keeps the way to Me when the accounts fail to load (phone)', async () => {
     tenthJustAfterMidnight();
     const server = firstDay();
@@ -781,15 +563,15 @@ describe('what Home keeps and offers whatever loads first', () => {
     expect(within(places).getByRole('link', { name: 'Me' })).toBeTruthy();
   });
 
-  test.each(SIZES)("asks about what's due now, this month only (%s)", async (size) => {
+  test.each(SIZES)("Activity asks about what's due now, this month only (%s)", async (size) => {
     tenthJustAfterMidnight();
     const server = firstDay();
     server.categories = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
-    // It asks first (D19): only such items are asked about on Home
+    // It asks first (D19): only such items are asked about
     server.recurring.push(
       repeating('Rent', { amountCents: 5_000, day: 10, nextDue: '2026-11-10', askFirst: true }),
     );
-    renderApp(server, '/?overview', { size });
+    renderApp(server, '/', { size });
     const due = await screen.findByText('Due: Rent RM 50.00 from Maybank Savings');
     const row = within(screen.getByRole('group', { name: due.textContent ?? '' }));
     await userEvent.setup().click(row.getByRole('button', { name: 'Log it' }));
@@ -801,9 +583,14 @@ describe('what Home keeps and offers whatever loads first', () => {
     });
     await waitFor(() => expect(screen.queryByText(/^Due: Rent/)).toBeNull());
 
+    // An earlier month on Activity, and Overview, never ask
     server.recurring[0].nextDue = '2026-11-10';
-    await reloadApp(server, '/?month=2026-10', { size });
-    await screen.findByText(/^Left in October/);
+    await reloadApp(server, '/?activity&month=2026-10', { size });
+    await screen.findByRole('navigation', { name: 'Month' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByText(/^Due: /)).toBeNull();
+    await reloadApp(server, '/?overview', { size });
+    await screen.findByText('Expected at month end');
     await new Promise((r) => setTimeout(r, 100));
     expect(screen.queryByText(/^Due: /)).toBeNull();
   });

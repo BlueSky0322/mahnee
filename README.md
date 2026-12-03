@@ -4,8 +4,8 @@ Personal finance tracking for one person: accounts, the money moving in and out 
 and where it goes. So far it signs you in, lists your accounts (cash, bank, cards
 and e-wallets) with their balances, keeps your spending and income categories, and
 logs what you spend and receive with Add, lists each month's entries with their totals on
-Activity, shows the month at a glance on Overview (where it will land, a day-by-day calendar
-and budgets), exports everything as a CSV file, and
+Activity, shows the month in figures on Overview (where it will land, where the spending
+went by category, a day-by-day calendar and budgets), exports everything as a CSV file, and
 imports a bank's CSV file or its own export. It
 installs as an app on phones and computers, opens offline, and keeps changes made
 offline on the device until they're saved.

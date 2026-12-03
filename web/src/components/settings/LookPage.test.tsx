@@ -20,8 +20,8 @@ import activityCss from '../activity/Activity.module.css';
 import accountsCss from '../accounts/AccountsPage.module.css';
 
 // Look and start (R-Set-Look, R-Desk-Set-Look; digest 3.14; owner decisions D13-D15): the
-// theme, the accent, the colour of spending and how much Overview shows, each saved to the
-// account at once. The app always opens on Activity, so there is no choice of where. The
+// theme, the accent and the colour of spending, each saved to the account at once. The app
+// always opens on Activity and Overview always shows all of itself, so neither is a choice. The
 // theme's one-tap switch leaves Overview's header for this page. Names and figures are made
 // up.
 
@@ -182,16 +182,10 @@ describe.each(SIZES)('Look and start (%s)', (size) => {
     expect(checked(colour)).toEqual(['Expenses in ink']);
     expect(page.getByText('Income is always green with a plus')).toBeTruthy();
 
-    const shows = named('Overview shows', 'Overview density');
-    expect(
-      within(shows)
-        .getAllByRole('radio')
-        .map((r) => r.textContent),
-    ).toEqual(['Essentials', 'Everything']);
-    expect(checked(shows)).toEqual(['Everything']);
-    expect(page.getByText('Month end only, or everything')).toBeTruthy();
-
+    // Three settings, and neither where the app opens nor how much Overview shows
+    expect(page.getAllByRole('radiogroup')).toHaveLength(3);
     expect(page.queryByText('Open the app on')).toBeNull();
+    expect(page.queryByText('Overview shows')).toBeNull();
   });
 
   test('Theme: Dark is saved and shown at once, and Light after it', async () => {
@@ -266,18 +260,6 @@ describe.each(SIZES)('Look and start (%s)', (size) => {
       const pane = within(await screen.findByRole('complementary', { name: /^Kiosk, / }));
       expect(textColour(pane.getByText('−RM'))).toBe(TOKENS.light['--neg']);
     }
-  });
-
-  test('Overview shows is saved', async () => {
-    const server = withWallet();
-    const page = await openLook(server, size);
-    const user = userEvent.setup();
-    await user.click(page.getByRole('radio', { name: 'Essentials' }));
-    await waitFor(() => expect(server.me.settings.homeDensity).toBe('essentials'));
-    const shows = page.getByRole('radiogroup', {
-      name: size === 'desktop' ? 'Overview density' : 'Overview shows',
-    });
-    expect(checked(shows)).toEqual(['Essentials']);
   });
 
   test("Overview's header has no theme switch: the theme lives here", async () => {

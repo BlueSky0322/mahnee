@@ -1230,3 +1230,14 @@
   font-size: 0.9375rem;
   font-weight: 600;
 }
+
+/* What's due and what's still to sort, over this month's entries; nothing when neither */
+.needsYou {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.needsYou:empty {
+  display: none;
+}

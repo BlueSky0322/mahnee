@@ -5,7 +5,7 @@ import { Root } from './Root';
 import { trackKeyboardInset } from './pwa/keyboard-inset';
 import { trackInstall } from './pwa/install';
 import { hideLaunchScreen } from './pwa/launch-screen';
-import { dropSignInMark, forgetStartScreen } from './offline/cache';
+import { dropSignInMark, forgetGettingStarted, forgetStartScreen } from './offline/cache';
 import { keepStorageOnceInstalled } from './offline/storage';
 import { keepInstallIcons } from './pwa/install-icons';
 
@@ -13,6 +13,8 @@ import { keepInstallIcons } from './pwa/install-icons';
 dropSignInMark();
 // The app always opens on Activity: the page to open on that older versions kept goes
 forgetStartScreen();
+// Overview has no Getting started any more: each account's Hide of it goes
+forgetGettingStarted();
 // Bottom sheets stay above the on-screen keyboard
 trackKeyboardInset();
 // The browser's install prompt comes once, early; keep it for the app's own buttons

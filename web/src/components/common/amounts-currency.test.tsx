@@ -173,18 +173,3 @@ describe.each(['phone', 'desktop'] as const)('Scheduled (%s)', (size) => {
     expect(within(pay).getByText('+RM 5,200.00')).toBeTruthy();
   });
 });
-
-describe("Home's glance (phone)", () => {
-  test('one typed in another currency shows it as typed, then the main amount', async () => {
-    const server = withEntries();
-    server.me.settings.homeDensity = 'essentials';
-    renderApp(server, '/?overview', { size: 'phone' });
-    const recent = within(await screen.findByRole('region', { name: 'Recent activity' }));
-    const row = within(await recent.findByRole('button', { name: /Night market/ }));
-    expect(row.getByText('−THB 500.00')).toBeTruthy();
-    expect(row.getByText('RM 63.75')).toBeTruthy();
-    expect(
-      within(recent.getByRole('button', { name: /Kopitiam/ })).getByText('−RM 8.50'),
-    ).toBeTruthy();
-  });
-});

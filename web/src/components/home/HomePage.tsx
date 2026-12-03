@@ -1,55 +1,48 @@
 import { Button } from '@mantine/core';
-import { TidyIcon } from '../ui/icons';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import type { Account, Category, Ledger, MonthSummary, WeekStart } from '@shared/api';
-import { OTHER_EXPENSE_ID, categoriesOrDefaults } from '@shared/categories';
+import { categoriesOrDefaults } from '@shared/categories';
 import { periodDay } from '@shared/period';
-import { useIsDesktop, useIsMobile } from '../../hooks/useBreakpoints';
+import { useIsDesktop } from '../../hooks/useBreakpoints';
 import { ALL_EXPENSES, ALL_INCOME, navigate } from '../../hooks/useRoute';
 import { budgetLines } from '../../ledger/budgets';
-import { comingUp, monthEndForecast, nextPay } from '../../ledger/forecast';
+import { monthEndForecast, nextPay } from '../../ledger/forecast';
 import { useKnownMonthStart, useMonths } from '../../ledger/month-start';
-import { useAccounts, useMonthSummary, useWholeLedger } from '../../ledger/useLedger';
+import {
+  useAccounts,
+  useMonthSummary,
+  useMonthTrend,
+  useWholeLedger,
+} from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
-import { addMonths, monthHeading } from '../../utils/date-input';
-import { balanceText } from '../accounts/account-text';
+import { monthHeading } from '../../utils/date-input';
 import Freshness from '../common/Freshness';
 import Skeleton, { Loading } from '../ui/Skeleton';
 import MonthNavigation from '../ui/MonthNavigation';
-import type { ComingUpCheck, ComingUpRow } from './ComingUp';
-import AtAGlance from './AtAGlance';
-import ComingUp from './ComingUp';
 import DayByDay, { type DueOnDay } from './DayByDay';
-import DueItems from './DueItems';
-import GettingStarted, { type StartedSteps } from './GettingStarted';
-import { isStartedHidden } from './getting-started';
 import classes from './Home.module.css';
 import HomeBudgets from './HomeBudgets';
 import {
-  essentialRows,
   expensesLine,
   heroLine,
   incomeLine,
   namesAccount,
   runningFast,
   signedMoney,
-  tidyText,
 } from './home-text';
 import PageLink from './PageLink';
 import { recurringName } from './recurring-text';
+import SpendingBreakdown from './SpendingBreakdown';
 import ConversionPending from '../common/ConversionPending';
-
-/** How many scheduled items Coming up lists */
-const COMING_UP = 3;
 
 /** Overview's address for `month`: this month's (`current`) names none */
 const overviewAddress = (month: string, current: string) =>
   month >= current ? '?overview' : `?overview&month=${month}`;
 
-// The month at a glance: where it will land with the sum under it, spent so far and what came
-// in (each opening its last 12 months), what needs you (what's due now, Tidy up, and on a
-// computer Coming up), a day by day calendar and the budgets with a marker for today. The
-// entries themselves live in Activity, the first screen. An earlier month (`month`,
+// The month in figures: where it will land with the sum under it, spent so far and what came
+// in (each opening its last 12 months), where the spending went by category, a day by day
+// calendar against the median day and the budgets with a marker for today. The entries, and
+// what's due or still to sort, live in Activity, the first screen. An earlier month (`month`,
 // ?overview&month=2026-10; null for this one) says what it left instead, with its days and
 // budgets. Until the first account is added, the first run takes its place (App.tsx).
 const OverviewPage = ({ month }: { month: string | null }) => {
@@ -128,6 +121,8 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
   const isCurrent = month >= current;
   const { today } = months;
   const { summary, failed: monthFailed, retry: retryMonth } = useMonthSummary(month);
+  const { trend } = useMonthTrend(month);
+  const currency = useCurrency();
   // The month's days as the server summed them, once they're in; the person's month until
   // then (shared/period.ts), so the figures and their days never disagree
   const { firstDay, lastDay } = summary ?? months.of(month);
@@ -141,63 +136,10 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
   const { data: ledger } = useWholeLedger();
   const { profile } = useProfile();
   const weekStart: WeekStart = profile?.settings.weekStart ?? 'monday';
-  // Essentials (Look and start): the month end and what needs you; the two cards, the
-  // calendar and the budgets are left out
-  const essentials = profile?.settings.homeDensity === 'essentials';
-  // On a phone, Essentials is the glance: spent so far, today against the median, the
-  // week's biggest and the last 7 days (owner audit, 2026-11-20)
-  const isPhone = useIsMobile() === true;
-  const glance = essentials && isPhone;
-  // Hide is kept per account: decided only once who's signed in is known
-  const email = profile?.email ?? null;
-  const [hiddenNow, setHiddenNow] = useState<string | null>(null);
-  const hidden = email == null || hiddenNow === email || isStartedHidden(email);
-  // Only the current, visible Getting started checklist needs the previous month.
-  const { summary: lastMonth, failed: lastMonthFailed } = useMonthSummary(addMonths(current, -1), {
-    enabled: isCurrent && !hidden,
-  });
 
   const categories = useMemo(() => categoriesOrDefaults(ledger?.categories ?? []), [ledger]);
   const lines = summary == null ? null : budgetLines(summary, categories);
-  const listed = ledger?.accounts.filter((a) => !a.archived) ?? [];
-
-  const steps: StartedSteps | null =
-    ledger == null || summary == null || lastMonth == null
-      ? null
-      : {
-          accounts:
-            listed.length === 1
-              ? `${listed[0].name}, ${balanceText(listed[0])}`
-              : `${listed.length} accounts`,
-          logged: summary.spentCents > 0,
-          pastMonths: lastMonth.spentCents > 0 || lastMonth.incomeCents > 0,
-          scheduled: (ledger.recurring ?? []).some((r) => !r.archived),
-          budget: (lines ?? []).length > 0,
-        };
-  const showStarted =
-    isCurrent &&
-    !hidden &&
-    steps != null &&
-    !(steps.logged && steps.pastMonths && steps.scheduled && steps.budget);
-
-  const allComing = isCurrent && ledger != null ? comingRows(ledger, categories, today) : [];
-  const coming = essentials ? essentialRows(allComing) : allComing;
-  // What Scheduled added this month: the entries still to check, and each item by name
-  const fromScheduled = isCurrent && ledger != null ? summary?.fromScheduled ?? [] : [];
-  const itemName = (id: string) => {
-    const r = ledger?.recurring?.find((item) => item.id === id);
-    return r == null ? null : recurringName(r, categories);
-  };
-  const checks: ComingUpCheck[] = fromScheduled
-    .flatMap((s) => s.toCheck.map((c) => ({ ...c, name: itemName(s.recurringId) ?? 'Scheduled' })))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const added = fromScheduled.flatMap((s) => {
-    const name = itemName(s.recurringId);
-    return name == null ? [] : [name];
-  });
   const due = isCurrent && ledger != null ? dueByDay(ledger, categories, today, lastDay) : null;
-  const bothEmpty =
-    summary != null && summary.spentByDay.length === 0 && (lines ?? []).length === 0;
 
   // The three answers show together, once the balances and the month's totals are in (or
   // the totals couldn't be had, when the month end shows alone and the month says so)
@@ -213,135 +155,55 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
       </Button>
     </div>
   );
-  const tidy = isCurrent && summary != null && (
-    <TidyUp
-      summary={summary}
-      categories={categories}
-    />
-  );
-  const started = showStarted && steps != null && email != null && (
-    <GettingStarted
-      email={email}
-      steps={steps}
-      onHide={() => setHiddenNow(email)}
-    />
-  );
-  const comingUp = (coming.length > 0 || checks.length > 0 || added.length > 0) && (
-    <ComingUp
-      rows={coming}
-      checks={checks}
-      added={added}
-    />
-  );
-  const days = essentials ? null : summary == null ? (
+  const placeholder = (height: number) =>
     !monthFailed && (
       <Skeleton
         width="100%"
-        height={isDesktop ? 300 : 340}
+        height={height}
       />
-    )
-  ) : (
-    <DayByDay
-      month={month}
-      firstDay={figures.firstDay}
-      lastDay={figures.lastDay}
-      today={figures.today}
-      isCurrent={isCurrent}
-      spentByDay={summary.spentByDay}
-      due={due ?? new Map()}
-      weekStart={weekStart}
-      tapHint={!isDesktop}
-    />
-  );
-  const budgets =
-    essentials || lines == null ? null : (
+    );
+  const breakdown =
+    summary == null ? (
+      placeholder(240)
+    ) : (
+      <SpendingBreakdown
+        month={month}
+        isCurrent={isCurrent}
+        summary={summary}
+        trend={trend}
+        categories={categories}
+        currency={currency}
+      />
+    );
+  const days =
+    summary == null ? (
+      placeholder(isDesktop ? 300 : 340)
+    ) : (
+      <div className={`${classes.card} ${classes.daysCard}`}>
+        <DayByDay
+          month={month}
+          firstDay={figures.firstDay}
+          lastDay={figures.lastDay}
+          today={figures.today}
+          isCurrent={isCurrent}
+          spentByDay={summary.spentByDay}
+          due={due ?? new Map()}
+          weekStart={weekStart}
+          tapHint={!isDesktop}
+        />
+      </div>
+    );
+  const budgets = lines != null && (
+    <div className={`${classes.card} ${classes.budgetsCard}`}>
       <HomeBudgets
         lines={lines}
         at={figures.at}
         isCurrent={isCurrent}
         short={isDesktop}
-        // Getting started's step is the one way in while it offers it; nothing is offered
-        // until it's known whether it does, so the link never shows and goes
-        offerSet={
-          (hidden || steps != null || lastMonthFailed) && !(started && steps?.budget === false)
-        }
       />
-    );
-  const combined = (
-    <div className={`${classes.card} ${classes.combined}`}>
-      {budgets}
-      <div className={classes.rule} />
-      {days}
     </div>
   );
 
-  if (isDesktop) {
-    const needs = Boolean(started || comingUp);
-    return (
-      <>
-        <Answers
-          month={month}
-          figures={figures}
-          summary={answered ? summary : null}
-          ledger={answered ? ledger : null}
-          lines={lines}
-          isDesktop
-          essentials={essentials}
-          quiet={bothEmpty}
-        />
-        {failedMonth}
-        {isCurrent && <DueItems />}
-        {/* Beside Getting started, Tidy up joins its column rather than crossing the page */}
-        {!started && tidy}
-        {/* A first day: Getting started beside the empty budgets and days, three parts to two */}
-        <div
-          data-home-row
-          className={bothEmpty && needs ? `${classes.split} ${classes.splitFirst}` : classes.split}
-        >
-          {needs && (
-            <div className={classes.needsColumn}>
-              {started && tidy}
-              {started}
-              {comingUp}
-            </div>
-          )}
-          {essentials
-            ? null
-            : bothEmpty
-              ? combined
-              : days && <div className={`${classes.card} ${classes.daysCard}`}>{days}</div>}
-        </div>
-        {!bothEmpty && budgets}
-      </>
-    );
-  }
-  if (glance) {
-    return (
-      <>
-        {/* Without the month's totals, its figures say so; the week and the days still show
-            from the entries */}
-        <AtAGlance
-          month={month}
-          isCurrent={isCurrent}
-          firstDay={figures.firstDay}
-          day={figures.today}
-          summary={summary}
-          failedMonth={failedMonth || null}
-          monthEndCents={
-            isCurrent && ledger != null
-              ? monthEndForecast(ledger, today, figures.lastDay).cents
-              : null
-          }
-          weekStart={weekStart}
-          accounts={ledger?.accounts ?? null}
-          categories={categories}
-        />
-        {isCurrent && <DueItems />}
-        {tidy}
-        {started}
-      </>
-    );
-  }
   return (
     <>
       <Answers
@@ -350,42 +212,26 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
         summary={answered ? summary : null}
         ledger={answered ? ledger : null}
         lines={lines}
-        isDesktop={false}
-        essentials={essentials}
+        isDesktop={isDesktop}
       />
       {failedMonth}
-      {isCurrent && <DueItems />}
-      {tidy}
-      {/* A phone's Overview leaves what's coming up to the calendar's dots and Scheduled */}
-      {started}
-      {essentials ? null : bothEmpty ? (
-        combined
+      {isDesktop ? (
+        <div
+          data-home-row
+          className={classes.split}
+        >
+          {breakdown}
+          {days}
+        </div>
       ) : (
         <>
-          {days && <div className={`${classes.card} ${classes.daysCard}`}>{days}</div>}
-          {budgets != null && (
-            <div className={`${classes.card} ${classes.budgetsCard}`}>{budgets}</div>
-          )}
+          {breakdown}
+          {days}
         </>
       )}
+      {budgets}
     </>
   );
-}
-
-/** The next time each scheduled item falls after today, as Coming up lists them */
-function comingRows(ledger: Ledger, categories: Category[], today: string): ComingUpRow[] {
-  const name = (id: string | null) => ledger.accounts.find((a) => a.id === id)?.name ?? '';
-  return comingUp(ledger, today, COMING_UP).map(({ recurring: r, date }) => ({
-    id: r.id,
-    name: recurringName(r, categories),
-    kind: r.kind,
-    amountCents: r.amountCents,
-    date,
-    where:
-      r.kind === 'transfer' ? `${name(r.accountId)} to ${name(r.toAccountId)}` : name(r.accountId),
-    // Its amount changes: it's added for the person to check
-    toCheck: r.amountVaries === true,
-  }));
 }
 
 /**
@@ -446,8 +292,6 @@ function Answers({
   ledger,
   lines,
   isDesktop,
-  essentials,
-  quiet = false,
 }: {
   month: string;
   figures: Figures;
@@ -455,10 +299,6 @@ function Answers({
   ledger: Ledger | null;
   lines: ReturnType<typeof budgetLines> | null;
   isDesktop: boolean;
-  /** Overview shows Essentials: the month end alone, without the two cards */
-  essentials: boolean;
-  /** Nothing spent and no budgets yet: a computer draws the three smaller */
-  quiet?: boolean;
 }) {
   const homeCurrency = useCurrency();
   const heroId = useId();
@@ -584,7 +424,7 @@ function Answers({
     return (
       <section
         aria-label={`${name} at a glance`}
-        className={quiet ? `${classes.glance} ${classes.glanceQuiet}` : classes.glance}
+        className={classes.glance}
       >
         <PageLink
           href={isCurrent ? '?plan=scheduled' : planHref}
@@ -594,8 +434,8 @@ function Answers({
           {figure(hero.cents, false)}
           {line}
         </PageLink>
-        {!essentials && spentCard}
-        {!essentials && incomeCard}
+        {spentCard}
+        {incomeCard}
       </section>
     );
   }
@@ -614,12 +454,10 @@ function Answers({
         {figure(hero.cents, true)}
         {line}
       </section>
-      {!essentials && (
-        <div className={classes.cards}>
-          {spentCard}
-          {incomeCard}
-        </div>
-      )}
+      <div className={classes.cards}>
+        {spentCard}
+        {incomeCard}
+      </div>
     </>
   );
 }
@@ -633,34 +471,5 @@ function lineWithFast(line: string, isDesktop: boolean) {
       {line.slice(0, at + 3)}
       <span className={classes.fast}>{line.slice(at + 3)}</span>
     </>
-  );
-}
-
-/** "9 entries since Oct 1, still in Other", with Sort them opening Activity to do it */
-function TidyUp({ summary, categories }: { summary: MonthSummary; categories: Category[] }) {
-  const { entries, from } = summary.tidyUp;
-  if (entries === 0) return null;
-  const other = categories.find((c) => c.id === OTHER_EXPENSE_ID)?.name ?? 'Other';
-  const words = tidyText(entries, from, other);
-  return (
-    <div
-      role="status"
-      className={classes.tidy}
-    >
-      <TidyIcon
-        size={18}
-        className={classes.tidyIcon}
-        aria-hidden
-      />
-      <span className={classes.tidyText}>
-        <b>{words.count}</b> <span className={classes.soft}>{words.rest}</span>
-      </span>
-      <PageLink
-        href={`?activity&category=${OTHER_EXPENSE_ID}&from=${from}&select`}
-        className={classes.sortThem}
-      >
-        Sort them
-      </PageLink>
-    </div>
   );
 }

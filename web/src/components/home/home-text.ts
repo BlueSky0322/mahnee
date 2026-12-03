@@ -1,4 +1,5 @@
 import type { WeekStart } from '@shared/api';
+import type { AgainstAverage } from '@shared/trend';
 import type { BudgetPace } from '@shared/budgets';
 import type { PeriodDay } from '@shared/period';
 import { budgetPace } from '@shared/budgets';
@@ -65,13 +66,6 @@ export function heroLine({
     bills: billsCents > 0 ? `− ${formatMoney(billsCents, currency)}` : null,
     pay: payCents > 0 ? `+ ${formatMoney(payCents, currency)}` : null,
   };
-}
-
-/** A day against the median daily spend: "RM 18.00 above median", "below", or "at median" */
-export function medianText(differenceCents: number, currency: string) {
-  if (differenceCents === 0) return 'at median';
-  const side = differenceCents > 0 ? 'above' : 'below';
-  return `${formatMoney(Math.abs(differenceCents), currency)} ${side} median`;
 }
 
 /** "None yet", "Day 10 of 30", or "Day 10 of 30 · Shopping running fast" */
@@ -174,9 +168,16 @@ export function budgetText(
   };
 }
 
-/**
- * What Coming up lists when Overview shows Essentials (owner decision D13): the next scheduled
- * item, and every one whose amount is to check, in their order
- */
-export const essentialRows = <T extends { toCheck: boolean }>(rows: readonly T[]): T[] =>
-  rows.filter((row, i) => i === 0 || row.toCheck);
+/** How a category's month went against its usual: "RM 20.00 over usual", "as usual" */
+export function usualShort(against: AgainstAverage, currency: string): string {
+  if (against.direction === 'same') return 'as usual';
+  const how = against.direction === 'above' ? 'over' : 'under';
+  return `${formatMoney(against.byCents, currency)} ${how} usual`;
+}
+
+/** The chart's name: "Spending by category: Food RM 120.00, 40%; Bills RM 90.00, 30%" */
+export function breakdownLabel(
+  rows: readonly { name: string; amount: string; share: string }[],
+): string {
+  return `Spending by category: ${rows.map((r) => `${r.name} ${r.amount}, ${r.share}`).join('; ')}`;
+}

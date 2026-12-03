@@ -1,4 +1,4 @@
-import type { ExpenseColour, HomeDensity, ThemeSetting } from '@shared/api';
+import type { ExpenseColour, ThemeSetting } from '@shared/api';
 import { ACCENTS } from '@shared/api';
 import { ACCENT_NAMES, ACCENT_RAMPS, ACCENT_SHADE } from '@shared/accents';
 import { useIsDesktop } from '../../hooks/useBreakpoints';
@@ -10,8 +10,8 @@ import { Choice, SettingRow, SettingsLoading } from './setting-parts';
 import classes from './Settings.module.css';
 
 // Look and start (R-Set-Look, R-Desk-Set-Look): the theme, the accent buttons and links
-// are drawn in, whether spending is in ink or red, and how much Overview shows (owner
-// decision D13). The app always opens on Activity. Each is saved to the account at once and
+// are drawn in, and whether spending is in ink or red. The app always opens on Activity, and
+// Overview always shows all of itself. Each is saved to the account at once and
 // shown straight away, and put back, with a message, if it can't be saved.
 export default function LookPage() {
   const { profile, rememberSettings } = useProfile();
@@ -91,23 +91,6 @@ export default function LookPage() {
                 { value: 'red', label: 'Expenses in red' },
               ]}
               onChange={(expenseColour) => rememberSettings({ expenseColour })}
-            />
-          </SettingRow>
-          <SettingRow
-            settingKey="homeShows"
-            name="Overview shows"
-            line="Month end only, or everything"
-            isNew
-            found={found}
-          >
-            <Choice<HomeDensity>
-              label={named('Overview shows', 'Overview density')}
-              value={settings.homeDensity}
-              options={[
-                { value: 'essentials', label: 'Essentials' },
-                { value: 'everything', label: 'Everything' },
-              ]}
-              onChange={(homeDensity) => rememberSettings({ homeDensity })}
             />
           </SettingRow>
         </section>

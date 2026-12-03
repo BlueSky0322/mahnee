@@ -176,14 +176,3 @@ describe.each(['phone', 'desktop'] as const)("an account's entries (%s)", (size)
     expect(sizeOf(within(row).getByText('−RM 8.50'))).toBe(ROW);
   });
 });
-
-describe('Overview', () => {
-  test("the phone's glance draws its entries at an entry's size", async () => {
-    const server = withEntries();
-    server.me.settings.homeDensity = 'essentials';
-    renderApp(server, '/?overview', { size: 'phone' });
-    const recent = within(await screen.findByRole('region', { name: 'Recent activity' }));
-    const row = await recent.findByRole('button', { name: /Kopitiam/ });
-    expect(sizeOf(within(row).getByText('−RM 8.50'))).toBe(ROW);
-  });
-});

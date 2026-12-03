@@ -44,7 +44,6 @@ export const SETTING_OF_FIELD: Record<string, string> = {
   theme: 'theme',
   accent: 'accent',
   expenseColour: 'expenseColour',
-  homeDensity: 'homeShows',
   carryOverDefault: 'carryOver',
   dailyReminder: 'dailyReminder',
   reminderTime: 'remindAt',
@@ -150,13 +149,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     name: 'Expenses and income',
     line: 'Income is always green with a plus',
     words: ['expense colour', 'red'],
-  },
-  {
-    key: 'homeShows',
-    section: 'look',
-    name: 'Overview shows',
-    line: 'Month end only, or everything',
-    words: ['the month-end figure', 'density', 'essentials', 'home'],
   },
   {
     key: 'carryOver',

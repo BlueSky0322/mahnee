@@ -188,6 +188,14 @@ const dueRow = async (text: string) => {
   return within(screen.getByRole('group', { name: text }));
 };
 
+/** Activity, where what's due is asked about, asks about none of it */
+async function notDueOnActivity() {
+  await goToPlace('Activity');
+  await screen.findByRole('region', { name: 'Results' });
+  await pause(100);
+  expect(screen.queryByText(/^Due: /)).toBeNull();
+}
+
 /** Opens an item on Plan › Scheduled, by its group and name, and answers its sheet */
 async function openOnScheduled(
   user: ReturnType<typeof userEvent.setup>,
@@ -228,11 +236,11 @@ async function entryOnPage(name: string, size: string) {
 
 describe('repeating bills and income on Home', () => {
   test.each(SIZES)(
-    'shows what is due at the top of Home, recording nothing until it is confirmed (%s)',
+    'shows what is due at the top of Activity, recording nothing until it is confirmed (%s)',
     async (size) => {
       onTheSixth();
       const server = withAccounts(everything());
-      renderApp(server, '/?overview', { size });
+      renderApp(server, '/', { size });
 
       const rent = await screen.findByText(/Due: Rent/);
       expect(rent.textContent).toBe('Due: Rent RM 1,200.00 from Maybank');
@@ -247,12 +255,9 @@ describe('repeating bills and income on Home', () => {
       ]) {
         expect(screen.queryByText(later)).toBeNull();
       }
-      // With what needs you: after the month end, before the calendar and the budgets
-      const days = await screen.findByRole('region', { name: 'Day by day' });
-      expect(rent.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(
-        homeMonthEnd()!.compareDocumentPosition(rent) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      // Over the month's entries
+      const results = await screen.findByRole('region', { name: 'Results' });
+      expect(rent.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       expect(row.getByRole('button', { name: 'Log it' })).toBeTruthy();
       expect(row.getByRole('button', { name: 'Skip' })).toBeTruthy();
@@ -260,7 +265,8 @@ describe('repeating bills and income on Home', () => {
       // Nothing moved: no transaction saved, the balance as it was
       await pause(100);
       expect(server.transactions).toEqual([]);
-      expect(balances()).toBe('RM 2,500.00');
+      await goToPlace('Overview');
+      await waitFor(() => expect(balances()).toBe('RM 2,500.00'));
     },
   );
 
@@ -273,7 +279,7 @@ describe('repeating bills and income on Home', () => {
         CARD_PAYMENT('2026-11-02'),
         repeating(null, { amountCents: 10_000, day: 3, nextDue: '2026-11-03' }),
       ]);
-      renderApp(server, '/?overview', { size });
+      renderApp(server, '/', { size });
       expect(await screen.findByText('Due: Salary RM 5,000.00 into Maybank')).toBeTruthy();
       expect(screen.getByText('Due: Card payment RM 300.00 from Maybank to Visa')).toBeTruthy();
       expect(screen.getByText('Due: Bills RM 100.00 from Maybank')).toBeTruthy();
@@ -333,6 +339,8 @@ describe('repeating bills and income on Home', () => {
       // Logged, Rent moves from what's still due into the balance: the total holds steady.
       await waitFor(() => expect(expected()).toBe(total('RM 1,245.00')));
 
+      // Asked on Activity, the balance and the total on Overview
+      await goToPlace('Activity');
       const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       await user.click(row.getByRole('button', { name: 'Log it' }));
       await waitFor(() => expect(server.transactions).toHaveLength(1));
@@ -347,15 +355,17 @@ describe('repeating bills and income on Home', () => {
       } satisfies Partial<Transaction>);
       await waitFor(() => expect(nextDueOn(server, 'Rent')).toBe('2026-12-01'));
       expect(screen.queryByText(/Due: Rent/)).toBeNull();
-      expect(balances()).toBe('RM 1,300.00');
+      await goToPlace('Overview');
+      await waitFor(() => expect(balances()).toBe('RM 1,300.00'));
       expect(expected()).toBe(total('RM 1,245.00'));
 
       await user.click(await screen.findByRole('button', { name: 'Undo' }));
-      expect(await screen.findByText('Due: Rent RM 1,200.00 from Maybank')).toBeTruthy();
-      expect(balances()).toBe('RM 2,500.00');
+      await waitFor(() => expect(balances()).toBe('RM 2,500.00'));
       await waitFor(() => expect(server.transactions).toEqual([]));
       await waitFor(() => expect(nextDueOn(server, 'Rent')).toBe('2026-11-01'));
       expect(expected()).toBe(total('RM 1,245.00'));
+      await goToPlace('Activity');
+      expect(await screen.findByText('Due: Rent RM 1,200.00 from Maybank')).toBeTruthy();
     },
   );
 
@@ -369,19 +379,22 @@ describe('repeating bills and income on Home', () => {
       // RM 3,000 less RM 500 owed, less Netflix RM 55 and Phone RM 80 (due now)
       await waitFor(() => expect(expected()).toBe(total('RM 2,365.00')));
 
+      await goToPlace('Activity');
       const row = await dueRow('Due: Phone RM 80.00 from Maybank');
       await user.click(row.getByRole('button', { name: 'Skip' }));
       await waitFor(() => expect(nextDueOn(server, 'Phone')).toBe('2026-12-06'));
       expect(screen.queryByText(/Due: Phone/)).toBeNull();
       expect(server.transactions).toEqual([]);
-      expect(balances()).toBe('RM 2,500.00');
+      await goToPlace('Overview');
+      await waitFor(() => expect(balances()).toBe('RM 2,500.00'));
       // It won't be paid this month: the total goes up by it
-      expect(expected()).toBe(total('RM 2,445.00'));
+      await waitFor(() => expect(expected()).toBe(total('RM 2,445.00')));
 
       await user.click(await screen.findByRole('button', { name: 'Undo' }));
-      expect(await screen.findByText('Due: Phone RM 80.00 from Maybank')).toBeTruthy();
       await waitFor(() => expect(nextDueOn(server, 'Phone')).toBe(TODAY));
-      expect(expected()).toBe(total('RM 2,365.00'));
+      await waitFor(() => expect(expected()).toBe(total('RM 2,365.00')));
+      await goToPlace('Activity');
+      expect(await screen.findByText('Due: Phone RM 80.00 from Maybank')).toBeTruthy();
     },
   );
 
@@ -391,7 +404,7 @@ describe('repeating bills and income on Home', () => {
       onTheSixth();
       // Due Monday 26 Oct and Monday 2 Nov; the next, Monday 9 Nov, isn't due yet
       const server = withAccounts([GYM('2026-10-26')]);
-      renderApp(server, '/?overview', { size });
+      renderApp(server, '/', { size });
       const user = userEvent.setup();
       let row = await dueRow('Due: Gym RM 10.00 from Maybank');
       await user.click(row.getByRole('button', { name: 'Log it' }));
@@ -414,6 +427,7 @@ describe('repeating bills and income on Home', () => {
       await waitFor(() => expect(expected()).toBe(total('RM 1,245.00')));
 
       server.loseNext.changes = true;
+      await goToPlace('Activity');
       const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       await user.click(row.getByRole('button', { name: 'Log it' }));
       await waitFor(() => expect(server.transactions).toHaveLength(1));
@@ -423,12 +437,11 @@ describe('repeating bills and income on Home', () => {
       // Reopened while it's sent again (held up): the fresh balances hold it already
       const resend = holdNext(server, 'POST', '/api/changes');
       await reloadApp(server, '/?overview', { size });
-      const seen = { balance: new Set<string>(), total: new Set<string>(), due: false };
+      const seen = { balance: new Set<string>(), total: new Set<string>() };
       const note = () => {
         const [b, t] = [balances(), expected()];
         if (b != null) seen.balance.add(b);
         if (t != null) seen.total.add(t);
-        if (screen.queryByText(/Due: Rent/) != null) seen.due = true;
       };
       const observer = new MutationObserver(note);
       observer.observe(document.body, {
@@ -453,7 +466,10 @@ describe('repeating bills and income on Home', () => {
         // Since the reload, only ever counted once, and never asked about again
         expect([...seen.balance]).toEqual(['RM 1,300.00']);
         expect([...seen.total]).toEqual([total('RM 1,245.00')]);
-        expect(seen.due).toBe(false);
+        await goToPlace('Activity');
+        await screen.findByRole('region', { name: 'Results' });
+        await pause(100);
+        expect(screen.queryByText(/Due: Rent/)).toBeNull();
       } finally {
         resend.release();
         observer.disconnect();
@@ -544,7 +560,7 @@ describe('repeating bills and income on Home', () => {
       await reloadApp(server, '/?overview', { size });
       // RM 3,000 less RM 1,200 less RM 500 owed; the next Rent is in December
       await waitFor(() => expect(expected()).toBe(total('RM 1,300.00')));
-      expect(screen.queryByText(/Due: Rent/)).toBeNull();
+      await notDueOnActivity();
     },
   );
 
@@ -648,14 +664,16 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       ]);
       renderApp(server, '/?overview', { size });
       const user = userEvent.setup();
-      const row = await dueRow('Due: Phone RM 80.00 from Maybank');
       // RM 2,500 less the RM 80 still to pay
       await waitFor(() => expect(expected()).toBe(total('RM 2,420.00')));
+      await goToPlace('Activity');
+      const row = await dueRow('Due: Phone RM 80.00 from Maybank');
       await user.click(row.getByRole('button', { name: 'Log it' }));
       await waitFor(() => expect(server.transactions).toHaveLength(1));
       expect(server.transactions[0].date).toBe('2026-11-07');
       await waitFor(() => expect(nextDueOn(server, 'Phone')).toBe('2026-12-07'));
-      expect(expected()).toBe(total('RM 2,420.00'));
+      await goToPlace('Overview');
+      await waitFor(() => expect(expected()).toBe(total('RM 2,420.00')));
     },
   );
 
@@ -667,9 +685,10 @@ describe('repeating items: edges, refusals and the order of answers', () => {
         repeating('Loan', { amountCents: 20_000, day: 30, nextDue: '2026-11-30' }),
         repeating('Insurance', { amountCents: 20_000, day: 1, nextDue: '2026-12-01' }),
       ]);
-      renderApp(server, '/?overview', { size });
+      renderApp(server, '/', { size });
       expect(await screen.findByText('Due: Loan RM 200.00 from Maybank')).toBeTruthy();
       expect(screen.queryByText(/Due: Insurance/)).toBeNull();
+      await goToPlace('Overview');
       await waitFor(() => expect(expected()).toBe(total('RM 2,300.00')));
     },
   );
@@ -702,8 +721,9 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       const server = withAccounts([RENT(), NETFLIX()]);
       renderApp(server, '/?overview', { size });
       const user = userEvent.setup();
-      const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       await waitFor(() => expect(balances()).toBe('RM 2,500.00'));
+      await goToPlace('Activity');
+      const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       // Skipped on another device; this one still shows it due
       server.recurring.find((r) => r.payee === 'Rent')!.nextDue = '2026-12-01';
       await user.click(row.getByRole('button', { name: 'Log it' }));
@@ -712,8 +732,9 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       expect(server.transactions).toEqual([]);
       expect(nextDueOn(server, 'Rent')).toBe('2026-12-01');
       // What the server has: nothing paid, and Rent no longer due
-      await waitFor(() => expect(balances()).toBe('RM 2,500.00'));
       await waitFor(() => expect(screen.queryByText(/Due: Rent/)).toBeNull());
+      await goToPlace('Overview');
+      await waitFor(() => expect(balances()).toBe('RM 2,500.00'));
       // RM 2,500 less Netflix RM 55; Rent was skipped
       await waitFor(() => expect(expected()).toBe(total('RM 2,445.00')));
     },
@@ -722,14 +743,15 @@ describe('repeating items: edges, refusals and the order of answers', () => {
   test.each(SIZES)('two quick taps on Log it record it once (%s)', async (size) => {
     onTheSixth();
     const server = withAccounts([RENT()]);
-    renderApp(server, '/?overview', { size });
+    renderApp(server, '/', { size });
     const user = userEvent.setup();
     const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
     await user.dblClick(row.getByRole('button', { name: 'Log it' }));
     await waitFor(() => expect(nextDueOn(server, 'Rent')).toBe('2026-12-01'));
     await pause(200);
     expect(server.transactions).toHaveLength(1);
-    expect(balances()).toBe('RM 1,300.00');
+    await goToPlace('Overview');
+    await waitFor(() => expect(balances()).toBe('RM 1,300.00'));
   });
 
   test.each(SIZES)(
@@ -739,12 +761,14 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       const server = withAccounts([RENT(), NETFLIX()]);
       renderApp(server, '/?overview', { size });
       const user = userEvent.setup();
-      const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       await waitFor(() => expect(expected()).toBe(total('RM 1,245.00')));
+      await goToPlace('Activity');
+      const row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       const backOnline = goOffline(server);
       await user.click(row.getByRole('button', { name: 'Log it' }));
-      expect(balances()).toBe('RM 1,300.00');
       expect(screen.queryByText(/Due: Rent/)).toBeNull();
+      await goToPlace('Overview');
+      await waitFor(() => expect(balances()).toBe('RM 1,300.00'));
       expect(expected()).toBe(total('RM 1,245.00'));
       await pause(100);
       expect(server.transactions).toEqual([]);
@@ -809,7 +833,7 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       await reloadApp(server, '/?overview', { size });
       // RM 3,000 less the RM 1,200 paid in August, less RM 500 owed, less Rent on the 15th
       await waitFor(() => expect(expected()).toBe(total('RM 100.00')));
-      expect(screen.queryByText(/Due: Rent/)).toBeNull();
+      await notDueOnActivity();
       // Nothing was recorded for the months since
       expect(server.transactions.map((t) => t.date)).toEqual(['2026-08-15']);
     },
@@ -827,9 +851,10 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       await goToPlace('Overview');
       // RM 3,000 less the RM 1,200 paid in August, less RM 500 owed, less Rent on the 15th
       await waitFor(() => expect(expected()).toBe(total('RM 100.00')));
-      expect(screen.queryByText(/Due: Rent/)).toBeNull();
+      await notDueOnActivity();
       held.release();
       await waitFor(() => expect(nextDueOn(server, 'Rent')).toBe('2026-11-15'));
+      await pause(100);
       expect(screen.queryByText(/Due: Rent/)).toBeNull();
     },
   );
@@ -853,7 +878,7 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       );
       await reloadApp(server, '/?overview', { size });
       await waitFor(() => expect(expected()).not.toBeNull());
-      expect(screen.queryByText(/Due: Rent/)).toBeNull();
+      await notDueOnActivity();
     },
   );
 
@@ -877,7 +902,7 @@ describe('repeating items: edges, refusals and the order of answers', () => {
       await reloadApp(server, '/?overview', { size });
       // RM 3,000 less the RM 1,200 paid in October, less RM 500 owed: nothing more this month
       await waitFor(() => expect(expected()).toBe(total('RM 1,300.00')));
-      expect(screen.queryByText(/Due: Rent/)).toBeNull();
+      await notDueOnActivity();
     },
   );
 
@@ -893,7 +918,7 @@ describe('repeating items: edges, refusals and the order of answers', () => {
           nextDue: '2026-09-15',
         }),
       ]);
-      renderApp(server, '/?overview', { size });
+      renderApp(server, '/', { size });
       const user = userEvent.setup();
       let row = await dueRow('Due: Rent RM 1,200.00 from Maybank');
       await user.click(row.getByRole('button', { name: 'Log it' }));

@@ -14,6 +14,9 @@ For agents:
 
 ## 2026-12-03
 
+- Changed: Overview is the month in figures: where it will land, a ring and list of where the spending went with each category's share and usual, the day-by-day calendar and budgets, on every screen size [#107]
+- Changed: what's due to log or skip, and Tidy up, are at the top of Activity over this month's entries [#107]
+- Removed: Getting started, Coming up, the phone's shorter glance and the Overview shows setting [#107]
 - Changed: the places run Me, Overview, Plan, Activity, with Activity at the end of the tab bar and sidebar [#106]
 
 ## 2026-12-02
@@ -272,3 +275,4 @@ For agents:
 [#104]: https://github.com/BlueSky0322/mahnee/pull/104
 [#105]: https://github.com/BlueSky0322/mahnee/pull/105
 [#106]: https://github.com/BlueSky0322/mahnee/pull/106
+[#107]: https://github.com/BlueSky0322/mahnee/pull/107

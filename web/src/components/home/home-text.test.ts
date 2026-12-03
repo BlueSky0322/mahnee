@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { BudgetLine } from '../../ledger/budgets';
 import {
+  breakdownLabel,
   budgetText,
   dayLabel,
   expensesLine,
   heroLine,
   incomeLine,
   leadingBlanks,
-  medianText,
   runningFast,
   tidyText,
+  usualShort,
   weekdays,
 } from './home-text';
 
-// Home's words (R-Home, R-Desk-Home, R-Empty-Home): the month-end line, the two cards'
-// lines, Tidy up, the calendar's day names and weekdays, and each budget's figures. The
+// Overview's words (R-Home, R-Desk-Home, R-Empty-Home): the month-end line, the two cards'
+// lines, Tidy up, the calendar's day names and weekdays, each budget's figures and the
+// breakdown's usual and name. The
 // boards' figures are made-up samples; these check the copy and its shape.
 
 const DAY_10_OF_30 = { day: 10, days: 30 };
@@ -154,14 +156,6 @@ describe('Tidy up', () => {
   });
 });
 
-describe('a day against the median daily spend', () => {
-  it('says how far above or below, in the currency, and a tie as at it', () => {
-    expect(medianText(1_800, 'MYR')).toBe('RM 18.00 above median');
-    expect(medianText(-250, 'MYR')).toBe('RM 2.50 below median');
-    expect(medianText(0, 'MYR')).toBe('at median');
-  });
-});
-
 describe("a calendar day's name", () => {
   it('says what was spent against the median daily spend', () => {
     expect(dayLabel({ date: '2026-11-10', cents: 1_768, against: 'less' }, [], 'MYR')).toBe(
@@ -266,5 +260,30 @@ describe("a budget's figures", () => {
     expect(
       budgetText(line('Fun', 30_000, 34_000), done, { short: false, currency: 'MYR' }).meta,
     ).toBe('RM 340.00 of RM 300.00 · over');
+  });
+});
+
+describe('a category against its usual', () => {
+  it('says how far over or under, in the currency, and the same as usual', () => {
+    expect(usualShort({ averageCents: 10_000, byCents: 2_000, direction: 'above' }, 'MYR')).toBe(
+      'RM 20.00 over usual',
+    );
+    expect(usualShort({ averageCents: 10_000, byCents: 250, direction: 'below' }, 'MYR')).toBe(
+      'RM 2.50 under usual',
+    );
+    expect(usualShort({ averageCents: 10_000, byCents: 0, direction: 'same' }, 'MYR')).toBe(
+      'as usual',
+    );
+  });
+});
+
+describe("the chart's name", () => {
+  it('names each category with its amount and share, largest first as given', () => {
+    expect(
+      breakdownLabel([
+        { name: 'Food', amount: 'RM 120.00', share: '60%' },
+        { name: 'Bills', amount: 'RM 80.00', share: '40%' },
+      ]),
+    ).toBe('Spending by category: Food RM 120.00, 60%; Bills RM 80.00, 40%');
   });
 });

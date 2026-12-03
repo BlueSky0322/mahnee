@@ -263,7 +263,7 @@ describe('how fresh the figures are', () => {
     expect(await labelArea('phone').findByText('From this device, 3 h old')).toBeTruthy();
   });
 
-  test("an earlier month on Home is judged by that month's copy, other pages by the balances", async () => {
+  test("an earlier month on Overview is judged by that month's copy, Activity by this month's", async () => {
     const server = withWallet();
     const moveOn = controlClock();
     await seenOnce(server, 'desktop');
@@ -284,9 +284,9 @@ describe('how fresh the figures are', () => {
     await wallet();
     expect(await labelArea('desktop').findByText('From this device, 1 h old')).toBeTruthy();
 
-    // Activity shows no month's totals: the balances' age
+    // Activity reads this month's totals for what's still to sort: November's age, two hours
     await goToPlace('Activity');
-    expect(await labelArea('desktop').findByText('From this device, 1 h old')).toBeTruthy();
+    expect(await labelArea('desktop').findByText('From this device, 2 h old')).toBeTruthy();
   });
 
   test.each(SIZES)(

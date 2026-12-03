@@ -42,10 +42,10 @@ App paths are under `web/src/`, Worker paths under `worker/`.
 the tab bar and sidebar (`?settings`, each section at `?settings=<section>`), holds My
 account (name and picture), Accounts (`?accounts`, see Accounts), Money (month and week
 start, main and other currencies), Adding entries, Look and start (theme, accent, how
-expenses are coloured, what Overview shows), Budgets and reminders, Categories, and Import
-and export. Phones and tablets show an index of sections, each going back up to it; a
-computer shows the sections beside the open one. The app always opens on Activity: the
-server still takes `startScreen` from older clients, but nothing reads it. Search
+expenses are coloured), Budgets and reminders, Categories, and Import and export. Phones and tablets show an index of sections, each going back up to it; a
+computer shows the sections beside the open one. The app always opens on Activity, and
+Overview always shows all of itself: the server still takes `startScreen` and
+`homeDensity` from older clients, but nothing reads them. Search
 ([settings-search.ts](../web/src/components/settings/settings-search.ts), a static index,
 no server) opens `?settings=<section>&setting=<key>` with that setting in view.
 
@@ -576,66 +576,57 @@ and the month cases in [worker/test/api.test.ts](../worker/test/api.test.ts).
 
 ## Overview
 
-**What it is.** The month at a glance (`?overview`, or `?overview&month=2026-10` for an
+**What it is.** The month in figures (`?overview`, or `?overview&month=2026-10` for an
 earlier month; an old bare `?month=` opens it too): where the month will land, what was
-spent and what came in (each opening its 12 months), what's due now to log or skip, Tidy up
-(entries still in Other), Getting started, a day-by-day calendar against the median daily
-spend, the budgets and, on a computer, Coming up. An earlier month shows what it left and no
-Tidy up, Coming up or Getting started. The Overview shows setting (Essentials or
-Everything, `essentialRows` in `home-text.ts`) picks which parts show; on a phone,
-Essentials is the glance: spent so far, today against the median, the week's biggest spend
-and the last 7 days. The entries themselves are on Activity, the first screen. With no
-account, Activity and Overview are the first run (`FirstScreen` in `App.tsx`), which asks
+spent and what came in (each opening its 12 months), where the spending went (a ring of the
+top-level categories beside a list of them, largest first, with each one's share and how it
+went against its usual, each opening its 12 months on Plan), a day-by-day calendar against
+the median daily spend, and the budgets. An earlier month shows what it left instead of
+where it will land. Every size shows all of it; what's due and Tidy up are on Activity. With
+no account, Activity and Overview are the first run (`FirstScreen` in `App.tsx`), which asks
 where the money is kept.
 
-**Owner.** No state of its own: it reads the ledger (`useWholeLedger`, `useAccounts`), this
-month's and last month's totals (`useMonthSummary`) and the settings (`useProfile`), owned
-as in Month view, Budgets and Repeating bills; every change it offers (Add, Log it, Skip)
-goes through those owners. Getting started's Hide is the only thing it keeps: per device,
-per signed-in account, in local storage, decided only once who's signed in is known.
+**Owner.** No state of its own: it reads the ledger (`useWholeLedger`, `useAccounts`), the
+month's totals and its 12 months (`useMonthSummary`, `useMonthTrend`) and the settings
+(`useProfile`), owned as in Month view, Budgets and Repeating bills; every change it offers
+goes through those owners. It keeps nothing on the device of its own.
 
 **Parts.**
 
-- UI: [components/home/HomePage.tsx](../web/src/components/home/HomePage.tsx) (layout,
-  Tidy up), [DayByDay.tsx](../web/src/components/home/DayByDay.tsx),
+- UI: [components/home/HomePage.tsx](../web/src/components/home/HomePage.tsx) (layout and
+  the month end), [SpendingBreakdown.tsx](../web/src/components/home/SpendingBreakdown.tsx)
+  (Where it went, a hand-drawn SVG ring in the categories' own colours),
+  [DayByDay.tsx](../web/src/components/home/DayByDay.tsx),
   [HomeBudgets.tsx](../web/src/components/home/HomeBudgets.tsx),
-  [ComingUp.tsx](../web/src/components/home/ComingUp.tsx),
-  [GettingStarted.tsx](../web/src/components/home/GettingStarted.tsx) with
-  [getting-started.ts](../web/src/components/home/getting-started.ts),
   [FirstRun.tsx](../web/src/components/home/FirstRun.tsx),
-  [AtAGlance.tsx](../web/src/components/home/AtAGlance.tsx) (the phone glance),
   [PageLink.tsx](../web/src/components/home/PageLink.tsx) (links to places replace
-  Overview in history, to Me push) and the words in
+  Overview in history, to Me and Plan's 12 months push) and the words in
   [home-text.ts](../web/src/components/home/home-text.ts).
-- Ledger: `monthEndForecast`, `comingUp` and `nextPay` in
-  [ledger/forecast.ts](../web/src/ledger/forecast.ts); the glance's figures in
-  [ledger/glance.ts](../web/src/ledger/glance.ts).
-- Shared: `budgetPace` in [shared/budgets.ts](../shared/budgets.ts); `periodDay`,
-  `addDays` and `weekStartOf` in [shared/period.ts](../shared/period.ts). The month end is
-  the last day of the person's month (Month view, The month start day).
-
-**Flow.** The phone glance's figures come from the month's totals and its entries from a
-search of the 7 days, both with the changes still to send on top, so an entry made offline
-moves them all at once. Where the device doesn't hold every day (History offline), it says
-so instead of showing a zero or a biggest spend it can't know.
+- Ledger: `monthEndForecast` and `nextPay` in [ledger/forecast.ts](../web/src/ledger/forecast.ts);
+  `rollUp` in [ledger/derive.ts](../web/src/ledger/derive.ts).
+- Shared: `againstAverage` in [shared/trend.ts](../shared/trend.ts); `budgetPace` in
+  [shared/budgets.ts](../shared/budgets.ts); `periodDay` in [shared/period.ts](../shared/period.ts).
+  The month end is the last day of the person's month (Month view, The month start day).
 
 **Invariants.**
 
 - Today is the person's own day (`toDateInput(new Date())`), never UTC's.
 - The three answers show together, once the balances and the month's totals are in; when
   the totals can't be had, the month end shows alone with Try again.
-- Money is whole cents: the month-end parts are sums of whole-cent amounts (bounded as in
-  Repeating bills and month end); "running fast" compares exact whole numbers.
-- Coming up and the calendar list only listed items on listed accounts, as the month-end
-  sum counts them; transfers are in Coming up but never in the sum or the dots. Income,
-  transfers and bills still to come never count as spending.
+- Money is whole cents. Each category's share is of what the listed categories add up to, a
+  whole percent worked in BigInt (`sharePercent`), so the shares are exact at 5e15 cents;
+  the ring's angles only draw them. The usual is the average of the 11 months before, as Plan
+  shows it, and is left out until those months are in.
+- The ring's colours are the categories' own (`categoryColour`), which some categories
+  share; every slice is also named, with its amount and share, in the list beside it, so
+  colour alone never tells them apart.
+- The calendar lists only listed items on listed accounts, as the month-end sum counts them;
+  transfers are never in the sum or the dots. Income, transfers and bills still to come
+  never count as spending.
 
 **Tests.** [Home.test.tsx](../web/src/components/home/Home.test.tsx),
-[getting-started.test.ts](../web/src/components/home/getting-started.test.ts),
 [home-text.test.ts](../web/src/components/home/home-text.test.ts),
-[scheduled-home.test.tsx](../web/src/components/home/scheduled-home.test.tsx),
-[glance.test.tsx](../web/src/components/home/glance.test.tsx),
-[glance.test.ts](../web/src/ledger/glance.test.ts) and
+[scheduled-home.test.tsx](../web/src/components/home/scheduled-home.test.tsx) and
 [forecast.test.ts](../web/src/ledger/forecast.test.ts).
 
 ## Budgets
@@ -724,7 +715,10 @@ each month's name. Filters narrow by account, category (with subcategories) and 
 exactly one of the person's months opens as that month (`asMonth` in `components/activity/address.ts`). Selecting ticks rows to change their category or delete them,
 with Undo. Leaving an entry with unsaved changes asks first (`EditorControl` and `onDirty`
 in `EntryEditor.tsx`, `useLeaveGuard` in `hooks/useRoute.ts`). Offline it searches the
-device's history the way the server would and says which days it holds.
+device's history the way the server would and says which days it holds. Over this month's
+entries, what needs the person shows when there is any: what's due now to log or skip
+(`DueItems`, see Repeating bills) and Tidy up, the entries still in Other
+(`components/activity/NeedsYou.tsx`, reading the month's totals as Month view owns them).
 
 **Owner.** [ledger/ledger.ts](../web/src/ledger/ledger.ts): results are a transaction list
 keyed by the search (`searchTransactionsKey`), so changes show in them at once;

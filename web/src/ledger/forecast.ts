@@ -1,5 +1,5 @@
 import type { Account, Ledger, Recurring } from '@shared/api';
-import { monthEnd, nextAfter, onOrAfter } from '@shared/recurring';
+import { monthEnd, nextAfter } from '@shared/recurring';
 import { MAX_POSTED_PER_ITEM, MAX_POSTED_PER_RUN, dayIn, dueThrough } from '@shared/scheduled';
 
 // What's expected at the end of this month, and what's due now (items that ask first),
@@ -86,36 +86,11 @@ export function monthEndForecast(ledger: Ledger, today: string, end = monthEnd(t
   };
 }
 
-/** One listed item's next day after today, as Overview's Coming up lists it */
-export interface Upcoming {
-  recurring: Recurring;
-  date: string;
-}
-
 /** The day `days` after a calendar day (2026-11-30 + 1 -> 2026-12-01), worked from its digits */
 function dayAfter(date: string, days = 1) {
   const [y, m, d] = date.split('-').map(Number);
   const next = new Date(Date.UTC(y, m - 1, d + days));
   return next.toISOString().slice(0, 10);
-}
-
-/**
- * Each listed item's next day after `today` (one due today or overdue moves on to the one
- * after today; that one is still asked about as due now), soonest first, at most `count`.
- * Transfers are listed too: they're scheduled, though they change no total.
- */
-export function comingUp(ledger: Ledger, today: string, count: number): Upcoming[] {
-  const after = dayAfter(today);
-  const next = (ledger.recurring ?? [])
-    .filter((r) => active(ledger, r))
-    .map((recurring) => ({
-      recurring,
-      date:
-        recurring.nextDue > today
-          ? recurring.nextDue
-          : onOrAfter(recurring.schedule, recurring.day, after),
-    }));
-  return byDay(next).slice(0, count);
 }
 
 /**

@@ -47,6 +47,7 @@ import Skeleton, { Loading } from '../ui/Skeleton';
 import ChangeCategory from './ChangeCategory';
 import EntryEditor, { type EditorControl, type EditorTyped } from './EntryEditor';
 import FilterChips from './Filters';
+import NeedsYou from './NeedsYou';
 import {
   dayTotal,
   entriesText,
@@ -713,6 +714,8 @@ export default function ActivityPage({ query }: { query: string }) {
           )}
         </div>
       )}
+
+      {month === current && !selecting && <NeedsYou month={current} />}
 
       <div className={classes.body}>
         <section

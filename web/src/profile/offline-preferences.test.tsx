@@ -173,21 +173,21 @@ test('two quick changes of different settings offline both survive a restart', a
   const user = userEvent.setup();
   // Both at once, without waiting for the first to be kept
   void user.click(look.getByRole('radio', { name: 'Dark' }));
-  await user.click(look.getByRole('radio', { name: 'Essentials' }));
+  await user.click(look.getByRole('radio', { name: 'Expenses in red' }));
   await settle();
-  expect(await keptPatch()).toEqual({ settings: { theme: 'dark', homeDensity: 'essentials' } });
+  expect(await keptPatch()).toEqual({ settings: { theme: 'dark', expenseColour: 'red' } });
 
   await reloadApp(server, '/?settings=look', { size: 'phone' });
   const again = within(await screen.findByRole('region', { name: 'Look and start' }));
   await waitFor(() =>
     expect(again.getByRole('radio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true'),
   );
-  expect(again.getByRole('radio', { name: 'Essentials' }).getAttribute('aria-checked')).toBe(
+  expect(again.getByRole('radio', { name: 'Expenses in red' }).getAttribute('aria-checked')).toBe(
     'true',
   );
   back();
   await waitFor(() =>
-    expect(server.me.settings).toMatchObject({ theme: 'dark', homeDensity: 'essentials' }),
+    expect(server.me.settings).toMatchObject({ theme: 'dark', expenseColour: 'red' }),
   );
 });
 

@@ -26,6 +26,18 @@ export const START_SCREEN_KEY = 'mahnee:startScreen';
 
 /** Removes the page to open on that older versions kept on this device */
 export const forgetStartScreen = () => quietly(() => localStorage.removeItem(START_SCREEN_KEY));
+
+/** Where each account's Hide of Getting started was kept, a part Overview no longer has */
+export const GETTING_STARTED_PREFIX = 'getting-started-hidden:';
+
+/** Removes every account's Hide of Getting started, at start */
+export const forgetGettingStarted = () =>
+  quietly(() => {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    for (const key of keys) {
+      if (key?.startsWith(GETTING_STARTED_PREFIX)) localStorage.removeItem(key);
+    }
+  });
 /**
  * The signed-in email in IndexedDB, read by public/sw.js to send only that account's
  * changes (USER_KEY there; sw.test.ts runs it against what the app keeps)

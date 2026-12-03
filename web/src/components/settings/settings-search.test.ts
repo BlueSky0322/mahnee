@@ -21,15 +21,19 @@ const marked = (r: SettingResult) =>
   );
 
 describe('searching settings', () => {
-  test('"month" finds the three the design draws, a name match first, in that order', () => {
+  test('"month" finds the two on Money, a name match first, in that order', () => {
     const found = searchSettings('month');
     expect(found.map(read)).toEqual([
       ['Month starts on', 'Money'],
       ['Main currency', 'Money · "the month end"'],
-      ['Overview shows', 'Look and start · "the month-end figure"'],
     ]);
-    expect(found.map(marked)).toEqual(['Month', 'month', 'month']);
-    expect(found.map((r) => r.section)).toEqual(['money', 'money', 'look']);
+    expect(found.map(marked)).toEqual(['Month', 'month']);
+    expect(found.map((r) => r.section)).toEqual(['money', 'money']);
+  });
+
+  test('Overview shows, gone with the setting, is never found', () => {
+    expect(searchSettings('density')).toEqual([]);
+    expect(searchSettings('overview shows')).toEqual([]);
   });
 
   test('ignores case and the spaces around the words', () => {

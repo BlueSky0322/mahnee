@@ -18,15 +18,12 @@ export default function HomeBudgets({
   at,
   isCurrent,
   short,
-  offerSet = true,
 }: {
   lines: readonly BudgetLine[];
   at: PeriodDay;
   isCurrent: boolean;
   /** On a computer: figures without the symbol, as drawn */
   short: boolean;
-  /** Offers Set a budget with none set; not while Getting started offers it */
-  offerSet?: boolean;
 }) {
   const homeCurrency = useCurrency();
   const titleId = useId();
@@ -54,15 +51,13 @@ export default function HomeBudgets({
       {lines.length === 0 ? (
         <div className={classes.inlineEmpty}>
           <p>No budgets yet.</p>
-          {offerSet && (
-            <PageLink
-              href="?settings=categories&budget"
-              push
-              className={classes.lineButton}
-            >
-              Set a budget
-            </PageLink>
-          )}
+          <PageLink
+            href="?settings=categories&budget"
+            push
+            className={classes.lineButton}
+          >
+            Set a budget
+          </PageLink>
         </div>
       ) : (
         <ul className={short ? classes.budgetGrid : classes.budgetList}>

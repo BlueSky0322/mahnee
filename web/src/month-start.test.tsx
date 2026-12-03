@@ -252,9 +252,9 @@ describe('Home, with the month from the 25th', () => {
     expect(cells.slice(0, 2).every((c) => c.textContent === '')).toBe(true);
   });
 
-  test.each(SIZES)("counts Tidy up from last month's first day (%s)", async (size) => {
+  test.each(SIZES)("Activity counts Tidy up from last month's first day (%s)", async (size) => {
     onThe26th();
-    renderApp(fromThe25th(), '/?overview', { size });
+    renderApp(fromThe25th(), '/', { size });
     await waitFor(() =>
       expect(
         screen.queryAllByRole('status').find((s) => /still in Other/.test(s.textContent ?? '')),

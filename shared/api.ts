@@ -59,6 +59,10 @@ export interface Settings {
    * goes back to a date, and needed while it starts on payday
    */
   monthStartPayId: string | null;
+  /**
+   * Where older copies of the app opened, and how much their Overview showed: still taken
+   * from them so their saves aren't refused, but nothing in the app reads either now
+   */
   startScreen: StartScreen;
   homeDensity: HomeDensity;
   startWith: StartWith;

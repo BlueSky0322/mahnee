@@ -142,8 +142,6 @@ export function settingValue(
       return ACCENT_NAMES[settings.accent];
     case 'expenseColour':
       return settings.expenseColour === 'ink' ? 'Expenses in ink' : 'Expenses in red';
-    case 'homeShows':
-      return settings.homeDensity === 'everything' ? 'Everything' : 'Essentials';
     case 'carryOver':
       return on(settings.carryOverDefault);
     case 'dailyReminder':

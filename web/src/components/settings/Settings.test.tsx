@@ -544,28 +544,23 @@ describe('searching settings', () => {
     const search = await screen.findByRole('searchbox', { name: 'Search settings' });
     await user.type(search, 'month');
 
-    expect(await screen.findByText('3 settings')).toBeTruthy();
+    expect(await screen.findByText('2 settings')).toBeTruthy();
     const results = within(screen.getByRole('region', { name: 'Search results' }));
     const found = results.getAllByRole('link');
     expect(found.map(withMarks)).toEqual([
       'Month starts on Money',
       'Main currency Money · "the month end"',
-      'Overview shows Look and start · "the month-end figure"',
     ]);
-    expect(found.map((a) => a.querySelector('mark')?.textContent)).toEqual([
-      'Month',
-      'month',
-      'month',
-    ]);
+    expect(found.map((a) => a.querySelector('mark')?.textContent)).toEqual(['Month', 'month']);
     // The sections give way to what's found
     expect(screen.queryByRole('region', { name: 'App' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Your data' })).toBeNull();
 
-    await user.click(found[2]);
-    expect(await pageTitle('Look and start')).toBeTruthy();
-    expect(window.location.search).toBe('?settings=look&setting=homeShows');
+    await user.click(found[1]);
+    expect(await pageTitle('Money')).toBeTruthy();
+    expect(window.location.search).toBe('?settings=money&setting=currency');
     // The setting found is the one in view, with the keyboard on it
-    await waitFor(() => expect(text(document.activeElement!)).toMatch(/^Overview shows /));
+    await waitFor(() => expect(text(document.activeElement!)).toMatch(/^Main currency /));
   });
 
   test('clears with ×, back to the sections', async () => {
@@ -601,15 +596,14 @@ describe('searching settings', () => {
 
     await user.keyboard('month');
     const nav = within(screen.getByRole('navigation', { name: 'Settings' }));
-    expect(await nav.findByText('3 settings · Enter opens the first')).toBeTruthy();
+    expect(await nav.findByText('2 settings · Enter opens the first')).toBeTruthy();
     // What's found takes the sections' place in the sidebar, the first one marked
     const found = within(nav.getByRole('region', { name: 'Search results' })).getAllByRole('link');
     expect(found.map(withMarks)).toEqual([
       'Month starts on Money',
       'Main currency Money · "the month end"',
-      'Overview shows Look and start · "the month-end figure"',
     ]);
-    expect(found.map((a) => a.getAttribute('aria-current'))).toEqual(['true', null, null]);
+    expect(found.map((a) => a.getAttribute('aria-current'))).toEqual(['true', null]);
     expect(nav.queryByRole('link', { name: 'Categories' })).toBeNull();
     expect(nav.getByRole('button', { name: 'Sign out' })).toBeTruthy();
     // Beside it, the first one's section, without leaving the keyboard or the address

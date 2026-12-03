@@ -7,7 +7,7 @@ import type { FakeServer } from '../../testing/app';
 import { fakeServer, reloadApp, renderApp, settle, setupAppTests } from '../../testing/app';
 
 // A scheduled item due while the device is offline: the server adds it on its day, but this
-// device can't hear of it until it's back. Meanwhile Home shows the occurrence as
+// device can't hear of it until it's back. Meanwhile Activity shows the occurrence as
 // projected, "Scheduled, adds when back online", never as a change of its own; once back,
 // the server's one entry takes its place, and nothing is added twice. Figures are made up.
 
@@ -98,10 +98,8 @@ describe.each(SIZES)('a scheduled item due while offline (%s)', (size) => {
     onTestFinished(() => void vi.useRealTimers());
     vi.setSystemTime(new Date(2026, 10, 19, 22, 0, 0));
     const server = withRent();
-    renderApp(server, '/?overview', { size });
-    expect(
-      await screen.findByRole('region', { name: 'Day by day' }, { timeout: 3000 }),
-    ).toBeTruthy();
+    renderApp(server, '/', { size });
+    expect(await screen.findByRole('region', { name: 'Results' }, { timeout: 3000 })).toBeTruthy();
     await settle();
     // Not due yet: nothing projected
     expect(screen.queryByText(/adds when back online/)).toBeNull();
@@ -109,7 +107,7 @@ describe.each(SIZES)('a scheduled item due while offline (%s)', (size) => {
 
     // Past midnight, the app opened again offline
     vi.setSystemTime(new Date(2026, 10, 20, 9, 0, 0));
-    await reloadApp(server, '/?overview', { size });
+    await reloadApp(server, '/', { size });
     const due = await screen.findByRole('region', { name: 'Due now' }, { timeout: 3000 });
     const row = within(due).getByRole('group', { name: 'Due: Rent RM 1,350.00 from Maybank' });
     expect(within(row).getByText('Scheduled, adds when back online')).toBeTruthy();
@@ -139,8 +137,8 @@ describe('projected by the person’s own day, as the server adds them', () => {
     process.env.TZ = 'Asia/Kathmandu';
     vi.setSystemTime(new Date('2026-11-19T12:00:00Z'));
     const server = withRent();
-    renderApp(server, '/?overview', { size: 'phone' });
-    await screen.findByRole('region', { name: 'Day by day' }, { timeout: 3000 });
+    renderApp(server, '/', { size: 'phone' });
+    await screen.findByRole('region', { name: 'Results' }, { timeout: 3000 });
     await waitFor(() => expect(server.me.settings.timeZone).toMatch(/^Asia\/Kath?mandu$/));
     await settle();
     goOffline(server);
@@ -149,14 +147,14 @@ describe('projected by the person’s own day, as the server adds them', () => {
     // the 19th in Kathmandu, so the server hasn't added Rent
     process.env.TZ = 'Asia/Kuala_Lumpur';
     vi.setSystemTime(new Date('2026-11-19T16:30:00Z'));
-    await reloadApp(server, '/?overview', { size: 'phone' });
-    await screen.findByRole('region', { name: 'Day by day' }, { timeout: 3000 });
+    await reloadApp(server, '/', { size: 'phone' });
+    await screen.findByRole('region', { name: 'Results' }, { timeout: 3000 });
     await settle();
     expect(screen.queryByText('Scheduled, adds when back online')).toBeNull();
 
     // 02:30 here, 00:15 on the 20th in Kathmandu: the server's run adds it now
     vi.setSystemTime(new Date('2026-11-19T18:30:00Z'));
-    await reloadApp(server, '/?overview', { size: 'phone' });
+    await reloadApp(server, '/', { size: 'phone' });
     const due = await screen.findByRole('region', { name: 'Due now' }, { timeout: 3000 });
     const row = within(due).getByRole('group', { name: 'Due: Rent RM 1,350.00 from Maybank' });
     expect(within(row).getByText('Due today')).toBeTruthy();
@@ -192,13 +190,13 @@ describe('projected by the person’s own day, as the server adds them', () => {
       },
     );
     server.categories = server.categories.map((c) => (c.id === fun ? { ...c, archived: true } : c));
-    renderApp(server, '/?overview', { size: 'desktop' });
-    await screen.findByRole('region', { name: 'Day by day' }, { timeout: 3000 });
+    renderApp(server, '/', { size: 'desktop' });
+    await screen.findByRole('region', { name: 'Results' }, { timeout: 3000 });
     await settle();
     goOffline(server);
 
     vi.setSystemTime(new Date(2026, 10, 20, 9, 0, 0));
-    await reloadApp(server, '/?overview', { size: 'desktop' });
+    await reloadApp(server, '/', { size: 'desktop' });
     const due = await screen.findByRole('region', { name: 'Due now' }, { timeout: 3000 });
     const rows = within(due)
       .getAllByRole('group')

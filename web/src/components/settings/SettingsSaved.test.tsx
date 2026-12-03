@@ -93,15 +93,15 @@ describe.each(SIZES)('saving settings (%s)', (size) => {
     const { user, quiet } = stopClock();
     await user.click(page.getByRole('radio', { name: 'Dark' }));
     await user.click(page.getByRole('radio', { name: 'Plum' }));
-    await user.click(page.getByRole('radio', { name: 'Essentials' }));
+    await user.click(page.getByRole('radio', { name: 'Expenses in red' }));
     // Shown at once, sent not yet
     expect(page.getByRole('radio', { name: 'Plum' }).getAttribute('aria-checked')).toBe('true');
     expect(saves()).toEqual([]);
 
     await quiet();
-    await waitFor(() => expect(server.me.settings.homeDensity).toBe('essentials'));
+    await waitFor(() => expect(server.me.settings.expenseColour).toBe('red'));
     expect(saves()).toEqual([
-      { settings: { theme: 'dark', accent: 'plum', homeDensity: 'essentials' } },
+      { settings: { theme: 'dark', accent: 'plum', expenseColour: 'red' } },
     ]);
     await waitFor(() => expect(toasts()).toEqual([{ role: 'status', text: 'Settings saved' }]));
     expect(server.me.settings).toMatchObject({ theme: 'dark', accent: 'plum' });

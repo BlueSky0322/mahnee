@@ -46,7 +46,14 @@ import { useAccounts, useCategories } from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
 import { categoryColour } from '../../utils/category-colour';
 import { api } from '../../api';
-import { clockText, dayHeading, isPastDay, toDateInput, toTimeInput } from '../../utils/date-input';
+import {
+  clockText,
+  dayHeading,
+  isEntryDayInput,
+  lastEntryDay,
+  toDateInput,
+  toTimeInput,
+} from '../../utils/date-input';
 import { newId } from '../../utils/id';
 import { showRefusal } from '../../utils/notify';
 import { currencySymbol, formatMoney } from '../../utils/money';
@@ -201,7 +208,7 @@ const KEYS: { key: KeypadKey; label: string; name: string; look?: 'fn' | 'op' | 
 const HOLD_MS = 500;
 
 const NO_DESTINATION = 'Add another account to move money to';
-const BAD_DAY = 'Pick a day from 2000 up to today';
+const BAD_DAY = 'Pick a day from 2000 up to a year from today';
 const REPEATS: { value: Schedule | ''; label: string }[] = [
   { value: '', label: "Doesn't repeat" },
   { value: 'monthly', label: 'Monthly' },
@@ -367,7 +374,7 @@ function AddForm({
   // The day: Today unless another was picked, read afresh each time it's drawn
   const today = toDateInput(new Date());
   const day = date ?? today;
-  const dayOk = isPastDay(day);
+  const dayOk = isEntryDayInput(day);
   const dateShown = showDate || !dayOk;
   const total = totalCents(keypad.expr);
   // In another currency: what it comes to in the home one, at the rate this device has
@@ -496,7 +503,8 @@ function AddForm({
           schedule: repeat,
           day: repeatDay,
           startDate: day,
-          nextDue: nextAfter(repeat, repeatDay, today),
+          // The next one after this entry's day, which may be ahead of today
+          nextDue: nextAfter(repeat, repeatDay, day > today ? day : today),
         },
       });
     }
@@ -1065,7 +1073,7 @@ function AddForm({
             aria-describedby={dayOk ? undefined : ids.day}
             value={day}
             min="2000-01-01"
-            max={today}
+            max={lastEntryDay()}
             onChange={(e) => {
               const value = e.currentTarget.value;
               setDate(value === today ? null : value);
@@ -1250,7 +1258,7 @@ function AddForm({
             aria-describedby={dayOk ? undefined : ids.day}
             value={day}
             min="2000-01-01"
-            max={today}
+            max={lastEntryDay()}
             onChange={(e) => {
               const value = e.currentTarget.value;
               setDate(value === today ? null : value);

@@ -13,3 +13,10 @@
   /* A button's own (1, as the design's .btn); a field's, normal */
   line-height: inherit;
 }
+
+/* A touch screen without a mouse (a tablet) has no keys to press either */
+@media (hover: none) and (pointer: coarse) {
+  .key {
+    display: none;
+  }
+}

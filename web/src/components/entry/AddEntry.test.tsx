@@ -42,6 +42,8 @@ setupAppTests();
 
 const NOW = new Date(2026, 7, 19, 0, 30);
 const TODAY = '2026-08-19';
+/** The last day an entry can be on: a year (366 days) after TODAY */
+const A_YEAR_AHEAD = '2027-08-20';
 const YESTERDAY = '2026-08-18';
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -754,7 +756,7 @@ describe('Today and Repeat', () => {
     const form = await openAdd(user);
     const day = await openDay(form);
     expect(day).toHaveProperty('value', TODAY);
-    expect(day.getAttribute('max')).toBe(TODAY);
+    expect(day.getAttribute('max')).toBe(A_YEAR_AHEAD);
     expect(day.getAttribute('min')).toBe('2000-01-01');
     await user.clear(day);
     await user.type(day, YESTERDAY);
@@ -1227,7 +1229,7 @@ describe('the day, by the person’s own clock', () => {
     expect(dayShown(form)).toBe('Today');
     const day = await openDay(form);
     expect(day).toHaveProperty('value', TODAY);
-    expect(day.getAttribute('max')).toBe(TODAY);
+    expect(day.getAttribute('max')).toBe(A_YEAR_AHEAD);
     await closeDay();
     await typeAmount(user, form, '3');
     await user.click(saveButton(form));
@@ -1254,21 +1256,41 @@ describe('the day, by the person’s own clock', () => {
     );
   });
 
-  test.each(SIZES)('a day before 2000 or still to come can not be saved (%s)', async (size) => {
-    renderApp(withAccounts(), '/?accounts', { size });
+  test.each(SIZES)('a day still to come is saved on that day (%s)', async (size) => {
+    const server = withAccounts();
+    renderApp(server, '/?accounts', { size });
     const user = userEvent.setup();
     const form = await openAdd(user);
     await typeAmount(user, form, '8');
-    for (const bad of ['1999-12-31', '2026-08-20']) {
-      const day = await openDay(form);
-      await user.clear(day);
-      await user.type(day, bad);
-      await closeDay();
-      await settle();
-      expect(saveButton(form).textContent).toMatch(/^Pick a day from 2000 up to today/);
-      await refusesToSave(user, form);
-    }
+    await pickDay(form, '2026-09-02');
+    await user.click(saveButton(form));
+    await waitFor(() =>
+      expect(server.transactions).toEqual([
+        expect.objectContaining({ date: '2026-09-02', amountCents: 800 }),
+      ]),
+    );
   });
+
+  test.each(SIZES)(
+    'a day before 2000 or more than a year ahead can not be saved (%s)',
+    async (size) => {
+      renderApp(withAccounts(), '/?accounts', { size });
+      const user = userEvent.setup();
+      const form = await openAdd(user);
+      await typeAmount(user, form, '8');
+      for (const bad of ['1999-12-31', '2027-08-21']) {
+        const day = await openDay(form);
+        await user.clear(day);
+        await user.type(day, bad);
+        await closeDay();
+        await settle();
+        expect(saveButton(form).textContent).toMatch(
+          /^Pick a day from 2000 up to a year from today/,
+        );
+        await refusesToSave(user, form);
+      }
+    },
+  );
 });
 
 describe('the draft, everything in it', () => {

@@ -12,6 +12,13 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-04
+
+- Added: an entry can be added or moved to any day up to a year ahead, not only up to today [#110]
+- Added: Duplicate, in an entry's editor and for what's ticked on Activity, copies entries to today or their own day, with Undo [#110]
+- Changed: on a phone, an entry's Delete, Duplicate and Save stay at the foot of its sheet, and keyboard keys are no longer shown on phones and touch screens [#110]
+- Fixed: on a phone, sheets such as the month picker fit what they hold instead of filling the screen, with their rounded top [#110]
+
 ## 2026-12-03
 
 - Changed: Overview's top is titled Overview like Activity's, with its month under it; tapping the month on either page opens a picker to go straight to any month [#109]
@@ -286,3 +293,4 @@ For agents:
 [#107]: https://github.com/BlueSky0322/mahnee/pull/107
 [#108]: https://github.com/BlueSky0322/mahnee/pull/108
 [#109]: https://github.com/BlueSky0322/mahnee/pull/109
+[#110]: https://github.com/BlueSky0322/mahnee/pull/110

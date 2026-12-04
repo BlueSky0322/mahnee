@@ -14,7 +14,9 @@ import { navigate } from '../../hooks/useRoute';
 import { addAgain, change } from '../../ledger/ledger';
 import { useAccounts, useCategories } from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
-import { isPastDay, toDateInput } from '../../utils/date-input';
+import { isEntryDayInput, lastEntryDay, toDateInput } from '../../utils/date-input';
+
+const latestOf = (a: string, b: string) => (a > b ? a : b);
 import { newId } from '../../utils/id';
 import { currencySymbol, formatMoney } from '../../utils/money';
 import { sendEdit, sendsAmount, useEntryCurrency } from '../common/entry-currency';
@@ -141,8 +143,8 @@ function Fields({ open, onDone }: { open: OpenEntry; onDone: () => void }) {
     e.preventDefault();
     const typed = readAmount(amount, typedIn === home ? undefined : MAX_TYPED_CENTS);
     setAmountError('error' in typed ? typed.error : null);
-    const dayOk = isPastDay(date);
-    setDateError(dayOk ? null : 'Pick a day from 2000 up to today');
+    const dayOk = isEntryDayInput(date);
+    setDateError(dayOk ? null : 'Pick a day from 2000 up to a year from today');
     setCategoryError(!transfer && categoryId == null ? 'Pick a category' : null);
     if ('error' in typed || !dayOk || account == null) return;
     if (transfer ? toAccount == null : categoryId == null) return;
@@ -177,7 +179,8 @@ function Fields({ open, onDone }: { open: OpenEntry; onDone: () => void }) {
                 schedule: repeat,
                 day,
                 startDate: date,
-                nextDue: nextAfter(repeat, day, toDateInput(new Date())),
+                // The next one after this entry's day, which may be ahead of today
+                nextDue: nextAfter(repeat, day, latestOf(date, toDateInput(new Date()))),
               },
             },
           ];
@@ -354,7 +357,7 @@ function Fields({ open, onDone }: { open: OpenEntry; onDone: () => void }) {
         type="date"
         label="Date"
         value={date}
-        max={toDateInput(new Date())}
+        max={lastEntryDay()}
         min="2000-01-01"
         onChange={(e) => setDate(e.currentTarget.value)}
         error={dateError}

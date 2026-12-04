@@ -171,12 +171,14 @@ describe('what each size shows, kept steady', () => {
     await user.type(field, '1999-12-31');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Pick a day from 2000 up to today',
+      'Pick a day from 2000 up to a year from today',
     );
     await user.click(screen.getByRole('button', { name: 'Entry' }));
     expect(dayShown(form)).toBe('Pick a day');
     await tap(user, form, '5');
-    expect(form.getByRole('button', { name: 'Pick a day from 2000 up to today' })).toBeTruthy();
+    expect(
+      form.getByRole('button', { name: 'Pick a day from 2000 up to a year from today' }),
+    ).toBeTruthy();
   });
 
   test('on a tablet, the note is typed in place, and Enter with nothing to save puts the keyboard away', async () => {

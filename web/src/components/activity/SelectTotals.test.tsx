@@ -496,7 +496,7 @@ describe('a phone: hold to select', () => {
       within(screen.getByRole('region', { name: 'Selected' }))
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Delete 3', 'Change category']);
+    ).toEqual(['Delete 3', 'Duplicate', 'Change category']);
     // The actions are still there, and act on what's ticked
     await user.click(screen.getByRole('button', { name: 'Delete 3' }));
     expect(await screen.findByText('Deleted 3 entries')).toBeTruthy();

@@ -63,6 +63,7 @@ import {
   fitsTransactionCents,
   isAccountKind,
   isDay,
+  isEntryDay,
   isTransactionKind,
   readAccountName,
   readOptionalText,
@@ -115,7 +116,7 @@ const TOO_MANY_CATEGORIES = `You can have up to ${MAX_CATEGORIES} categories, ar
 const CATEGORY_NOT_FOUND = 'Category not found';
 const TRANSACTION_NOT_FOUND = 'Transaction not found';
 const AMOUNT_RANGE = `An amount is more than 0 and up to ${MAX_TRANSACTION.toLocaleString('en')}`;
-const DAY_RANGE = 'Give a day from 2000 up to today';
+const ENTRY_DAY_RANGE = 'Give a day from 2000 up to a year from today';
 const TOO_MANY_TRANSACTIONS = `An account can hold up to ${MAX_TRANSACTIONS_PER_ACCOUNT.toLocaleString('en')} transactions`;
 const TRANSFER_CATEGORY = 'A transfer has no category';
 const ONLY_TRANSFERS_GO = 'Only a transfer goes to another account';
@@ -302,8 +303,9 @@ const readAmount = (value: unknown) => {
   return value;
 };
 
-const readDay = (value: unknown, now: number) => {
-  if (!isDay(value, now)) throw new Refused(400, DAY_RANGE);
+/** An entry's day: any real day from 2000 up to a year ahead (isEntryDay) */
+const readEntryDay = (value: unknown, now: number) => {
+  if (!isEntryDay(value, now)) throw new Refused(400, ENTRY_DAY_RANGE);
   return value;
 };
 
@@ -740,7 +742,7 @@ function changeStatements(
       if ('payee' in change) set('payee', readText(change.payee, MAX_PAYEE, 'payee'));
       if ('note' in change) set('note', readText(change.note, MAX_NOTE, 'note'));
       if ('date' in change) {
-        saved.date = readDay(change.date, now);
+        saved.date = readEntryDay(change.date, now);
         set('date', saved.date);
       }
       if ('time' in change) set('time', readTime(change.time));
@@ -948,7 +950,7 @@ function changeStatements(
       const schedule = readSchedule(r.schedule);
       const day = readScheduleDay(schedule, r.day);
       // Set up from a transaction, so any day a transaction can be on
-      const startDate = readDay(r.startDate, now);
+      const startDate = readEntryDay(r.startDate, now);
       const amountVaries = 'amountVaries' in r ? readVaries(r.amountVaries) : false;
       if (model.recurring.size >= MAX_RECURRING) throw new Refused(409, TOO_MANY_RECURRING);
       // Its first due date as the app worked it out (the first after the person's today, or
@@ -1200,7 +1202,7 @@ function addTransaction(
   const categoryId = readTransactionCategory(model, t.categoryId, kind);
   const payee = readText(t.payee, MAX_PAYEE, 'payee');
   const note = readText(t.note, MAX_NOTE, 'note');
-  const date = readDay(t.date, now);
+  const date = readEntryDay(t.date, now);
   const time = 'time' in t ? readTime(t.time) : null;
   const saved = { kind, accountId, toAccountId, categoryId, date };
   for (const side of sidesOf(saved)) countOn(model, side, 1);

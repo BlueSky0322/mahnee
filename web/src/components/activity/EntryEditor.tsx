@@ -9,7 +9,8 @@ import { MAX_TYPED_CENTS } from '@shared/rates';
 import { addAgain, change } from '../../ledger/ledger';
 import { useAccounts, useCategories, useWholeLedger } from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
-import { clockText, isPastDay, toDateInput } from '../../utils/date-input';
+import { useIsMobile } from '../../hooks/useBreakpoints';
+import { clockText, isEntryDayInput, lastEntryDay, toDateInput } from '../../utils/date-input';
 import { formatMoney } from '../../utils/money';
 import { sendEdit, sendsAmount, useEntryCurrency } from '../common/entry-currency';
 import MainAmount from '../common/MainAmount';
@@ -18,7 +19,8 @@ import { showUndo } from '../common/undo-toast';
 import { amountText, readAmount, transactionSummary } from '../entry/entry-text';
 import Key from '../ui/Key';
 import Picker from '../ui/Picker';
-import { SIGNS, fullDay, headlineAmount, headlinePrefix } from './activity-text';
+import DuplicateEntries from './DuplicateEntries';
+import { SIGNS, fullDay, headlineAmount, headlinePrefix, rowText } from './activity-text';
 import classes from './Activity.module.css';
 
 /** Whole cents as typed figures, with both decimals: 28900 is "289.00" */
@@ -82,7 +84,7 @@ export default function EntryEditor({
   control?: MutableRefObject<EditorControl | null>;
   /** Told whenever it comes to have changes not saved, or no longer has */
   onDirty?: (dirty: boolean) => void;
-  /** In a dialog taller than the screen: Delete and Save stay in view at its foot */
+  /** In a dialog or a phone's sheet: Delete, Duplicate and Save stay in view at its foot */
   saveInView?: boolean;
   /** What another editor of this entry had typed, taken up where it left off */
   startFrom?: EditorTyped;
@@ -90,6 +92,7 @@ export default function EntryEditor({
   onTyped?: (typed: EditorTyped, dirty: boolean) => void;
 }) {
   const homeCurrency = useCurrency();
+  const isPhone = useIsMobile() === true;
   const { accounts } = useAccounts();
   const { categories, tree } = useCategories();
   const { data: ledger } = useWholeLedger();
@@ -159,7 +162,7 @@ export default function EntryEditor({
     const typed = readAmount(amount, typedIn === home ? undefined : MAX_TYPED_CENTS);
     const wrong: typeof errors = {};
     if ('error' in typed) wrong.amount = typed.error;
-    if (!isPastDay(date)) wrong.date = 'Pick a day from 2000 up to today';
+    if (!isEntryDayInput(date)) wrong.date = 'Pick a day from 2000 up to a year from today';
     if (!transfer && !options.some((o) => o.value === categoryId))
       wrong.category = 'Pick a category';
     const to = transfer ? destinations.find((a) => a.id === toAccountId) ?? destinations[0] : null;
@@ -277,6 +280,9 @@ export default function EntryEditor({
   // Gone (saved, discarded, or another opened): nothing of its own is left unsaved
   useEffect(() => () => told.current?.(false), []);
 
+  // Duplicate asks which day the copy goes on: today, or this entry's own
+  const [duplicating, setDuplicating] = useState(false);
+
   const remove = () => {
     change({ op: 'removeTransaction', id: editing.id });
     onDeleted();
@@ -289,7 +295,7 @@ export default function EntryEditor({
   return (
     <form
       className={classes.editor}
-      data-save-in-view={saveInView || undefined}
+      data-save-in-view={saveInView ? (isPhone ? 'sheet' : 'dialog') : undefined}
       onSubmit={submit}
       noValidate
     >
@@ -309,7 +315,7 @@ export default function EntryEditor({
             {/* The day as it's written, over the field that changes it */}
             <label className={`${classes.muted} ${classes.dayField}`}>
               <span aria-hidden>
-                {isPastDay(date) ? fullDay(date, today) : 'Pick a day'}
+                {isEntryDayInput(date) ? fullDay(date, today) : 'Pick a day'}
                 {editing.time != null && `, ${clockText(editing.time)}`}
               </span>
               <input
@@ -319,7 +325,7 @@ export default function EntryEditor({
                 aria-describedby={errors.date != null ? errorIds.date : undefined}
                 value={date}
                 min="2000-01-01"
-                max={today}
+                max={lastEntryDay()}
                 onClick={(e) => {
                   try {
                     e.currentTarget.showPicker();
@@ -456,7 +462,7 @@ export default function EntryEditor({
           label="Date"
           value={date}
           min="2000-01-01"
-          max={today}
+          max={lastEntryDay()}
           onChange={(e) => setDate(e.currentTarget.value)}
           error={errors.date}
         />
@@ -494,6 +500,16 @@ export default function EntryEditor({
         >
           Delete
         </Button>
+        {editing.kind !== 'adjustment' && (
+          <Button
+            variant="default"
+            size={inline ? 'xs' : undefined}
+            className={classes.duplicateButton}
+            onClick={() => setDuplicating(true)}
+          >
+            Duplicate
+          </Button>
+        )}
         <Button
           type="submit"
           size={inline ? 'xs' : undefined}
@@ -502,6 +518,20 @@ export default function EntryEditor({
           Save
         </Button>
       </div>
+      <DuplicateEntries
+        chosen={duplicating ? [editing] : null}
+        name={
+          rowText(editing, {
+            accounts: accounts ?? [],
+            categories: categories ?? [],
+            q: '',
+            selecting: false,
+            today,
+          }).title
+        }
+        onClose={() => setDuplicating(false)}
+        stacked
+      />
     </form>
   );
 }

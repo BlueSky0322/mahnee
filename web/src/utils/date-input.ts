@@ -1,6 +1,8 @@
 // Days as a date input reads and writes them ("2026-10-14"), and months ("2026-10"), in
 // local time
 
+import { DAYS_AHEAD } from '@shared/ledger';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** "2026-10-14" for a date input, in local time */
@@ -27,6 +29,18 @@ export const fromDateInput = (text: string) => {
 export const isPastDay = (text: string) => {
   const day = fromDateInput(text);
   return day != null && day.getFullYear() >= 2000 && text <= toDateInput(new Date());
+};
+
+/** The last day an entry can be on: a year from today (DAYS_AHEAD), in local time */
+export const lastEntryDay = (now = new Date()) =>
+  toDateInput(new Date(now.getFullYear(), now.getMonth(), now.getDate() + DAYS_AHEAD));
+
+/** Whether a date input holds a day an entry can be on: from 2000, up to a year ahead */
+export const isEntryDayInput = (text: string) => {
+  const day = fromDateInput(text);
+  return (
+    day != null && day.getFullYear() >= 2000 && toDateInput(day) === text && text <= lastEntryDay()
+  );
 };
 
 /** That day at the time it is now, never later than now */

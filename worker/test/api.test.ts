@@ -5720,3 +5720,209 @@ describe('recurring', () => {
     });
   });
 });
+
+describe('deleting a category', () => {
+  let ids = 0;
+  /** A fresh row id, as the app makes them: 16 hex characters */
+  const rowId = () => (++ids).toString(16).padStart(16, 'd');
+  const send = (who: string, changes: unknown[], changeIds = changes.map(() => rowId())) =>
+    api.call(who, 'POST', '/api/changes', { changes, ids: changeIds });
+  const named = (name: string) => DEFAULT_CATEGORIES.find((c) => c.name === name)!.id;
+  const [food, fun, other, otherIncome, salary] = [
+    'Food',
+    'Fun',
+    'Other',
+    'Other income',
+    'Salary',
+  ].map(named);
+  const MONTH = new Date().toISOString().slice(0, 7);
+  const DAY = `${MONTH}-01`;
+  const del = (id: string) => ({ op: 'deleteCategory', id });
+  const entry = (id: string, accountId: string, categoryId: string, kind = 'expense') => ({
+    op: 'addTransaction',
+    transaction: {
+      id,
+      kind,
+      accountId,
+      amountCents: 500,
+      categoryId,
+      payee: null,
+      note: null,
+      date: DAY,
+    },
+  });
+
+  /** A wallet with two entries in Food and one in Fun, a bill in Food and Food's budget */
+  async function withFood() {
+    const me = person('me');
+    const wallet = rowId();
+    const [a, b, c, bill] = [rowId(), rowId(), rowId(), rowId()];
+    const res = await send(me, [
+      {
+        op: 'addAccount',
+        account: { id: wallet, name: 'Wallet', kind: 'cash', openingCents: 10_000 },
+      },
+      entry(a, wallet, food),
+      entry(b, wallet, food),
+      entry(c, wallet, fun),
+      {
+        op: 'addRecurring',
+        recurring: {
+          id: bill,
+          kind: 'expense',
+          accountId: wallet,
+          toAccountId: null,
+          amountCents: 900,
+          categoryId: food,
+          payee: 'Mamak',
+          schedule: 'monthly',
+          day: 28,
+          startDate: DAY,
+        },
+      },
+      {
+        op: 'setBudget',
+        categoryId: food,
+        fromMonth: MONTH,
+        amountCents: 30_000,
+        carryOver: false,
+      },
+    ]);
+    expect(res).toEqual({ status: 200, data: { ok: true } });
+    return { me, wallet, entries: [a, b, c], bill };
+  }
+  const ledger = async (who: string) =>
+    (await api.call(who, 'GET', '/api/accounts')).data as {
+      accounts: { id: string; balanceCents: number }[];
+      categories: { id: string }[];
+      recurring?: { id: string; categoryId: string }[];
+    };
+  const categoriesOf = async (who: string, wallet: string) => {
+    const res = await api.call(who, 'GET', `/api/transactions?account=${wallet}`);
+    return (res.data.transactions as { id: string; categoryId: string }[])
+      .map((t) => t.categoryId)
+      .sort();
+  };
+
+  it('moves its entries and scheduled items to Other, drops its budget, balances as they were', async () => {
+    const { me, wallet } = await withFood();
+    const before = await ledger(me);
+    expect(await send(me, [del(food)])).toEqual({ status: 200, data: { ok: true } });
+    const after = await ledger(me);
+    expect(after.categories.some((c) => c.id === food)).toBe(false);
+    expect(after.accounts).toEqual(before.accounts);
+    expect(after.recurring?.map((r) => r.categoryId)).toEqual([other]);
+    expect(await categoriesOf(me, wallet)).toEqual([fun, other, other].sort());
+    const summary = await api.call(me, 'GET', `/api/summary?month=${MONTH}`);
+    expect(summary.data.budgets ?? []).toEqual([]);
+    expect(summary.data.spentByCategory).toEqual(
+      expect.arrayContaining([expect.objectContaining({ categoryId: other, entries: 2 })]),
+    );
+  });
+
+  it("moves income to Other income, and sent again after a lost answer it's counted once", async () => {
+    const me = person('me');
+    const wallet = rowId();
+    const pay = rowId();
+    await send(me, [
+      {
+        op: 'addAccount',
+        account: { id: wallet, name: 'Wallet', kind: 'cash', openingCents: 0 },
+      },
+      entry(pay, wallet, salary, 'income'),
+    ]);
+    const cid = rowId();
+    expect((await send(me, [del(salary)], [cid])).status).toBe(200);
+    expect(await send(me, [del(salary)], [cid])).toEqual({ status: 200, data: { ok: true } });
+    expect(await categoriesOf(me, wallet)).toEqual([otherIncome]);
+  });
+
+  it('saves all or nothing: a refusal later in the batch keeps the category and its entries', async () => {
+    const { me, wallet } = await withFood();
+    const res = await send(me, [del(food), del(other)]);
+    expect(res).toEqual({
+      status: 409,
+      data: { error: "Other is where a deleted category's entries go, so it stays" },
+    });
+    expect((await ledger(me)).categories.some((c) => c.id === food)).toBe(true);
+    expect(await categoriesOf(me, wallet)).toEqual([food, food, fun].sort());
+  });
+
+  it.each<[string, (ids: { theirs: string; coffee: string }) => unknown[], number, string]>([
+    [
+      'Other',
+      () => [del(other)],
+      409,
+      "Other is where a deleted category's entries go, so it stays",
+    ],
+    [
+      'Other income',
+      () => [del(otherIncome)],
+      409,
+      "Other income is where a deleted category's entries go, so it stays",
+    ],
+    [
+      'one with subcategories',
+      () => [del(food)],
+      409,
+      'Food has subcategories. Delete or move them first.',
+    ],
+    ["someone else's category", ({ theirs }) => [del(theirs)], 404, 'Category not found'],
+    ['one already deleted', ({ coffee }) => [del(coffee), del(coffee)], 404, 'Category not found'],
+    [
+      'a change after it that names it',
+      ({ coffee }) => [del(coffee), { op: 'updateCategory', id: coffee, name: 'Kopi' }],
+      404,
+      'Category not found',
+    ],
+    ['a field it does not know', () => [{ ...del(fun), extra: 1 }], 400, 'Unknown field extra'],
+  ])('refuses %s, saving nothing', async (_what, changes, status, error) => {
+    const me = person('me');
+    const theirs = rowId();
+    const coffee = rowId();
+    await send(person('other'), [
+      {
+        op: 'addCategory',
+        category: { id: theirs, name: 'Theirs', kind: 'expense', parentId: null },
+      },
+    ]);
+    await send(me, [
+      {
+        op: 'addCategory',
+        category: { id: coffee, name: 'Coffee', kind: 'expense', parentId: food },
+      },
+    ]);
+    const before = await ledger(me);
+    expect(await send(me, changes({ theirs, coffee }))).toEqual({ status, data: { error } });
+    expect(await ledger(me)).toEqual(before);
+  });
+
+  it("refuses a kind's last listed category, and a later batch naming a deleted one", async () => {
+    const me = person('me');
+    await send(me, [{ op: 'archiveCategory', id: otherIncome, archived: true }]);
+    expect(await send(me, [del(salary)])).toEqual({
+      status: 409,
+      data: { error: 'Salary is your last income category' },
+    });
+    expect((await send(me, [del(fun)])).status).toBe(200);
+    expect(await send(me, [{ op: 'archiveCategory', id: fun, archived: true }])).toEqual({
+      status: 404,
+      data: { error: 'Category not found' },
+    });
+  });
+
+  it('deletes a default with the first change, which saves the rest, and it stays gone', async () => {
+    const me = person('me');
+    expect((await send(me, [del(fun)])).status).toBe(200);
+    const saved = (await ledger(me)).categories.map((c) => c.id);
+    expect(saved).toHaveLength(DEFAULT_CATEGORIES.length - 1);
+    expect(saved).not.toContain(fun);
+    await send(me, [
+      {
+        op: 'addCategory',
+        category: { id: rowId(), name: 'Gifts', kind: 'expense', parentId: null },
+      },
+    ]);
+    expect((await ledger(me)).categories.map((c) => c.id)).not.toContain(fun);
+  });
+});

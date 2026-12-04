@@ -484,3 +484,204 @@ describe('categories offline', () => {
     },
   );
 });
+
+describe('deleting a category', () => {
+  const WALLET = 'a'.repeat(16);
+  const BOOKS = 'b'.repeat(16);
+
+  /** The defaults saved, a Wallet with two entries in Food and one in Fun, and a bill in Food */
+  function withEntries() {
+    const server = fakeServer();
+    seed(server);
+    server.accounts.push({
+      id: WALLET,
+      name: 'Wallet',
+      kind: 'cash',
+      currency: 'MYR',
+      openingCents: 10_000,
+      position: 0,
+      archived: false,
+    });
+    for (const [n, categoryId] of [
+      [1, id('Food')],
+      [2, id('Food')],
+      [3, id('Fun')],
+    ] as const) {
+      server.transactions.push({
+        id: String(n).padStart(16, '0'),
+        kind: 'expense',
+        accountId: WALLET,
+        toAccountId: null,
+        amountCents: 100 * n,
+        categoryId,
+        payee: null,
+        note: null,
+        date: '2026-11-02',
+        createdAt: n,
+      });
+    }
+    server.recurring.push({
+      id: 'c'.repeat(16),
+      kind: 'expense',
+      accountId: WALLET,
+      toAccountId: null,
+      amountCents: 900,
+      categoryId: id('Food'),
+      payee: 'Mamak',
+      schedule: 'monthly',
+      day: 5,
+      startDate: '2026-11-05',
+      nextDue: '2099-12-05',
+      archived: false,
+    });
+    return server;
+  }
+
+  /** Opens a top-level category's sheet, taps Delete, and gives the question asked */
+  async function askToDelete(name: string) {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name }));
+    const form = within(await dialog());
+    await user.click(form.getByRole('button', { name: 'Delete' }));
+    return within(await screen.findByRole('dialog', { name: `Delete ${name}?` }));
+  }
+
+  test.each(SIZES)(
+    'moves its entries and scheduled items to Other, and its budget goes (%s)',
+    async (size) => {
+      const server = withEntries();
+      server.budgets.push({
+        categoryId: id('Food'),
+        fromMonth: '2026-01',
+        amountCents: 50_000,
+        carryOver: false,
+      });
+      openCategories(server, size);
+      const user = userEvent.setup();
+
+      const ask = await askToDelete('Food');
+      expect(
+        ask.getByText(
+          "Its entries and 1 scheduled item move to Other. Its budget is removed. This can't be undone.",
+        ),
+      ).toBeTruthy();
+      await user.click(ask.getByRole('button', { name: 'Delete Food' }));
+
+      // Gone at once, before the server answers
+      await waitFor(async () => expect(await shown('Expenses')).not.toContain('Food'));
+      await waitFor(() => expect(server.categories.some((c) => c.id === id('Food'))).toBe(false));
+      expect(server.transactions.map((t) => t.categoryId)).toEqual([
+        id('Other'),
+        id('Other'),
+        id('Fun'),
+      ]);
+      expect(server.recurring[0].categoryId).toBe(id('Other'));
+      expect(server.budgets).toEqual([]);
+      // Nothing to undo
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    },
+  );
+
+  test('keeps it when asked to', async () => {
+    const server = withEntries();
+    openCategories(server);
+    const user = userEvent.setup();
+    const ask = await askToDelete('Fun');
+    await user.click(ask.getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete Fun?' })).toBeNull());
+    expect(await shown('Expenses')).toContain('Fun');
+    expect(server.categories.some((c) => c.id === id('Fun'))).toBe(true);
+  });
+
+  test('Other stays, and one with subcategories says to clear them first, asking nothing', async () => {
+    const server = withEntries();
+    seed(server, { id: COFFEE, name: 'Coffee', parentId: id('Food') });
+    openCategories(server);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Other' }));
+    await user.click(within(await dialog()).getByRole('button', { name: 'Delete' }));
+    expect(
+      await screen.findByText("Other is where a deleted category's entries go, so it stays"),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Delete Other?' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await user.click(await screen.findByRole('button', { name: 'Food' }));
+    await user.click(within(await dialog()).getByRole('button', { name: 'Delete' }));
+    expect(
+      await screen.findByText('Food has subcategories. Delete or move them first.'),
+    ).toBeTruthy();
+    // Its subcategory can go
+    await user.keyboard('{Escape}');
+    await user.click(await chip('Coffee', 'Food'));
+    await user.click(within(await dialog()).getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Delete Coffee?' })).getByRole('button', {
+        name: 'Delete Coffee',
+      }),
+    );
+    await waitFor(() => expect(server.categories.some((c) => c.id === COFFEE)).toBe(false));
+  });
+
+  test('an archived one can be deleted from the Archived list', async () => {
+    const server = withEntries();
+    seed(server, { id: BOOKS, name: 'Books', archived: true });
+    openCategories(server);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Archived' }));
+    const list = within(screen.getByRole('region', { name: 'Archived categories' }));
+    await user.click(list.getByRole('button', { name: 'Books, Expenses' }));
+    await user.click(within(await dialog()).getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Delete Books?' })).getByRole('button', {
+        name: 'Delete Books',
+      }),
+    );
+    await waitFor(() => expect(server.categories.some((c) => c.id === BOOKS)).toBe(false));
+  });
+
+  test('deleting a default before anything is saved saves the rest, and it stays gone', async () => {
+    const server = fakeServer();
+    openCategories(server);
+    const user = userEvent.setup();
+    const ask = await askToDelete('Fun');
+    expect(
+      ask.getByText("Its entries move to Other. Its budget is removed. This can't be undone."),
+    ).toBeTruthy();
+    await user.click(ask.getByRole('button', { name: 'Delete Fun' }));
+    await waitFor(() => expect(server.categories).toHaveLength(DEFAULT_CATEGORIES.length - 1));
+    expect(server.categories.some((c) => c.id === id('Fun'))).toBe(false);
+    await reloadApp(server, '/?categories');
+    await waitFor(async () => expect(await shown('Expenses')).not.toContain('Fun'));
+  });
+
+  test('deleted offline, it is gone through a reload and saved once when back', async () => {
+    const server = withEntries();
+    openCategories(server);
+    const user = userEvent.setup();
+    await section('Expenses');
+    server.health = 'unreachable';
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event('offline')));
+
+    const ask = await askToDelete('Fun');
+    await user.click(ask.getByRole('button', { name: 'Delete Fun' }));
+    await waitFor(async () => expect(await shown('Expenses')).not.toContain('Fun'));
+    await waitFor(async () => expect(await keptForRyan()).toHaveLength(1));
+    await reloadApp(server, '/?categories');
+    await waitFor(async () => expect(await shown('Expenses')).not.toContain('Fun'));
+    expect(server.categories.some((c) => c.id === id('Fun'))).toBe(true);
+
+    onLine.mockReturnValue(true);
+    onTestFinished(() => onLine.mockRestore());
+    server.health = 'up';
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(server.categories.some((c) => c.id === id('Fun'))).toBe(false));
+    expect(server.transactions.find((t) => t.categoryId === id('Fun'))).toBeUndefined();
+    const sent = vi
+      .mocked(fetch)
+      .mock.calls.filter(([path, init]) => path === '/api/changes' && init?.method === 'POST');
+    expect(sent).toHaveLength(1);
+  });
+});

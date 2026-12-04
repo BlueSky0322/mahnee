@@ -374,7 +374,8 @@ export function recordSaved(changes: LedgerChange[]) {
       await changeEntries(email, changed, stillMine);
     }).catch(storageFailed);
   }
-  if (changes.some((c) => c.op === 'undoImport')) startAgain();
+  // Undone imports and deleted categories change entries the device can't list: read again
+  if (changes.some((c) => c.op === 'undoImport' || c.op === 'deleteCategory')) startAgain();
 }
 
 /** Every account's download starts again from the top, what's held staying shown */

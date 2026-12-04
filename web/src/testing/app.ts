@@ -63,9 +63,11 @@ import {
   tidyUpFrom,
   isCategoryKind,
   nextPosition,
+  otherOf,
   readCategoryName,
   reorder,
   siblingsOf,
+  whyNotDelete,
   whyNotUnder,
 } from '@shared/categories';
 import {
@@ -1093,6 +1095,19 @@ function saveChanges(server: FakeServer, body: Partial<ChangesBody>): [number, s
     ) {
       const refusal = saveCategoryChange(categories, change);
       if (refusal != null) return refusal;
+      continue;
+    }
+    if (change.op === 'deleteCategory') {
+      // As the real one: its entries and items to its kind's Other, its budgets gone
+      const category = categories.find((c) => c.id === change.id);
+      if (category == null) return [404, 'Category not found'];
+      const reason = whyNotDelete(categories, category.id);
+      if (reason != null) return [409, reason];
+      const other = otherOf(category.kind);
+      categories.splice(categories.indexOf(category), 1);
+      for (const t of transactions) if (t.categoryId === category.id) t.categoryId = other;
+      for (const r of recurring) if (r.categoryId === category.id) r.categoryId = other;
+      budgets = budgets.filter((b) => b.categoryId !== category.id);
       continue;
     }
     if (change.op === 'adjustBalance') {

@@ -451,3 +451,11 @@
   font-size: 0.875rem;
   font-weight: 500;
 }
+
+/* Deleting a category: keep it, or delete it, side by side under what it does */
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

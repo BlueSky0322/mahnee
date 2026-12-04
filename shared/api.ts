@@ -731,6 +731,12 @@ export type LedgerChange =
    */
   | { op: 'updateCategory'; id: string; name?: string; parentId?: string | null; position?: number }
   | { op: 'archiveCategory'; id: string; archived: boolean }
+  /**
+   * Deletes it for good (shared/categories.ts, whyNotDelete): its transactions and scheduled
+   * items move to its kind's Other, and its budget goes. No Undo: the device may not hold
+   * every entry it moved.
+   */
+  | { op: 'deleteCategory'; id: string }
   /** importId: the import it came in with (recorded first, with addImport) */
   | { op: 'addTransaction'; transaction: NewTransaction; importId?: string }
   /**

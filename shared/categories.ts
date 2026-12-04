@@ -67,6 +67,18 @@ export const OTHER_EXPENSE_ID = DEFAULT_CATEGORIES.find(
   (c) => c.kind === 'expense' && c.name === 'Other',
 )!.id;
 
+/** Other income, the default catch-all income category. Its id never changes either. */
+export const OTHER_INCOME_ID = DEFAULT_CATEGORIES.find(
+  (c) => c.kind === 'income' && c.name === 'Other income',
+)!.id;
+
+/**
+ * Where a deleted category's entries and scheduled items go: its kind's Other, by its fixed
+ * id, renamed, moved or archived or not
+ */
+export const otherOf = (kind: CategoryKind) =>
+  kind === 'expense' ? OTHER_EXPENSE_ID : OTHER_INCOME_ID;
+
 /**
  * The first day Tidy up counts from, for a month's totals: the first day of the month before,
  * for a month starting on `startDay` (2026-10-01 for November 2026 from the 1st; October
@@ -77,8 +89,8 @@ export const tidyUpFrom = (month: string, startDay: number): string =>
 
 /**
  * A person's categories: the ones saved, or the defaults while none are. Nothing is
- * saved until their first change of any kind, which saves the defaults with it, and
- * archived categories are never deleted, so none saved means they've never had any.
+ * saved until their first change of any kind, which saves the defaults with it, and the
+ * two Others are never deleted (whyNotDelete), so none saved means they've never had any.
  */
 export const categoriesOrDefaults = (saved: readonly Category[]): Category[] =>
   (saved.length > 0 ? saved : DEFAULT_CATEGORIES).map((c) => ({ ...c }));
@@ -154,4 +166,27 @@ export function reorder(siblings: readonly Pick<Category, 'id'>[], id: string, i
   const others = siblings.map((c) => c.id).filter((other) => other !== id);
   const at = Math.max(0, Math.min(index, others.length));
   return [...others.slice(0, at), id, ...others.slice(at)];
+}
+
+/**
+ * Why `id` can't be deleted, or null when it can. Deleting moves its entries and scheduled
+ * items to its kind's Other (otherOf) and drops its budget, so the Others stay. One with
+ * subcategories (archived ones too) waits until they're deleted or moved, so a delete moves
+ * one category's entries and says which. A kind keeps at least one listed category. A
+ * category that isn't there is checked apart, as it's answered differently.
+ */
+export function whyNotDelete(categories: readonly Placed[], id: string): string | null {
+  const category = categories.find((c) => c.id === id);
+  if (category == null) return 'Category not found';
+  if (id === OTHER_EXPENSE_ID || id === OTHER_INCOME_ID) {
+    return `${category.name} is where a deleted category's entries go, so it stays`;
+  }
+  if (categories.some((c) => c.parentId === id)) {
+    return `${category.name} has subcategories. Delete or move them first.`;
+  }
+  const listed = categories.filter((c) => c.kind === category.kind && !c.archived);
+  if (!category.archived && listed.length <= 1) {
+    return `${category.name} is your last ${category.kind === 'expense' ? 'spending' : 'income'} category`;
+  }
+  return null;
 }

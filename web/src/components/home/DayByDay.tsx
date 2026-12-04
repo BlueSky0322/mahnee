@@ -8,9 +8,10 @@ import { formatMoney } from '../../utils/money';
 import classes from './Home.module.css';
 import { DRAG_PX, HOLD_MS, HOLD_SLOP_PX } from '../activity/select-gestures';
 import type { DayRange } from './day-range';
-import { aboveText, inRange, rangeHeading, rangeOf, rangeSaid, rangeStats } from './day-range';
-import { dayLabel, leadingBlanks, shortDate, weekdays } from './home-text';
+import { inRange, rangeOf, rangeSaid, rangeStats } from './day-range';
+import { dayLabel, leadingBlanks, weekdays } from './home-text';
 import PageLink from './PageLink';
+import RangeCard from './RangeCard';
 
 /** How long after a pick ends the click it brings is let go, opening nothing */
 const AFTER_PICK_MS = 600;
@@ -99,7 +100,7 @@ export default function DayByDay({
   /** What's still to come, by day (this month only) */
   due: ReadonlyMap<string, DueOnDay>;
   weekStart: WeekStart;
-  /** Says "Tap a day to see it" (phones) */
+  /** A touch screen: says to hold and drag to pick days (a computer, to drag) */
   tapHint: boolean;
 }) {
   const homeCurrency = useCurrency();
@@ -310,6 +311,11 @@ export default function DayByDay({
                       role="gridcell"
                       aria-selected={range == null ? undefined : picked}
                       data-band={band}
+                      data-edge={
+                        picked && (day.date === range?.from || day.date === range?.to)
+                          ? ''
+                          : undefined
+                      }
                       className={classes.cell}
                     >
                       <PageLink
@@ -350,53 +356,22 @@ export default function DayByDay({
               <span className={`${classes.dot} ${classes.dotKey}`} />
               bill or pay due
             </span>
-            {tapHint && range == null && (
-              <span className={classes.hint}>Tap a day to see it, hold and drag to pick days</span>
-            )}
           </div>
+          {range == null && (
+            <p className={classes.pickHint}>
+              {tapHint ? 'Hold and drag to pick days' : 'Drag to pick days'}
+            </p>
+          )}
           {range != null && stats != null && (
-            <section
-              aria-label="Days picked"
-              className={classes.picked}
-            >
-              <div className={classes.pickedHead}>
-                <span className={classes.pickedTitle}>{rangeHeading(range, stats.days)}</span>
-                <button
-                  type="button"
-                  className={classes.pickedClear}
-                  onClick={() => setPick(null)}
-                >
-                  Clear
-                </button>
-              </div>
-              <dl className={classes.pickedFigures}>
-                <div>
-                  <dt>Spent</dt>
-                  <dd className={classes.num}>{formatMoney(stats.totalCents, homeCurrency)}</dd>
-                </div>
-                <div>
-                  <dt>A day</dt>
-                  <dd className={classes.num}>{formatMoney(stats.averageCents, homeCurrency)}</dd>
-                </div>
-                <div>
-                  <dt>Biggest</dt>
-                  <dd className={classes.num}>
-                    {stats.biggest == null
-                      ? 'None'
-                      : `${formatMoney(stats.biggest.cents, homeCurrency)}, ${shortDate(stats.biggest.date)}`}
-                  </dd>
-                </div>
-              </dl>
-              <div className={classes.pickedFoot}>
-                <span className={classes.soft}>{aboveText(stats.aboveMedian)}</span>
-                <PageLink
-                  href={`?activity&from=${range.from}&to=${range.to}`}
-                  className={classes.pickedLink}
-                >
-                  See these entries
-                </PageLink>
-              </div>
-            </section>
+            <RangeCard
+              key={`${range.from}:${range.to}`}
+              range={range}
+              stats={stats}
+              days={days.filter((d) => inRange(range, d.date))}
+              medianCents={middleCents}
+              currency={homeCurrency}
+              onClear={() => setPick(null)}
+            />
           )}
           <div
             aria-live="polite"

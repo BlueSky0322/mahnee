@@ -284,9 +284,12 @@ describe('Overview', () => {
 
       const legend = ['more', 'less', 'bill or pay due'];
       for (const words of legend) expect(within(days).getByText(words)).toBeTruthy();
+      // Until days are picked, it says how: a hold on a touch screen, a drag on a computer
       expect(
-        within(days).queryByText('Tap a day to see it, hold and drag to pick days') != null,
-      ).toBe(size === 'phone');
+        within(days).getByText(
+          size === 'desktop' ? 'Drag to pick days' : 'Hold and drag to pick days',
+        ),
+      ).toBeTruthy();
 
       await userEvent.setup().click(today);
       await screen.findByRole('heading', { level: 1, name: 'Activity' });
@@ -491,6 +494,52 @@ describe('where it went', () => {
   );
 
   test.each(SIZES)(
+    'the charts come first, then the figures and budgets under them (%s)',
+    async (size) => {
+      tenthJustAfterMidnight();
+      renderApp(aMonthUnderWay(), '/?overview', { size });
+      const went = await screen.findByRole('region', { name: 'Where it went' });
+      const days = await screen.findByRole('region', { name: 'Day by day' });
+      const end = await screen.findByText('Expected at month end');
+      const budgets = await screen.findByRole('heading', { name: 'Budgets' });
+      const before = (a: Node, b: Node) =>
+        Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(went, days)).toBe(true);
+      expect(before(days, end)).toBe(true);
+      expect(before(end, budgets)).toBe(true);
+    },
+  );
+
+  test('the largest five are listed, the rest a tap away, and one picked is always shown', async () => {
+    tenthJustAfterMidnight();
+    const server = aMonthUnderWay();
+    // Seven categories spent in: Food 24.00, Other 12.00, Transport 3.00 and four more
+    const more = ['Groceries', 'Bills', 'Shopping', 'Health'];
+    more.forEach((name, i) => entry(server, '2026-11-02', 2_000 - i * 400, id(name)));
+    renderApp(server, '/?overview', { size: 'phone' });
+    const went = await screen.findByRole('region', { name: 'Where it went' });
+    const names = () =>
+      within(within(went).getByRole('list', { name: 'Categories, largest first' }))
+        .getAllByRole('button')
+        .map((b) => b.querySelector('[class*="name"]')?.firstChild?.textContent);
+    await waitFor(() => expect(names()).toHaveLength(5));
+    expect(names()).toEqual(['Food', 'Groceries', 'Bills', 'Other', 'Shopping']);
+    await userEvent
+      .setup()
+      .click(within(went).getByRole('button', { name: 'Show all 7 categories' }));
+    expect(names()).toEqual([
+      'Food',
+      'Groceries',
+      'Bills',
+      'Other',
+      'Shopping',
+      'Health',
+      'Transport',
+    ]);
+    expect(within(went).queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
+  test.each(SIZES)(
     'a tap picks a category: it says what it came to, and opens its 12 months on Plan (%s)',
     async (size) => {
       tenthJustAfterMidnight();
@@ -617,6 +666,10 @@ describe('picking days on the calendar', () => {
     await waitFor(() => expect(text(days)).toContain('Median daily spend RM 1.50'));
     return days;
   }
+  const barNames = (range: HTMLElement) =>
+    within(range)
+      .getAllByRole('button', { name: /^\w{3}, Nov \d+,/ })
+      .map((b) => b.getAttribute('aria-label') ?? '');
   const picked = (days: HTMLElement) =>
     within(days)
       .getAllByRole('gridcell', { selected: true })
@@ -624,18 +677,43 @@ describe('picking days on the calendar', () => {
 
   test('on a phone, hold a day and drag: the days picked say what they came to', async () => {
     const days = await calendar('phone');
+    expect(within(days).getByText('Hold and drag to pick days')).toBeTruthy();
     fireEvent.pointerDown(dayLink(days, 3), finger);
     await hold();
+    // The hold itself picks the day it's on, before any drag
+    expect(picked(days)).toEqual([3]);
     fireEvent.pointerMove(dayLink(days, 4), { ...finger, clientX: 90 });
     fireEvent.pointerMove(dayLink(days, 5), { ...finger, clientX: 140 });
     fireEvent.pointerUp(dayLink(days, 5), { ...finger, clientX: 140 });
     expect(picked(days)).toEqual([3, 4, 5]);
+    // The first and last are the band's filled ends, and the hint gives way to the figures
+    expect(
+      [...days.querySelectorAll('[role="gridcell"][data-edge]')].map((c) =>
+        Number(c.textContent?.match(/^\d+/)?.[0]),
+      ),
+    ).toEqual([3, 5]);
+    expect(within(days).queryByText('Hold and drag to pick days')).toBeNull();
     // 3.00 + 0 + 5.00 over three days: 2.67 a day, rounded half up; the 3rd and 5th went
     // over the median of 1.50; the 5th was the biggest
     const range = within(days).getByRole('region', { name: 'Days picked' });
-    expect(text(range)).toBe(
-      'Nov 3 – Nov 5, 3 days Clear Spent RM 8.00 A day RM 2.67 Biggest RM 5.00, Nov 5 ' +
-        '2 days over the median See these entries',
+    expect(within(range).getByText('Nov 3 – 5 · 3 days')).toBeTruthy();
+    expect(text(range)).toContain('RM 8.00 spent · RM 2.67 a day');
+    // A bar a day, named for what it came to against the median, the biggest marked
+    expect(barNames(range)).toEqual([
+      'Tue, Nov 3, RM 3.00, over the median',
+      'Wed, Nov 4, nothing spent',
+      'Thu, Nov 5, RM 5.00, over the median',
+    ]);
+    expect(
+      within(range).getByRole('img', {
+        name:
+          'Nov 3 – Nov 5, 3 days, spent RM 8.00, RM 2.67 a day, 2 days over the median, ' +
+          'biggest Nov 5, RM 5.00.',
+      }),
+    ).toBeTruthy();
+    expect(text(range)).toContain('median RM 1.50');
+    expect([...range.querySelectorAll('svg text')].some((t) => t.textContent === 'RM 5.00')).toBe(
+      true,
     );
     expect(
       within(range).getByRole('link', { name: 'See these entries' }).getAttribute('href'),
@@ -687,10 +765,10 @@ describe('picking days on the calendar', () => {
     expect(picked(days)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     const range = within(days).getByRole('region', { name: 'Days picked' });
     // 39.00 over ten days is 3.90 a day; the 1st, 3rd, 5th, 9th and 10th went over 1.50
-    expect(text(range)).toBe(
-      'Nov 1 – Nov 10, 10 days Clear Spent RM 39.00 A day RM 3.90 Biggest RM 12.00, Nov 9 ' +
-        '5 days over the median See these entries',
-    );
+    expect(within(range).getByText('Nov 1 – 10 · 10 days')).toBeTruthy();
+    expect(text(range)).toContain('RM 39.00 spent · RM 3.90 a day');
+    expect(barNames(range).filter((n) => n.endsWith('over the median'))).toHaveLength(5);
+    expect(barNames(range)).toHaveLength(10);
     // Esc lets them go
     await userEvent.setup().keyboard('{Escape}');
     expect(within(days).queryByRole('region', { name: 'Days picked' })).toBeNull();
@@ -702,12 +780,39 @@ describe('picking days on the calendar', () => {
     fireEvent.click(dayLink(days, 7), { shiftKey: true });
     expect(window.location.search).toBe('?overview');
     expect(picked(days)).toEqual([7, 8, 9]);
-    expect(text(within(days).getByRole('region', { name: 'Days picked' }))).toContain(
-      'Nov 7 – Nov 9, 3 days Clear Spent RM 12.00 A day RM 4.00 Biggest RM 12.00, Nov 9 ' +
-        '1 day over the median',
-    );
+    const range = within(days).getByRole('region', { name: 'Days picked' });
+    expect(within(range).getByText('Nov 7 – 9 · 3 days')).toBeTruthy();
+    expect(text(range)).toContain('RM 12.00 spent · RM 4.00 a day');
     await userEvent.setup().click(within(days).getByRole('button', { name: 'Clear' }));
     expect(within(days).queryAllByRole('gridcell', { selected: true })).toEqual([]);
+  });
+
+  test('a tap on a bar says its day; a second tap opens it on Activity, and Back returns', async () => {
+    const days = await calendar('phone');
+    fireEvent.pointerDown(dayLink(days, 3), finger);
+    await hold();
+    fireEvent.pointerMove(dayLink(days, 5), { ...finger, clientX: 140 });
+    fireEvent.pointerUp(dayLink(days, 5), { ...finger, clientX: 140 });
+    await hold();
+    const range = within(days).getByRole('region', { name: 'Days picked' });
+    const user = userEvent.setup();
+    const fifth = within(range).getByRole('button', {
+      name: 'Thu, Nov 5, RM 5.00, over the median',
+    });
+    await user.click(fifth);
+    expect(fifth.getAttribute('aria-pressed')).toBe('true');
+    expect(within(range).getByText('Thu, Nov 5, RM 5.00, over the median')).toBeTruthy();
+    expect(within(range).getByRole('link', { name: 'See day' }).getAttribute('href')).toBe(
+      '?activity&day=2026-11-05',
+    );
+    expect(window.location.search).toBe('?overview');
+    await user.click(fifth);
+    await waitFor(() => expect(window.location.search).toBe('?activity&day=2026-11-05'));
+    window.history.back();
+    await waitFor(() => expect(window.location.search).toBe('?overview'));
+    const again = await screen.findByRole('region', { name: 'Day by day' });
+    expect(await within(again).findByRole('region', { name: 'Days picked' })).toBeTruthy();
+    expect(picked(again)).toEqual([3, 4, 5]);
   });
 
   test('See these entries opens them on Activity, and Back finds them still picked', async () => {

@@ -229,3 +229,17 @@
   font-size: 14px;
   font-weight: 500;
 }
+
+/* The rest of the categories, under the largest few */
+.showAll {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -864,6 +864,24 @@ section > .cardTitle {
   font-size: 14px;
 }
 
+/* Before the first account, a computer's way back to the first run, over the sections */
+.navBack {
+  align-self: flex-start;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.navBack:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
 .navSignOut {
   flex: none;
   height: 36px;

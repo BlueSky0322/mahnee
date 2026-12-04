@@ -8,9 +8,10 @@ import { formatMoney } from '../../utils/money';
 import classes from './Home.module.css';
 import { DRAG_PX, HOLD_MS, HOLD_SLOP_PX } from '../activity/select-gestures';
 import type { DayRange } from './day-range';
-import { aboveText, inRange, rangeHeading, rangeOf, rangeSaid, rangeStats } from './day-range';
-import { dayLabel, leadingBlanks, shortDate, weekdays } from './home-text';
+import { inRange, rangeOf, rangeSaid, rangeStats } from './day-range';
+import { dayLabel, leadingBlanks, weekdays } from './home-text';
 import PageLink from './PageLink';
+import RangeCard from './RangeCard';
 
 /** How long after a pick ends the click it brings is let go, opening nothing */
 const AFTER_PICK_MS = 600;
@@ -362,48 +363,15 @@ export default function DayByDay({
             </p>
           )}
           {range != null && stats != null && (
-            <section
-              aria-label="Days picked"
-              className={classes.picked}
-            >
-              <div className={classes.pickedHead}>
-                <span className={classes.pickedTitle}>{rangeHeading(range, stats.days)}</span>
-                <button
-                  type="button"
-                  className={classes.pickedClear}
-                  onClick={() => setPick(null)}
-                >
-                  Clear
-                </button>
-              </div>
-              <dl className={classes.pickedFigures}>
-                <div>
-                  <dt>Spent</dt>
-                  <dd className={classes.num}>{formatMoney(stats.totalCents, homeCurrency)}</dd>
-                </div>
-                <div>
-                  <dt>A day</dt>
-                  <dd className={classes.num}>{formatMoney(stats.averageCents, homeCurrency)}</dd>
-                </div>
-                <div>
-                  <dt>Biggest</dt>
-                  <dd className={classes.num}>
-                    {stats.biggest == null
-                      ? 'None'
-                      : `${formatMoney(stats.biggest.cents, homeCurrency)}, ${shortDate(stats.biggest.date)}`}
-                  </dd>
-                </div>
-              </dl>
-              <div className={classes.pickedFoot}>
-                <span className={classes.soft}>{aboveText(stats.aboveMedian)}</span>
-                <PageLink
-                  href={`?activity&from=${range.from}&to=${range.to}`}
-                  className={classes.pickedLink}
-                >
-                  See these entries
-                </PageLink>
-              </div>
-            </section>
+            <RangeCard
+              key={`${range.from}:${range.to}`}
+              range={range}
+              stats={stats}
+              days={days.filter((d) => inRange(range, d.date))}
+              medianCents={middleCents}
+              currency={homeCurrency}
+              onClear={() => setPick(null)}
+            />
           )}
           <div
             aria-live="polite"

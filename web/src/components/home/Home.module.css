@@ -737,13 +737,11 @@
   }
 }
 
-.pickedHead,
-.pickedFoot {
+.pickedHead {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px 12px;
+  gap: 8px;
 }
 
 .pickedTitle {
@@ -751,43 +749,145 @@
   font-weight: 600;
 }
 
+/* Clear: a quiet cross */
 .pickedClear {
-  min-height: 32px;
-  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px 0;
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--ink-3);
   cursor: pointer;
 }
 
-.pickedFigures {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
+.pickedClear:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
-.pickedFigures dt {
-  color: var(--ink-3);
+/* A bar a day: over the median in the calendar's warm "more", the rest in its "less" */
+.rangeChart {
+  position: relative;
+}
+
+.rangeSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.barOver {
+  fill: var(--due);
+}
+
+.barUnder {
+  fill: var(--pos);
+}
+
+.barOver[data-faded],
+.barUnder[data-faded] {
+  opacity: 0.35;
+}
+
+.median line {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.median text,
+.barLabel {
+  fill: var(--ink-3);
+  font-size: 10px;
+}
+
+/* The median's label reads over any bar under it, on a halo of the card's colour */
+.median text,
+.peak {
+  paint-order: stroke;
+  stroke: var(--sunk);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.peak {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Each day's column, over the drawing, so a bar is easy to hit */
+.barHits {
+  position: absolute;
+  inset: 0 0 14% 0;
+}
+
+.barHit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.barHit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The day pointed at, and a way into it; its line kept so nothing moves */
+.barCaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-height: 18px;
+  margin: 0;
+  color: var(--ink-2);
   font-size: 12px;
 }
 
-.pickedFigures dd {
-  margin: 2px 0 0;
-  font-size: 14px;
+.pickedFigures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.pickedFigures strong {
+  color: var(--ink);
+  font-size: 16px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+}
+
+.pickedFigures small {
+  font-size: 12px;
 }
 
 .pickedLink {
   color: var(--accent);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   text-decoration: none;
+}
+
+/* See these entries: a quiet line at the card's foot */
+.pickedFoot {
+  align-self: flex-start;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .srOnly {

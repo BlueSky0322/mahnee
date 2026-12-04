@@ -595,7 +595,8 @@ it, over a list of them, largest first, the largest five with the rest behind Sh
 with each one's share and how it went against its usual; a tap picks one, and "See 12
 months" opens it on Plan), and a day-by-day calendar against the median daily spend, where
 days can be picked together (held and dragged on a phone, dragged or Shift-clicked on a
-computer) as one band with filled ends, to see what they came to and open their entries on
+computer) as one band with filled ends, to see what they came to as a bar a day against the
+median (a bar tapped says its day and, tapped again, opens it), and open their entries on
 Activity. Under them, where the month will land and what was spent and what came in (each
 opening its 12 months), then the budgets. An earlier month shows what it left instead of
 where it will land. Every size shows all of it; what's due and Tidy up are on Activity. With
@@ -616,6 +617,9 @@ finds them, and nowhere else.
   (Where it went, a hand-drawn SVG ring in the categories' own colours, income's from
   `sliceColour`) with [breakdown-chart.ts](../web/src/components/home/breakdown-chart.ts)
   (the ring, one-decimal shares in whole numbers, callouts laid out so none overlap),
+  [RangeCard.tsx](../web/src/components/home/RangeCard.tsx) with
+  [range-chart.ts](../web/src/components/home/range-chart.ts) (the days picked, a bar a day
+  from whole cents, labels that never crowd up to 31 days),
   [DayByDay.tsx](../web/src/components/home/DayByDay.tsx) with
   [day-range.ts](../web/src/components/home/day-range.ts) (what the days picked came to,
   in whole cents),

@@ -1,7 +1,7 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import type { Ledger } from '../../shared/api';
-import { DEFAULT_CATEGORIES } from '../../shared/categories';
+import { DEFAULT_CATEGORIES, OTHER_EXPENSE_ID } from '../../shared/categories';
 import { ORGANISATION_SCOPE, TRANSACTION_SCOPE } from '../mcp/scopes';
 import type { LocalWorker } from './local-worker';
 import { read } from './mcp-oauth';
@@ -360,6 +360,66 @@ export function ledgerToolCases(
         await call('update_category', { ...edit, name: 'Another name', parentId: null }),
       ).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/request ID/i) }] });
       expect(await row()).toMatchObject({ name: 'Cafés', archived: true });
+    });
+    it('deletes a category only when confirmed, moving its entries to Other, and refuses Other', async () => {
+      const email = 'category-delete@example.test';
+      const call = await manage(email);
+      const categoryId = id(11);
+      await seed(email, [
+        {
+          op: 'addCategory',
+          category: { id: categoryId, name: 'Snacks', kind: 'expense', parentId: null },
+        },
+        {
+          op: 'addAccount',
+          account: { id: id(12), name: 'Wallet', kind: 'cash', openingCents: 0 },
+        },
+        {
+          op: 'addTransaction',
+          transaction: {
+            id: id(13),
+            kind: 'expense',
+            accountId: id(12),
+            toAccountId: null,
+            amountCents: 450,
+            categoryId,
+            payee: null,
+            note: null,
+            date: '2026-11-02',
+          },
+        },
+      ]);
+      const ledger = async () => (await worker.call<Ledger>(email, 'GET', '/api/accounts')).data;
+      const entry = async () =>
+        (
+          await worker.call<{ transactions: { id: string; categoryId: string | null }[] }>(
+            email,
+            'GET',
+            `/api/transactions?account=${id(12)}`,
+          )
+        ).data.transactions.find((t) => t.id === id(13));
+
+      // Unconfirmed, nothing is asked of the ledger
+      expect((await call('delete_category', { requestId: id(14), id: categoryId })).isError).toBe(
+        true,
+      );
+      expect((await ledger()).categories.some((c) => c.id === categoryId)).toBe(true);
+
+      const confirmed = { requestId: id(15), id: categoryId, confirmMoveToOther: true };
+      expect((await call('delete_category', confirmed)).structuredContent).toEqual({ categoryId });
+      expect((await ledger()).categories.some((c) => c.id === categoryId)).toBe(false);
+      expect((await entry())?.categoryId).toBe(OTHER_EXPENSE_ID);
+      expect((await ledger()).accounts[0].balanceCents).toBe(-450);
+
+      // Other is where deleted categories go, so it stays
+      expect(
+        await call('delete_category', {
+          requestId: id(16),
+          id: OTHER_EXPENSE_ID,
+          confirmMoveToOther: true,
+        }),
+      ).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/stays/) }] });
+      expect((await ledger()).categories.some((c) => c.id === OTHER_EXPENSE_ID)).toBe(true);
     });
   });
 

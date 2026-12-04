@@ -192,4 +192,34 @@ export function registerOrganisationTools(server: McpServer, env: McpEnv, email:
       return result ?? writeResult({ categoryId: id });
     },
   );
+
+  server.registerTool(
+    'delete_category',
+    {
+      title: 'Delete a category',
+      description:
+        'Permanently delete a category. Its transactions and scheduled items move to Other (Other income for income) and its budget is removed; this cannot be undone. Other, a kind’s last category and a category with subcategories cannot be deleted. Only delete when the person explicitly asks; otherwise offer update_category with archived set to true, which keeps everything.',
+      inputSchema: z.strictObject({
+        ...writeIdentity,
+        id: ledgerId,
+        confirmMoveToOther: z
+          .literal(true)
+          .describe(
+            'Set true only after the person agreed that its entries move to Other and its budget is removed.',
+          ),
+      }),
+      outputSchema: categoryId,
+      annotations: { ...edit, idempotentHint: false },
+    },
+    async (input) => {
+      const { id } = input;
+      const result = await writeLedger(env, email, {
+        ...input,
+        input,
+        source: 'delete_category',
+        changes: [{ op: 'deleteCategory', id }],
+      });
+      return result ?? writeResult({ categoryId: id });
+    },
+  );
 }

@@ -406,7 +406,8 @@ it('grants the tools chosen on the consent form and describes the resulting conn
   expect(expenses.tools).toEqual(['record_expense']);
   const manager = await select('manage-consent@example.test', ['Manage ledger']);
   expect(manager.token.scope?.split(' ').sort()).toEqual(manageScopes);
-  expect(manager.tools).toHaveLength(11);
+  expect(manager.tools).toHaveLength(12);
+  expect(manager.tools).toContain('delete_category');
   for (const name of ['list_accounts', 'list_budgets', 'record_expense', 'import_transactions']) {
     expect((await rpc(manager.token.access_token, { name })).status).toBe(403);
   }

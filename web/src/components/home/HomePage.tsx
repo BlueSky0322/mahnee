@@ -204,16 +204,9 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
     </div>
   );
 
+  // The charts first (where it went, and the days), then the figures and budgets under them
   return (
     <>
-      <Answers
-        month={month}
-        figures={figures}
-        summary={answered ? summary : null}
-        ledger={answered ? ledger : null}
-        lines={lines}
-        isDesktop={isDesktop}
-      />
       {failedMonth}
       {isDesktop ? (
         <div
@@ -229,6 +222,14 @@ function Glance({ month, isDesktop }: { month: string; isDesktop: boolean }) {
           {days}
         </>
       )}
+      <Answers
+        month={month}
+        figures={figures}
+        summary={answered ? summary : null}
+        ledger={answered ? ledger : null}
+        lines={lines}
+        isDesktop={isDesktop}
+      />
       {budgets}
     </>
   );

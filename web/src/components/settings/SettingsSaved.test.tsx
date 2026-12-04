@@ -186,7 +186,7 @@ describe.each(SIZES)('saving settings (%s)', (size) => {
     await user.click(page.getByRole('radio', { name: 'Graphite' }));
     // No account yet: Me's own Back goes to the first run (a phone's from Me's index)
     if (size === 'phone') await user.click(screen.getByRole('button', { name: 'Me' }));
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    await user.click(await screen.findByRole('button', { name: /^Back( to the start)?$/ }));
     await waitFor(() => expect(server.me.settings.accent).toBe('graphite'));
     expect(saves()).toEqual([{ settings: { accent: 'graphite' } }]);
     vi.useRealTimers();
@@ -542,7 +542,7 @@ test('a save still on its way when the app closes never shows on the app opened 
   const user = userEvent.setup();
   await user.click(page.getByRole('radio', { name: 'Rust' }));
   // No account yet: Me's own Back goes to the first run
-  await user.click(screen.getByRole('button', { name: 'Back' }));
+  await user.click(screen.getByRole('button', { name: /^Back( to the start)?$/ }));
   await waitFor(() => expect(saves()).toEqual([{ settings: { accent: 'rust' } }]));
   // The app closes with the save unanswered, and its answer comes once it has closed
   cleanup();

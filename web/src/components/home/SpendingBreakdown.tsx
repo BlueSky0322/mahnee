@@ -74,6 +74,9 @@ function slicesOf(
 }
 
 /** Whether a click landed on something that picks or keeps a pick */
+/** How many categories the list shows before Show all */
+const LISTED = 5;
+
 const keeps = (e: MouseEvent) =>
   e.target instanceof Element && e.target.closest('[data-keep]') != null;
 
@@ -96,6 +99,7 @@ export default function SpendingBreakdown({
   const ids = { title: useId(), panel: useId(), caption: useId() };
   const [kind, setKind] = useState<Kind>('expense');
   const [picked, setPicked] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const trendFits = trend != null && trend.month === month ? trend : null;
   const spent = slicesOf(summary.spentByCategory, categories, 'expense', trendFits, currency);
   const received = slicesOf(summary.incomeByCategory, categories, 'income', trendFits, currency);
@@ -103,11 +107,18 @@ export default function SpendingBreakdown({
   const chosen = slices.find((s) => s.id === picked) ?? null;
   const monthQuery = isCurrent ? '' : `&month=${month}`;
   const placed = placeCallouts(callouts(slices, total));
+  // The largest few, so the calendar stays near; the rest a tap away, and one picked in the
+  // ring is always listed
+  const pickedAt = slices.findIndex((s) => s.id === picked);
+  const listed =
+    all || slices.length <= LISTED ? slices : slices.slice(0, Math.max(LISTED, pickedAt + 1));
+  const more = slices.length - listed.length;
 
   const pick = (id: string) => setPicked((now) => (now === id ? null : id));
   const show = (next: Kind) => {
     setKind(next);
     setPicked(null);
+    setAll(false);
   };
   // Up and Down move along the list, picking as they go
   const onListKey = (e: KeyboardEvent<HTMLOListElement>) => {
@@ -302,7 +313,7 @@ export default function SpendingBreakdown({
               aria-label="Categories, largest first"
               onKeyDown={onListKey}
             >
-              {slices.map((s) => (
+              {listed.map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
@@ -327,6 +338,16 @@ export default function SpendingBreakdown({
                 </li>
               ))}
             </ol>
+            {more > 0 && (
+              <button
+                type="button"
+                data-keep
+                className={classes.showAll}
+                onClick={() => setAll(true)}
+              >
+                Show all {slices.length} categories
+              </button>
+            )}
           </>
         )}
       </div>

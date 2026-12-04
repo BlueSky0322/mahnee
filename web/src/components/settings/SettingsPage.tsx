@@ -130,10 +130,19 @@ export default function Settings({
  * Before the first account there are no places to move to, so Me offers its own way back to
  * the first run, which opened it
  */
-function FirstRunBack() {
+function FirstRunBack({ desktop = false }: { desktop?: boolean }) {
   const { accounts } = useAccounts();
   if (accounts?.length !== 0) return null;
-  return (
+  // A computer's is the first line of the sections' list, as the places' sidebar would be
+  return desktop ? (
+    <button
+      type="button"
+      className={classes.navBack}
+      onClick={() => goUp('')}
+    >
+      Back to the start
+    </button>
+  ) : (
     <header className={classes.header}>
       <BackButton onClick={() => goUp('')}>Back</BackButton>
     </header>
@@ -420,6 +429,7 @@ function DesktopSettings({
           className={classes.nav}
           aria-label="Settings"
         >
+          <FirstRunBack desktop />
           <SettingsSearch
             ref={search}
             words={words}
@@ -456,7 +466,6 @@ function DesktopSettings({
         </nav>
       </aside>
       <div className={classes.pane}>
-        <FirstRunBack />
         <div
           className={classes.paneBody}
           data-section={section}

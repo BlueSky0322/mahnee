@@ -284,9 +284,12 @@ describe('Overview', () => {
 
       const legend = ['more', 'less', 'bill or pay due'];
       for (const words of legend) expect(within(days).getByText(words)).toBeTruthy();
+      // Until days are picked, it says how: a hold on a touch screen, a drag on a computer
       expect(
-        within(days).queryByText('Tap a day to see it, hold and drag to pick days') != null,
-      ).toBe(size === 'phone');
+        within(days).getByText(
+          size === 'desktop' ? 'Drag to pick days' : 'Hold and drag to pick days',
+        ),
+      ).toBeTruthy();
 
       await userEvent.setup().click(today);
       await screen.findByRole('heading', { level: 1, name: 'Activity' });
@@ -491,6 +494,52 @@ describe('where it went', () => {
   );
 
   test.each(SIZES)(
+    'the charts come first, then the figures and budgets under them (%s)',
+    async (size) => {
+      tenthJustAfterMidnight();
+      renderApp(aMonthUnderWay(), '/?overview', { size });
+      const went = await screen.findByRole('region', { name: 'Where it went' });
+      const days = await screen.findByRole('region', { name: 'Day by day' });
+      const end = await screen.findByText('Expected at month end');
+      const budgets = await screen.findByRole('heading', { name: 'Budgets' });
+      const before = (a: Node, b: Node) =>
+        Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(went, days)).toBe(true);
+      expect(before(days, end)).toBe(true);
+      expect(before(end, budgets)).toBe(true);
+    },
+  );
+
+  test('the largest five are listed, the rest a tap away, and one picked is always shown', async () => {
+    tenthJustAfterMidnight();
+    const server = aMonthUnderWay();
+    // Seven categories spent in: Food 24.00, Other 12.00, Transport 3.00 and four more
+    const more = ['Groceries', 'Bills', 'Shopping', 'Health'];
+    more.forEach((name, i) => entry(server, '2026-11-02', 2_000 - i * 400, id(name)));
+    renderApp(server, '/?overview', { size: 'phone' });
+    const went = await screen.findByRole('region', { name: 'Where it went' });
+    const names = () =>
+      within(within(went).getByRole('list', { name: 'Categories, largest first' }))
+        .getAllByRole('button')
+        .map((b) => b.querySelector('[class*="name"]')?.firstChild?.textContent);
+    await waitFor(() => expect(names()).toHaveLength(5));
+    expect(names()).toEqual(['Food', 'Groceries', 'Bills', 'Other', 'Shopping']);
+    await userEvent
+      .setup()
+      .click(within(went).getByRole('button', { name: 'Show all 7 categories' }));
+    expect(names()).toEqual([
+      'Food',
+      'Groceries',
+      'Bills',
+      'Other',
+      'Shopping',
+      'Health',
+      'Transport',
+    ]);
+    expect(within(went).queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
+  test.each(SIZES)(
     'a tap picks a category: it says what it came to, and opens its 12 months on Plan (%s)',
     async (size) => {
       tenthJustAfterMidnight();
@@ -624,12 +673,22 @@ describe('picking days on the calendar', () => {
 
   test('on a phone, hold a day and drag: the days picked say what they came to', async () => {
     const days = await calendar('phone');
+    expect(within(days).getByText('Hold and drag to pick days')).toBeTruthy();
     fireEvent.pointerDown(dayLink(days, 3), finger);
     await hold();
+    // The hold itself picks the day it's on, before any drag
+    expect(picked(days)).toEqual([3]);
     fireEvent.pointerMove(dayLink(days, 4), { ...finger, clientX: 90 });
     fireEvent.pointerMove(dayLink(days, 5), { ...finger, clientX: 140 });
     fireEvent.pointerUp(dayLink(days, 5), { ...finger, clientX: 140 });
     expect(picked(days)).toEqual([3, 4, 5]);
+    // The first and last are the band's filled ends, and the hint gives way to the figures
+    expect(
+      [...days.querySelectorAll('[role="gridcell"][data-edge]')].map((c) =>
+        Number(c.textContent?.match(/^\d+/)?.[0]),
+      ),
+    ).toEqual([3, 5]);
+    expect(within(days).queryByText('Hold and drag to pick days')).toBeNull();
     // 3.00 + 0 + 5.00 over three days: 2.67 a day, rounded half up; the 3rd and 5th went
     // over the median of 1.50; the 5th was the biggest
     const range = within(days).getByRole('region', { name: 'Days picked' });

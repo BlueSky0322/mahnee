@@ -99,7 +99,7 @@ export default function DayByDay({
   /** What's still to come, by day (this month only) */
   due: ReadonlyMap<string, DueOnDay>;
   weekStart: WeekStart;
-  /** Says "Tap a day to see it" (phones) */
+  /** A touch screen: says to hold and drag to pick days (a computer, to drag) */
   tapHint: boolean;
 }) {
   const homeCurrency = useCurrency();
@@ -310,6 +310,11 @@ export default function DayByDay({
                       role="gridcell"
                       aria-selected={range == null ? undefined : picked}
                       data-band={band}
+                      data-edge={
+                        picked && (day.date === range?.from || day.date === range?.to)
+                          ? ''
+                          : undefined
+                      }
                       className={classes.cell}
                     >
                       <PageLink
@@ -350,10 +355,12 @@ export default function DayByDay({
               <span className={`${classes.dot} ${classes.dotKey}`} />
               bill or pay due
             </span>
-            {tapHint && range == null && (
-              <span className={classes.hint}>Tap a day to see it, hold and drag to pick days</span>
-            )}
           </div>
+          {range == null && (
+            <p className={classes.pickHint}>
+              {tapHint ? 'Hold and drag to pick days' : 'Drag to pick days'}
+            </p>
+          )}
           {range != null && stats != null && (
             <section
               aria-label="Days picked"

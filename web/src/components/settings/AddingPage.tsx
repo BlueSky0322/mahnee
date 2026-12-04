@@ -15,7 +15,7 @@ import classes from './Settings.module.css';
 const LAST_USED = 'Last used';
 
 // Adding entries (R-Set-Adding, R-Desk-Set-Adding): what the keypad asks for first, the
-// account Add starts on (until another is picked), payees suggested as you type, and a time
+// account Add starts on (until another is picked; offered only with two or more running), payees suggested as you type, and a time
 // asked for on each entry. Each is saved to the account at once, and put back, with a
 // message, if it can't be.
 export default function AddingPage() {
@@ -30,6 +30,9 @@ export default function AddingPage() {
   // One archived (or gone) since it was chosen reads as the last one used, as Add takes it
   const chosen = running.find((a) => a.id === settings?.defaultAccountId) ?? null;
   const accountName = chosen?.name ?? LAST_USED;
+  // With one running account or none, Add always starts on it: there is nothing to choose.
+  // Shown until the accounts are known, so the rows don't move as they load.
+  const canChoose = accounts == null || running.length > 1;
 
   return (
     <div className={classes.page}>
@@ -57,40 +60,42 @@ export default function AddingPage() {
               onChange={(startWith) => rememberSettings({ startWith })}
             />
           </SettingRow>
-          <SettingRow
-            settingKey="account"
-            name="Account to use"
-            line="Until you pick another"
-            isNew
-            found={found}
-            beside
-          >
-            {isDesktop ? (
-              <Button
-                variant="default"
-                size="xs"
-                aria-label={`Account to use: ${accountName}`}
-                aria-haspopup="dialog"
-                rightSection={<DownIcon size={14} />}
-                onClick={() => setPicking(true)}
-              >
-                {accountName}
-              </Button>
-            ) : (
-              <button
-                type="button"
-                className={classes.pick}
-                onClick={() => setPicking(true)}
-              >
-                <span className="sr-only">Account to use </span>
-                {accountName}
-                <ForwardIcon
-                  size={16}
-                  aria-hidden
-                />
-              </button>
-            )}
-          </SettingRow>
+          {canChoose && (
+            <SettingRow
+              settingKey="account"
+              name="Account to use"
+              line="Until you pick another"
+              isNew
+              found={found}
+              beside
+            >
+              {isDesktop ? (
+                <Button
+                  variant="default"
+                  size="xs"
+                  aria-label={`Account to use: ${accountName}`}
+                  aria-haspopup="dialog"
+                  rightSection={<DownIcon size={14} />}
+                  onClick={() => setPicking(true)}
+                >
+                  {accountName}
+                </Button>
+              ) : (
+                <button
+                  type="button"
+                  className={classes.pick}
+                  onClick={() => setPicking(true)}
+                >
+                  <span className="sr-only">Account to use </span>
+                  {accountName}
+                  <ForwardIcon
+                    size={16}
+                    aria-hidden
+                  />
+                </button>
+              )}
+            </SettingRow>
+          )}
           <SettingRow
             settingKey="suggest"
             name="Suggest as you type"
@@ -122,7 +127,7 @@ export default function AddingPage() {
         </section>
       )}
       <ResponsiveDialog
-        opened={picking}
+        opened={picking && canChoose}
         onClose={() => setPicking(false)}
         title="Account to use"
       >

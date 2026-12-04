@@ -536,9 +536,16 @@ describe('Me on computers', () => {
     expect(await pageTitle('My account')).toBeTruthy();
     // No places yet, so Me has its own way back
     expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: /^Back( to the start)?$/ }));
     expect(await screen.findByText('Where do you keep your money?')).toBeTruthy();
   });
+});
+
+test('on a computer before there is an account, the way back is a line in the sections, not a pill', async () => {
+  renderApp(fakeServer(), '/?settings=adding', { size: 'desktop' });
+  const nav = within(await screen.findByRole('navigation', { name: 'Settings' }));
+  expect(await nav.findByRole('button', { name: 'Back to the start' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
 });
 
 describe('searching settings', () => {

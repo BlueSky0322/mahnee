@@ -227,6 +227,15 @@ describe.each(SIZES)('Adding entries (%s)', (size) => {
     await waitFor(() => expect(server.me.settings.defaultAccountId).toBeNull());
   });
 
+  test('with one running account there is nothing to choose, so the row is not there', async () => {
+    const server = withAccounts();
+    server.accounts = server.accounts.filter((a) => a.id !== BANK);
+    const page = await openAdding(server, size);
+    expect(page.getByRole('switch', { name: 'Suggest as you type' })).toBeTruthy();
+    await waitFor(() => expect(page.queryByRole('button', { name: /^Account to use/ })).toBeNull());
+    expect(page.queryByText('Until you pick another')).toBeNull();
+  });
+
   test('an account chosen and archived since reads as Last used', async () => {
     const server = withAccounts();
     server.me.settings.defaultAccountId = OLD;

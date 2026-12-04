@@ -14,6 +14,10 @@ For agents:
 
 ## 2026-12-04
 
+- Changed: Overview shows the ring and the day-by-day calendar first, the month's figures and budgets under them; the ring lists its five largest categories with the rest behind Show all [#111]
+- Changed: days picked on the calendar read as one band with filled ends, with a line saying how to pick them [#111]
+- Changed: Account to use is offered only with two or more running accounts [#111]
+- Fixed: on a computer before the first account, Me's way back is a line in its sections, not a floating Back [#111]
 - Added: an entry can be added or moved to any day up to a year ahead, not only up to today [#110]
 - Added: Duplicate, in an entry's editor and for what's ticked on Activity, copies entries to today or their own day, with Undo [#110]
 - Changed: on a phone, an entry's Delete, Duplicate and Save stay at the foot of its sheet, and keyboard keys are no longer shown on phones and touch screens [#110]
@@ -294,3 +298,4 @@ For agents:
 [#108]: https://github.com/BlueSky0322/mahnee/pull/108
 [#109]: https://github.com/BlueSky0322/mahnee/pull/109
 [#110]: https://github.com/BlueSky0322/mahnee/pull/110
+[#111]: https://github.com/BlueSky0322/mahnee/pull/111

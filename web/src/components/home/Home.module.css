@@ -58,43 +58,31 @@
 
 /* The header: month arrows and name, the freshness label, the initial; search on a computer */
 
+/* The page's title over the month it shows, as Activity's */
 .header {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* The title at the start, how fresh the figures are at the end, as Activity's actions */
+.titleRow {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
-}
-
-/* A computer's header is as tall as what's in it */
-.desktop .header {
-  min-height: 0;
-}
-
-.heading {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  /* A long freshness label ends in an ellipsis rather than pushing the initial over */
-  flex: 1 1 0;
   min-width: 0;
 }
 
-.monthNav {
-  margin-left: -12px;
-}
-
 .title {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
   margin: 0;
-  font-size: 20px;
+  padding: 0 4px;
+  font-size: 1.75rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.desktop .title {
-  font-size: 26px;
   letter-spacing: -0.03em;
 }
 
@@ -671,4 +659,113 @@
 .fast {
   color: var(--due);
   font-weight: 500;
+}
+
+/* Picking days: no text selection, no long-press menu, no tap flash */
+.pickable {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cell {
+  position: relative;
+  border-radius: 14px;
+}
+
+/* The days picked sit on one band of the accent's tint, carried across the gaps between
+   them and rounded where the pick or a week starts and stops */
+.cell[aria-selected='true'] {
+  background: var(--accent-tint);
+  border-radius: 0;
+  box-shadow: 4px 0 0 var(--accent-tint);
+}
+
+.cell[data-band~='start'] {
+  border-top-left-radius: 14px;
+  border-bottom-left-radius: 14px;
+}
+
+.cell[data-band~='end'] {
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 14px;
+  box-shadow: none;
+}
+
+.cell[aria-selected='true'] .day {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* What the days picked came to, under the calendar */
+.picked {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.pickedHead,
+.pickedFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.pickedTitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pickedClear {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pickedFigures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.pickedFigures dt {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.pickedFigures dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pickedLink {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

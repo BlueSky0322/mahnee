@@ -52,3 +52,16 @@ export function categoryColour(categories: readonly Placed[], id: string): strin
   if (top == null || isOther(top)) return GREY;
   return BY_ID.get(top.id) ?? fromId(top.id);
 }
+
+/**
+ * A slice's colour in a chart of one kind's categories: spending wears its category's own
+ * colour, and income, green everywhere else, takes one of the six from its top-level
+ * category's id, so its slices can be told apart and keep their colours month to month
+ */
+export function sliceColour(categories: readonly Placed[], id: string): string {
+  const category = categories.find((c) => c.id === id);
+  if (category?.kind !== 'income') return categoryColour(categories, id);
+  const top =
+    category.parentId == null ? category : categories.find((c) => c.id === category.parentId);
+  return fromId(top?.id ?? id);
+}

@@ -67,7 +67,7 @@ const back = () => act(() => window.history.back());
 /** Overview for October, opened from November's by its arrow, as a person gets there */
 async function overviewOnOctober() {
   renderApp(withSpending(), '/?overview&month=2026-10', { size: 'phone' });
-  await screen.findByRole('heading', { name: /^Oct/, level: 1 });
+  await screen.findByRole('heading', { name: /^Oct/, level: 2 });
 }
 
 describe('Back on a phone follows the path taken', () => {
@@ -83,7 +83,7 @@ describe('Back on a phone follows the path taken', () => {
 
     back();
     await waitFor(() => expect(window.location.search).toBe('?overview'));
-    expect(await screen.findByRole('heading', { name: /^Nov/, level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Nov/, level: 2 })).toBeTruthy();
     expect(await screen.findByRole('grid', { name: /each day against the median/ })).toBeTruthy();
   });
 
@@ -95,14 +95,15 @@ describe('Back on a phone follows the path taken', () => {
     await waitFor(() => expect(window.location.search).toMatch(/^\?plan/));
     back();
     await waitFor(() => expect(window.location.search).toBe('?overview&month=2026-10'));
-    expect(await screen.findByRole('heading', { name: /^Oct/, level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Oct/, level: 2 })).toBeTruthy();
   });
 
   test('a category in Where it went opens it on Plan; Back returns to Overview', async () => {
     renderApp(withSpending(), '/?overview', { size: 'phone' });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const list = await screen.findByRole('list', { name: 'Categories, largest first' });
-    await user.click(within(list).getByRole('link', { name: /^Food/ }));
+    await user.click(within(list).getByRole('button', { name: /% Food/ }));
+    await user.click(screen.getByRole('link', { name: 'See 12 months' }));
     await waitFor(() => expect(window.location.search).toBe(`?plan&category=${FOOD}`));
     back();
     await waitFor(() => expect(window.location.search).toBe('?overview'));

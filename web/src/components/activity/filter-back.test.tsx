@@ -79,7 +79,7 @@ type Size = 'phone' | 'tablet' | 'desktop';
 /** Overview first, then Activity at `activity` opened from it, a step of its own */
 async function fromOverview(size: Size, activity = '?activity') {
   renderApp(withTwo(), '/?overview', { size });
-  await screen.findByRole('heading', { name: /^November/, level: 1 });
+  await screen.findByRole('heading', { name: 'Overview', level: 1 });
   act(() => navigate(activity));
   await screen.findByRole('heading', { name: /^(Activity|\d+ selected)$/, level: 1 });
   await screen.findByRole('region', { name: 'Results' });
@@ -130,7 +130,7 @@ async function back() {
 async function backToOverview() {
   await back();
   await waitFor(() => expect(window.location.search).toBe('?overview'));
-  expect(await screen.findByRole('heading', { name: /^November/, level: 1 })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Overview', level: 1 })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Activity', level: 1 })).toBeNull();
 }
 

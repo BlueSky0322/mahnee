@@ -17,8 +17,8 @@ import {
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
 import { monthHeading } from '../../utils/date-input';
 import Freshness from '../common/Freshness';
+import MonthBar from '../common/MonthBar';
 import Skeleton, { Loading } from '../ui/Skeleton';
-import MonthNavigation from '../ui/MonthNavigation';
 import DayByDay, { type DueOnDay } from './DayByDay';
 import classes from './Home.module.css';
 import HomeBudgets from './HomeBudgets';
@@ -251,33 +251,31 @@ function dueByDay(ledger: Ledger, categories: Category[], today: string, end: st
   return due;
 }
 
-/** The month's name with arrows to step between months */
+/**
+ * The page's title, then the month it shows with arrows to the months either side and a
+ * picker for any other, as Activity's; a phone's or tablet's stay at the top as it scrolls.
+ * Each month is a visit of its own, as the arrows always made it, so Back returns to the
+ * one before.
+ */
 function Header({ month, isDesktop }: { month: string; isDesktop: boolean }) {
   const { current: thisOne } = useMonths();
   const current = thisOne.month;
-  const step = (to: string) => navigate(overviewAddress(to, current));
-  const arrows = (
-    <MonthNavigation
-      className={classes.monthNav}
-      month={month}
-      nextDisabled={month >= current}
-      onStep={step}
-      isDesktop={isDesktop}
-    >
-      <h1 className={classes.title}>{monthHeading(month, { short: !isDesktop })}</h1>
-    </MonthNavigation>
-  );
-  if (isDesktop) return <header className={classes.header}>{arrows}</header>;
-  // A phone's or tablet's month and its arrows stay at the top as the figures scroll
   return (
-    <header className={`${classes.header} sf-pinned`}>
-      <div className={classes.heading}>
-        {arrows}
-        <Freshness
-          month={month}
-          reserve
-        />
+    <header className={isDesktop ? classes.header : `${classes.header} sf-pinned`}>
+      <div className={classes.titleRow}>
+        <h1 className={classes.title}>Overview</h1>
+        {/* How fresh the figures are, at the title's end; a computer's is in the sidebar */}
+        {!isDesktop && (
+          <Freshness
+            month={month}
+            reserve
+          />
+        )}
       </div>
+      <MonthBar
+        month={month}
+        onGo={(to) => navigate(overviewAddress(to, current))}
+      />
     </header>
   );
 }

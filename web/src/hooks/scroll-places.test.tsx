@@ -67,7 +67,7 @@ describe('where a page opens', () => {
     async (size) => {
       renderApp(withWallet(), '/?overview', { size });
       letAppScroll();
-      await pageTitle(/November|October|December/);
+      await pageTitle('Overview');
       scrollPage(520);
 
       await goToPlace('Plan');
@@ -155,7 +155,7 @@ describe('where a page opens', () => {
   test('a page left while it was still drawing keeps where it was, not where it got to', async () => {
     renderApp(withWallet(), '/?overview', { size: 'phone' });
     letAppScroll();
-    await pageTitle(/November|October|December/);
+    await pageTitle('Overview');
     scrollPage(520);
     await goToPlace('Plan');
     await pageTitle('Plan');
@@ -174,7 +174,7 @@ describe('where a page opens', () => {
     renderApp(withWallet(), '/?overview', { size: 'phone' });
     letAppScroll();
     const user = userEvent.setup();
-    await pageTitle(/November|October|December/);
+    await pageTitle('Overview');
     scrollPage(300);
     // An earlier month is the same page, so it stays put, and then is moved on its own
     await user.click(screen.getByRole('button', { name: 'Previous month' }));

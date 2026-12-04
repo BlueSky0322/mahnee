@@ -63,6 +63,8 @@ export function describeChange(
         : `Move ${category(change.id)}`;
     case 'archiveCategory':
       return `${change.archived ? 'Archive' : 'Unarchive'} ${category(change.id)}`;
+    case 'deleteCategory':
+      return `Delete ${category(change.id)}`;
     case 'addTransaction':
     case 'logRecurring':
       return entryText(change.transaction, currency);

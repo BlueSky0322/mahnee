@@ -7,7 +7,13 @@ import type {
   Transaction,
   TransactionPage,
 } from '@shared/api';
-import { nextPosition, reorder, siblingsOf } from '@shared/categories';
+import {
+  OTHER_EXPENSE_ID,
+  OTHER_INCOME_ID,
+  nextPosition,
+  reorder,
+  siblingsOf,
+} from '@shared/categories';
 import { DEFAULT_CURRENCY, balanceEffect } from '@shared/ledger';
 import { toDateInput } from '../utils/date-input';
 import { nextAfter } from '@shared/recurring';
@@ -220,6 +226,7 @@ export function applyToPages(
   belongs: (t: Transaction) => boolean,
   lookup: Lookup = unknown,
 ): TransactionPage[] {
+  pages = movedToOther(pages, changes);
   const relevant = oneByOne(changes.filter(isTransactionChange));
   if (relevant.length === 0) return pages;
   // Where each page ends, when a next one carries on from it
@@ -248,6 +255,29 @@ export function applyToPages(
   }));
 }
 
+/** Each spending or income entry in a deleted category moved to its kind's Other */
+export function inOther<T extends Pick<Transaction, 'kind' | 'categoryId'>>(
+  t: T,
+  deleted: ReadonlySet<string>,
+): T {
+  if (t.categoryId == null || !deleted.has(t.categoryId)) return t;
+  return { ...t, categoryId: t.kind === 'income' ? OTHER_INCOME_ID : OTHER_EXPENSE_ID };
+}
+
+/** The categories `changes` delete */
+export const deletedBy = (changes: LedgerChange[]) =>
+  new Set(changes.flatMap((c) => (c.op === 'deleteCategory' ? [c.id] : [])));
+
+/** Pages with the entries of any category `changes` delete in its kind's Other */
+function movedToOther(pages: TransactionPage[], changes: LedgerChange[]): TransactionPage[] {
+  const deleted = deletedBy(changes);
+  if (deleted.size === 0) return pages;
+  return pages.map((page) => ({
+    ...page,
+    transactions: page.transactions.map((t) => inOther(t, deleted)),
+  }));
+}
+
 function applyOne(ledger: Ledger, change: LedgerChange): Ledger {
   switch (change.op) {
     case 'addAccount':
@@ -258,6 +288,23 @@ function applyOne(ledger: Ledger, change: LedgerChange): Ledger {
     case 'updateCategory':
     case 'archiveCategory':
       return { ...ledger, categories: applyToCategories(ledger.categories, change) };
+    case 'deleteCategory': {
+      // Gone, and its scheduled items in its kind's Other, as the server moves them
+      const found = ledger.categories.find((c) => c.id === change.id);
+      if (found == null) return ledger;
+      const other = found.kind === 'expense' ? OTHER_EXPENSE_ID : OTHER_INCOME_ID;
+      return {
+        ...ledger,
+        categories: ledger.categories.filter((c) => c.id !== change.id),
+        ...(ledger.recurring == null
+          ? {}
+          : {
+              recurring: ledger.recurring.map((r) =>
+                r.categoryId === change.id ? { ...r, categoryId: other } : r,
+              ),
+            }),
+      };
+    }
     case 'addRecurring':
     case 'updateRecurring':
     case 'archiveRecurring':

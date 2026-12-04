@@ -2,12 +2,14 @@ import { describe, expect, test } from 'vitest';
 import type {
   Account,
   Category,
+  Ledger,
   LedgerChange,
   MonthSummary,
   Transaction,
   OrdinaryTransaction,
   TransactionPage,
 } from '@shared/api';
+import { OTHER_EXPENSE_ID, OTHER_INCOME_ID } from '@shared/categories';
 import { isOnAccount } from '@shared/ledger';
 import { apply as applyToLedger, applyToPages } from './apply';
 import { applyToSummary } from './summary';
@@ -604,5 +606,85 @@ describe('changing many transactions at once', () => {
       spentByDay: [{ date: '2026-11-05', cents: 1_000 }],
       tidyUp: november.tidyUp,
     });
+  });
+});
+
+describe('deleting a category', () => {
+  const OTHER = OTHER_EXPENSE_ID;
+  const ledger = {
+    accounts: [account('a', { kind: 'cash', balanceCents: 10_000 })],
+    categories: [category('food'), category(OTHER, { name: 'Other', position: 1 })],
+    recurring: [
+      {
+        id: 'r1',
+        kind: 'expense' as const,
+        accountId: 'a',
+        toAccountId: null,
+        amountCents: 900,
+        categoryId: 'food',
+        payee: 'Mamak',
+        schedule: 'monthly' as const,
+        day: 5,
+        startDate: '2026-11-05',
+        nextDue: '2026-12-05',
+        archived: false,
+        amountVaries: false,
+      },
+    ],
+  } as Ledger;
+  const del: LedgerChange = { op: 'deleteCategory', id: 'food' };
+
+  test('takes it out and moves its scheduled items to Other, balances as they were', () => {
+    const after = applyToLedger(ledger, [del]);
+    expect(after.categories.map((c) => c.id)).toEqual([OTHER]);
+    expect(after.recurring?.map((r) => r.categoryId)).toEqual([OTHER]);
+    expect(after.accounts).toEqual(ledger.accounts);
+    // A copy that has it already comes out the same
+    expect(applyToLedger(after, [del])).toEqual(after);
+  });
+
+  test('moves its entries in a list to Other, spending and income each to its own', () => {
+    const pages: TransactionPage[] = [
+      {
+        transactions: [
+          spent('t1'),
+          spent('t2', { categoryId: 'tea' }),
+          spent('t3', { kind: 'income', categoryId: 'food' }),
+        ],
+        nextBefore: null,
+      },
+    ];
+    const after = applyToPages(pages, [del], () => true)[0].transactions;
+    expect(after.map((t) => `${t.id}:${t.categoryId}`)).toEqual([
+      `t1:${OTHER}`,
+      't2:tea',
+      `t3:${OTHER_INCOME_ID}`,
+    ]);
+  });
+
+  test("a month's totals count it in Other, and its budget goes", () => {
+    const november: MonthSummary = {
+      month: '2026-11',
+      firstDay: '2026-11-01',
+      lastDay: '2026-11-30',
+      incomeCents: 0,
+      spentCents: 1_400,
+      leftCents: -1_400,
+      spentByCategory: [
+        { categoryId: 'food', cents: 800, entries: 1, payee: 'Mamak' },
+        { categoryId: OTHER, cents: 600, entries: 3 },
+      ],
+      incomeByCategory: [],
+      spentByDay: [{ date: '2026-11-05', cents: 1_400 }],
+      tidyUp: { from: '2026-10-01', entries: 0, categoryIds: [OTHER] },
+      budgets: [
+        { categoryId: 'food', amountCents: 50_000, carryOver: false, lastMonthLeftCents: 0 },
+      ],
+    };
+    const after = applyToSummary(november, [del], () => undefined);
+    expect(after.spentByCategory).toEqual([{ categoryId: OTHER, cents: 1_400, entries: 4 }]);
+    expect(after.spentCents).toBe(1_400);
+    expect(after.budgets).toBeUndefined();
+    expect(applyToSummary(after, [del], () => undefined)).toBe(after);
   });
 });

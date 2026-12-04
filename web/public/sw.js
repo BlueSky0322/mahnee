@@ -135,6 +135,7 @@ const TARGETS = {
   archiveAccount: 'account',
   updateCategory: 'category',
   archiveCategory: 'category',
+  deleteCategory: 'category',
   updateTransaction: 'transaction',
   removeTransaction: 'transaction',
   recategoriseTransactions: 'transaction',

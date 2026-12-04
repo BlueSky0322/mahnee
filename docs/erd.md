@@ -280,7 +280,10 @@ erDiagram
   parent and with none of its own. `(email, parent_id)` refers to `(email, id)`, so a
   parent is always one of the person's own, and triggers refuse a parent that isn't a
   top-level category of the same kind, or a category with subcategories going under
-  another. Keyed by email and then id, like accounts. Archived, never deleted; at most
+  another. Keyed by email and then id, like accounts. Archived, or deleted
+  (`deleteCategory`): its transactions and repeating items move to its kind's Other first
+  and its `budgets` and `budget_extensions` rows go, in the same batch, so every reference
+  stays good; the two Others and a category with subcategories aren't deleted. At most
   200 per person and 50 under one category, archived ones included. A position orders a
   category among its siblings (same kind and parent). The defaults (`DEFAULT_CATEGORIES`
   in `shared/categories.ts`, the same ids for everyone) are saved with a person's first

@@ -1,4 +1,5 @@
 import { effectiveBudget } from '@shared/budgets';
+import { OTHER_EXPENSE_ID, OTHER_INCOME_ID } from '@shared/categories';
 import { recurringBudget } from './budgets';
 import type {
   CategoryTotal,
@@ -190,6 +191,10 @@ function applyTo<T extends MonthTotals>(
       next = setBudget(next, change);
       continue;
     }
+    if (change.op === 'deleteCategory') {
+      next = intoOther(next, change.id);
+      continue;
+    }
     if (!isTransactionChange(change)) continue;
     const id = idOf(change);
     const before = transactions.find(id);
@@ -206,6 +211,47 @@ function applyTo<T extends MonthTotals>(
     spentByCategory: [...next.spentByCategory].sort(largestFirst),
     incomeByCategory: [...next.incomeByCategory].sort(largestFirst),
   };
+}
+
+/**
+ * `totals` with a deleted category's total counted in its kind's Other, as the server moves
+ * its entries, and its budget gone. Other names a payee only when it stays one entry of its
+ * own; joined, it names none until fetched again.
+ */
+function intoOther<T extends MonthTotals>(totals: T, id: string): T {
+  const fold = (list: CategoryTotal[], other: string) => {
+    const gone = list.find((c) => c.categoryId === id);
+    if (gone == null) return list;
+    const into = list.find((c) => c.categoryId === other);
+    const rest = list.filter((c) => c !== gone && c !== into);
+    const merged: CategoryTotal =
+      into == null
+        ? { ...gone, categoryId: other }
+        : {
+            categoryId: other,
+            cents: into.cents + gone.cents,
+            entries: into.entries + gone.entries,
+          };
+    return [...rest, merged].sort(largestFirst);
+  };
+  const spent = fold(totals.spentByCategory, OTHER_EXPENSE_ID);
+  const income = fold(totals.incomeByCategory, OTHER_INCOME_ID);
+  const budgets = (totals as { budgets?: { categoryId: string }[] }).budgets;
+  const keptBudgets = budgets?.filter((b) => b.categoryId !== id);
+  if (
+    spent === totals.spentByCategory &&
+    income === totals.incomeByCategory &&
+    keptBudgets?.length === budgets?.length
+  ) {
+    return totals;
+  }
+  const next = { ...totals, spentByCategory: spent, incomeByCategory: income };
+  if (budgets != null) {
+    if (keptBudgets != null && keptBudgets.length > 0)
+      Object.assign(next, { budgets: keptBudgets });
+    else delete (next as { budgets?: unknown }).budgets;
+  }
+  return next;
 }
 
 /** A month's totals with `changes` made to them, in order; the one passed in is left as it was */

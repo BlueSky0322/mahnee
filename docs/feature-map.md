@@ -316,8 +316,8 @@ each with its id (`cid`). Screens read through `useAccounts()` and `useUnsaved()
 **What it is.** What spending and income are sorted into: Expenses and Income, each a list
 of top-level categories with subcategories one level under them, kept on Settings'
 Categories page (`?settings=categories`). A category can be added, renamed, moved,
-reordered, archived (with Undo) and brought back, and has a budget (see Budgets). Everyone
-starts with a fixed set of defaults.
+reordered, archived (with Undo) and brought back, or deleted after a question (no Undo),
+and has a budget (see Budgets). Everyone starts with a fixed set of defaults.
 
 **Owner.** [ledger/ledger.ts](../web/src/ledger/ledger.ts), as for accounts: every change
 goes through `change()`. [ledger/apply.ts](../web/src/ledger/apply.ts) makes category
@@ -331,12 +331,13 @@ arranges them as listed. Screens read through `useCategories()` in
   and [CategoryForm.tsx](../web/src/components/categories/CategoryForm.tsx);
   [utils/category-colour.ts](../web/src/utils/category-colour.ts) works out each colour
   from the id, nothing stored.
-- API: `addCategory`, `updateCategory` and `archiveCategory` in
+- API: `addCategory`, `updateCategory`, `archiveCategory` and `deleteCategory` in
   [worker/ledger/changes.ts](../worker/ledger/changes.ts); read with the accounts in
   [worker/ledger/read.ts](../worker/ledger/read.ts).
 - Shared: [shared/categories.ts](../shared/categories.ts) holds the kinds, limits, defaults
   (`DEFAULT_CATEGORIES`, fixed ids), what can sit under what (`whyNotUnder`,
-  `whyStaysOnTop`) and sibling order (`siblingsOf`, `nextPosition`, `reorder`); the shapes
+  `whyStaysOnTop`), what can be deleted and where its entries go (`whyNotDelete`,
+  `otherOf`) and sibling order (`siblingsOf`, `nextPosition`, `reorder`); the shapes
   are in [shared/api.ts](../shared/api.ts).
 
 **Flow.** Nothing is saved for a person until their first change of any kind, which saves
@@ -355,14 +356,22 @@ then names a row the same batch saves. A move puts it last among its new sibling
 - At most `MAX_CATEGORIES` per person and `MAX_SUBCATEGORIES` under one, archived ones
   included, checked again as each row is saved (position NULL past either, which the table
   refuses). Names are 1 to `MAX_CATEGORY_NAME` characters trimmed. A kind never changes.
-- Archived, never deleted. A subcategory of an archived category leaves the list with it
-  and comes back with it.
+- Archived or deleted. A subcategory of an archived category leaves the list with it and
+  comes back with it. Deleting (`deleteCategory`, `whyNotDelete`) moves its entries and
+  scheduled items to its kind's Other (`otherOf`, fixed ids), drops its budget rows and
+  then the row, in one D1 batch; the app shows the same at once (`apply.ts`, month totals
+  folded into Other in `summary.ts`) and the device history is read again. The two Others
+  are never deleted, so a person with categories saved always keeps some; one with
+  subcategories waits until they're gone or moved; a kind keeps a listed category. No Undo:
+  the device may not hold every entry it moved. A later change naming it is refused as
+  missing (404) and held for Review.
 - Someone else's category id is answered exactly as a missing one (404).
 
 **Tests.** [apply.test.ts](../web/src/ledger/apply.test.ts),
 [category-tree.test.ts](../web/src/ledger/category-tree.test.ts),
-[Categories.test.tsx](../web/src/components/categories/Categories.test.tsx) and the
-categories cases in [worker/test/api.test.ts](../worker/test/api.test.ts).
+[Categories.test.tsx](../web/src/components/categories/Categories.test.tsx),
+[shared/categories.delete.test.ts](../shared/categories.delete.test.ts) and the categories
+and deleting cases in [worker/test/api.test.ts](../worker/test/api.test.ts).
 
 ## Transactions and quick entry
 

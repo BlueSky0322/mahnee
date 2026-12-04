@@ -30,9 +30,11 @@ import {
   categoriesOrDefaults,
   isCategoryKind,
   nextPosition,
+  otherOf,
   readCategoryName,
   reorder,
   siblingsOf,
+  whyNotDelete,
   whyNotUnder,
 } from '../../shared/categories';
 import type { TransactionKind } from '../../shared/ledger';
@@ -662,6 +664,44 @@ function changeStatements(
                 )
                 .bind(now, email, model.today, category.id),
             ]),
+      ];
+    }
+    case 'deleteCategory': {
+      onlyFields(change, ['op', 'id']);
+      const category = readCategory(model, change.id);
+      const reason = whyNotDelete(model.categories, category.id);
+      if (reason != null) throw new Refused(409, reason);
+      const other = otherOf(category.kind);
+      model.categories = model.categories.filter((c) => c.id !== category.id);
+      // What the batch already holds of its entries and items moves with them
+      for (const t of model.transactions.values()) {
+        if (t.categoryId === category.id) t.categoryId = other;
+      }
+      for (const r of model.recurring.values()) {
+        if (r.categoryId === category.id) r.categoryId = other;
+      }
+      // Its entries and scheduled items to Other, its budgets gone, then the row itself, in
+      // that order, as each reference is checked when it's written
+      return [
+        db
+          .prepare(
+            `UPDATE transactions SET category_id = ?1, updated_at = ?2
+             WHERE email = ?3 AND category_id = ?4`,
+          )
+          .bind(other, now, email, category.id),
+        db
+          .prepare(
+            `UPDATE recurring SET category_id = ?1, updated_at = ?2
+             WHERE email = ?3 AND category_id = ?4`,
+          )
+          .bind(other, now, email, category.id),
+        db
+          .prepare('DELETE FROM budgets WHERE email = ? AND category_id = ?')
+          .bind(email, category.id),
+        db
+          .prepare('DELETE FROM budget_extensions WHERE email = ? AND category_id = ?')
+          .bind(email, category.id),
+        db.prepare('DELETE FROM categories WHERE email = ? AND id = ?').bind(email, category.id),
       ];
     }
     case 'addTransaction': {

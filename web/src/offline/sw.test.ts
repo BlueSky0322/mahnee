@@ -363,18 +363,22 @@ describe('the service worker, sending changes kept on the device', () => {
       q(6, { op: 'updateAccount', id: 'a'.repeat(16), name: 'One' }),
       q(7, { op: 'updateAccount', id: 'a'.repeat(16), name: 'Two' }),
       q(8, { op: 'updateAccount', id: 'b'.repeat(16), name: 'Other' }),
+      // A category's delete refused: a later change to it waits with it
+      q(9, { op: 'deleteCategory', id: 'd'.repeat(16) }),
+      q(10, { op: 'archiveCategory', id: 'd'.repeat(16), archived: true }),
     ];
     await writeOutbox(RYAN, all);
     const refused = (c: LedgerChange) =>
       (c.op === 'updateTransaction' && c.categoryId === C) ||
       (c.op === 'setBudget' && c.fromMonth === '2026-11') ||
-      (c.op === 'updateAccount' && c.name === 'One');
+      (c.op === 'updateAccount' && c.name === 'One') ||
+      c.op === 'deleteCategory';
     const { outcome, batches } = await backgroundSync((changes) =>
       changes.some(refused) ? { status: 409, body: '{"error":"No"}' } : ok,
     );
     expect(outcome).toBe('done');
     const left = await kept();
-    expect(left.map((k) => parseInt(k.cid, 16))).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(left.map((k) => parseInt(k.cid, 16))).toEqual([1, 2, 3, 4, 5, 6, 7, 9, 10]);
     expect(batches.filter((b) => !b.some(refused))).toEqual([[all[7].change]]);
     const sets = new Map<string, string[]>();
     for (const k of left) sets.set(k.refused!.set, [...(sets.get(k.refused!.set) ?? []), k.cid]);

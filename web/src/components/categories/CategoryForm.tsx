@@ -1,6 +1,6 @@
 import { recurringBudget } from '../../ledger/budgets';
 import { formatMoney } from '../../utils/money';
-import { Switch, TextInput } from '@mantine/core';
+import { Button, Switch, TextInput } from '@mantine/core';
 import type { FormEvent } from 'react';
 import { useId, useState } from 'react';
 import type { Category, LedgerChange, MonthBudget } from '@shared/api';
@@ -9,13 +9,16 @@ import type { CategoryKind } from '@shared/categories';
 import {
   MAX_CATEGORIES,
   MAX_CATEGORY_NAME,
+  otherOf,
   readCategoryName,
   siblingsOf,
+  whyNotDelete,
   whyNotUnder,
   whyStaysOnTop,
 } from '@shared/categories';
 import { change } from '../../ledger/ledger';
 import { useThisMonth } from '../../ledger/month-start';
+import { useWholeLedger } from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
 import { newId } from '../../utils/id';
 import { showRefusal } from '../../utils/notify';
@@ -211,6 +214,15 @@ function Fields({
     onDone();
   };
 
+  // Deleting asks first, saying where its entries go; refused ones say why instead
+  const [asking, setAsking] = useState(false);
+  const deleteCategory = () => {
+    if (category == null) return;
+    setAsking(false);
+    change({ op: 'deleteCategory', id: category.id });
+    onDone();
+  };
+
   const archive = (archived: boolean) => {
     if (category == null) return;
     change({ op: 'archiveCategory', id: category.id, archived });
@@ -280,12 +292,93 @@ function Fields({
       )}
       <FormActions submitLabel={category == null ? 'Add category' : 'Save'}>
         {category != null && (
-          <ArchiveButton
-            archived={category.archived}
-            onClick={() => archive(!category.archived)}
-          />
+          <>
+            <ArchiveButton
+              archived={category.archived}
+              onClick={() => archive(!category.archived)}
+            />
+            <Button
+              variant="subtle"
+              className="sf-danger"
+              onClick={() => {
+                const reason = whyNotDelete(categories, category.id);
+                if (reason != null) showRefusal(reason);
+                else setAsking(true);
+              }}
+            >
+              Delete
+            </Button>
+          </>
         )}
       </FormActions>
+      {category != null && (
+        <ConfirmDelete
+          category={category}
+          categories={categories}
+          opened={asking}
+          onCancel={() => setAsking(false)}
+          onDelete={deleteCategory}
+        />
+      )}
     </form>
+  );
+}
+
+/**
+ * Deleting a category, asked first: its entries and scheduled items move to its kind's
+ * Other, its budget goes, and it can't be undone (the device may not hold every entry it
+ * moves, so it couldn't move them back)
+ */
+function ConfirmDelete({
+  category,
+  categories,
+  opened,
+  onCancel,
+  onDelete,
+}: {
+  category: Category;
+  categories: Category[];
+  opened: boolean;
+  onCancel: () => void;
+  onDelete: () => void;
+}) {
+  const { data: ledger } = useWholeLedger();
+  const other = categories.find((c) => c.id === otherOf(category.kind))?.name ?? 'Other';
+  const items = (ledger?.recurring ?? []).filter((r) => r.categoryId === category.id).length;
+  const moved =
+    items === 0
+      ? `Its entries move to ${other}.`
+      : `Its entries and ${items === 1 ? '1 scheduled item' : `${items} scheduled items`} move to ${other}.`;
+  return (
+    <ResponsiveDialog
+      opened={opened}
+      onClose={onCancel}
+      title={`Delete ${category.name}?`}
+      width={400}
+      stacked
+    >
+      <p className={classes.hint}>
+        {moved}
+        {category.kind === 'expense' && category.parentId == null
+          ? ' Its budget is removed.'
+          : ''}{' '}
+        This can't be undone.
+      </p>
+      <div className={classes.confirmActions}>
+        <Button
+          variant="default"
+          onClick={onCancel}
+        >
+          Keep it
+        </Button>
+        <Button
+          className="sf-danger-outline"
+          variant="default"
+          onClick={onDelete}
+        >
+          Delete {category.name}
+        </Button>
+      </div>
+    </ResponsiveDialog>
   );
 }

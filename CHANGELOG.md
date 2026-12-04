@@ -14,6 +14,7 @@ For agents:
 
 ## 2026-12-04
 
+- Added: Claude, Codex and other connected clients with Manage ledger can delete a category once you agree, moving its entries to Other [#113]
 - Added: a category can be deleted, not only archived; its entries and scheduled items move to Other and its budget is removed [#112]
 - Changed: Overview shows the ring and the day-by-day calendar first, the month's figures and budgets under them; the ring lists its five largest categories with the rest behind Show all [#111]
 - Changed: days picked on the calendar read as one band with filled ends, and show as a bar a day against the median with what they came to; a bar tapped says its day, tapped again opens it [#111]
@@ -301,3 +302,4 @@ For agents:
 [#110]: https://github.com/BlueSky0322/mahnee/pull/110
 [#112]: https://github.com/BlueSky0322/mahnee/pull/112
 [#111]: https://github.com/BlueSky0322/mahnee/pull/111
+[#113]: https://github.com/BlueSky0322/mahnee/pull/113

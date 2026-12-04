@@ -57,7 +57,13 @@ export const permissionGroups = [
       {
         scope: ORGANISATION_SCOPE,
         name: 'Manage accounts and categories',
-        tools: ['create_account', 'update_account', 'create_category', 'update_category'],
+        tools: [
+          'create_account',
+          'update_account',
+          'create_category',
+          'update_category',
+          'delete_category',
+        ],
       },
       {
         scope: BALANCE_SCOPE,

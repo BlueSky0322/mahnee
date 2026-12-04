@@ -1,18 +1,12 @@
 import { readCategoryName } from '@shared/categories';
 import { isKeypadSum } from '@shared/keypad';
 import type { TransactionKind } from '@shared/ledger';
-import {
-  MAX_NOTE,
-  MAX_PAYEE,
-  MAX_TRANSACTION_CENTS,
-  isDay,
-  isTransactionKind,
-} from '@shared/ledger';
+import { MAX_NOTE, MAX_PAYEE, MAX_TRANSACTION_CENTS, isTransactionKind } from '@shared/ledger';
 import type { Schedule } from '@shared/recurring';
 import { isSchedule } from '@shared/recurring';
 import { MAX_TYPED_CENTS, isEntryCurrency } from '@shared/rates';
 import { onCacheCleared } from '../../offline/cache';
-import { toDateInput } from '../../utils/date-input';
+import { isEntryDayInput } from '../../utils/date-input';
 import { quietly } from '../../utils/quietly';
 
 // What was typed in Add and closed without saving: kept on this device for the person
@@ -65,7 +59,7 @@ function isDraft(v: unknown): v is AddDraft {
     typeof d.payee === 'string' &&
     d.payee.length <= MAX_PAYEE &&
     (d.note === undefined || (typeof d.note === 'string' && d.note.length <= MAX_NOTE)) &&
-    (d.date === null || (isDay(d.date) && d.date <= toDateInput(new Date()))) &&
+    (d.date === null || (typeof d.date === 'string' && isEntryDayInput(d.date))) &&
     (d.repeat === '' || isSchedule(d.repeat))
   );
 }

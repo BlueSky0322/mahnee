@@ -100,12 +100,29 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * 2000, and not after tomorrow in UTC, so wherever a person is, their own today is allowed
  */
 export function isDay(v: unknown, now = Date.now()): v is string {
+  return isDayUpTo(v, new Date(now + DAY_MS).toISOString().slice(0, 10));
+}
+
+/** How many days after today an entry can be dated: a year ahead */
+export const DAYS_AHEAD = 366;
+
+/**
+ * Whether `v` is a day an entry can be on: a real calendar day from 2000, past or future, up
+ * to DAYS_AHEAD days after today (and a day more in UTC, so every time zone's last day is
+ * allowed)
+ */
+export function isEntryDay(v: unknown, now = Date.now()): v is string {
+  return isDayUpTo(v, new Date(now + (DAYS_AHEAD + 1) * DAY_MS).toISOString().slice(0, 10));
+}
+
+/** A real calendar day as 2026-11-05, from FIRST_DAY up to `last` */
+function isDayUpTo(v: unknown, last: string): v is string {
   if (typeof v !== 'string') return false;
   const m = DAY_PATTERN.exec(v);
   if (m == null) return false;
   const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   if (at.toISOString().slice(0, 10) !== v) return false;
-  return v >= FIRST_DAY && v <= new Date(now + DAY_MS).toISOString().slice(0, 10);
+  return v >= FIRST_DAY && v <= last;
 }
 
 const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;

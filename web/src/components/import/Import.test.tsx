@@ -1734,7 +1734,7 @@ describe("repeating lines in Mahnee's export: dates, what's already there, and w
     },
   );
 
-  test('the stand-in refuses a start after tomorrow in UTC, as the server does', async () => {
+  test('the stand-in refuses a start more than a year ahead, as the server does', async () => {
     const server = withAccounts();
     renderApp(server, '/?overview');
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1753,9 +1753,9 @@ describe("repeating lines in Mahnee's export: dates, what's already there, and w
           ids: [(++made).toString(16).padStart(16, '6')],
         }),
       });
-    const refused = await send(utcDay(2));
+    const refused = await send(utcDay(369));
     expect(refused.status).toBe(400);
-    expect(await refused.json()).toEqual({ error: 'Give a day from 2000 up to today' });
+    expect(await refused.json()).toEqual({ error: 'Give a day from 2000 up to a year from today' });
     expect((await send(utcDay(1))).status).toBe(200);
   });
 });

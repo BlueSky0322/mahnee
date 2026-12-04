@@ -1,5 +1,8 @@
+/* Mantine's own styles for the parts these name come after this file in the built page, at
+   the same weight, so each rule on a part Mantine styles names its class twice to win */
+
 /* A phone's bottom sheet (the design's .sheet) */
-.sheet {
+.sheet.sheet {
   height: auto;
   /* Above the on-screen keyboard where the page doesn't shrink for it (pwa/keyboard-inset.ts) */
   margin-bottom: var(--sf-keyboard, 0px);
@@ -23,7 +26,7 @@
 }
 
 /* The title, its line under it, and Cancel at the right */
-.sheetHeader {
+.sheetHeader.sheetHeader {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -33,7 +36,7 @@
   background: var(--surface);
 }
 
-.sheetBody {
+.sheetBody.sheetBody {
   padding: 8px 16px 20px;
 }
 
@@ -49,7 +52,7 @@
 }
 
 /* The whole title, over as many lines as it takes, rather than cut with an ellipsis */
-.sheetTitle {
+.sheetTitle.sheetTitle {
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
@@ -64,7 +67,7 @@
 }
 
 /* A computer's dialog: 22px corners, a deep shadow */
-.dialog {
+.dialog.dialog {
   /* The design's card: a thin rule round it */
   border: 1px solid var(--line);
   border-radius: 22px;
@@ -72,7 +75,7 @@
   box-shadow: 0 24px 64px rgba(15, 16, 18, 0.28);
 }
 
-.dialogHeader {
+.dialogHeader.dialogHeader {
   align-items: flex-start;
   gap: 12px;
   min-height: 0;
@@ -85,7 +88,7 @@
   min-height: 0;
 }
 
-.title {
+.title.title {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
@@ -93,13 +96,13 @@
 }
 
 /* Close: a 44px round button in the softer ink, its cross level with the title */
-.close {
+.close.close {
   flex: none;
   margin: -12px -8px 0 0;
   color: var(--ink-2);
 }
 
-.modalBody {
+.modalBody.modalBody {
   padding: 14px 24px 24px;
 }
 
@@ -114,7 +117,7 @@
   display: none;
 }
 
-.floating {
+.floating.floating {
   width: calc(100% - 24px);
   margin: 0 12px calc(12px + var(--sf-safe-bottom) + var(--sf-keyboard, 0px));
   border-radius: 26px;
@@ -136,15 +139,15 @@
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
 }
 
-.groupedSheetBody {
+.groupedSheetBody.groupedSheetBody {
   padding: 0 16px 28px;
 }
 
-.groupedDialogBody {
+.groupedDialogBody.groupedDialogBody {
   padding: 8px 24px 20px;
 }
 
-.groupedTitle {
+.groupedTitle.groupedTitle {
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;

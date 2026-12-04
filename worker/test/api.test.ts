@@ -1870,7 +1870,7 @@ describe('transactions', () => {
   });
 
   const tomorrow = rateDay(Date.now() + 864e5);
-  const inTwoDays = rateDay(Date.now() + 2 * 864e5);
+  const pastAYear = rateDay(Date.now() + 369 * 864e5);
 
   it.each<[string, (ids: Record<string, string>) => unknown, number, string]>([
     [
@@ -1943,25 +1943,25 @@ describe('transactions', () => {
       'a day that does not exist',
       ({ wallet }) => add(rowId(), wallet, 8, { date: '2025-02-29' }),
       400,
-      'Give a day from 2000 up to today',
+      'Give a day from 2000 up to a year from today',
     ],
     [
       'a day before 2000',
       ({ wallet }) => add(rowId(), wallet, 8, { date: '1999-12-31' }),
       400,
-      'Give a day from 2000 up to today',
+      'Give a day from 2000 up to a year from today',
     ],
     [
-      'a day two days ahead',
-      ({ wallet }) => add(rowId(), wallet, 8, { date: inTwoDays }),
+      'a day more than a year ahead',
+      ({ wallet }) => add(rowId(), wallet, 8, { date: pastAYear }),
       400,
-      'Give a day from 2000 up to today',
+      'Give a day from 2000 up to a year from today',
     ],
     [
       'a day of the wrong shape',
       ({ wallet }) => add(rowId(), wallet, 8, { date: '14/10/2025' }),
       400,
-      'Give a day from 2000 up to today',
+      'Give a day from 2000 up to a year from today',
     ],
     [
       'a payee that is too long',
@@ -2148,6 +2148,22 @@ describe('transactions', () => {
   it('takes tomorrow in UTC, which is already today for people ahead of it', async () => {
     const { me, wallet } = await withWallet();
     expect((await send(me, [add(rowId(), wallet, 800, { date: tomorrow })])).status).toBe(200);
+  });
+
+  it('takes a day still to come, up to a year ahead, counted in the balance at once', async () => {
+    const { me, wallet } = await withWallet();
+    const nextMonth = rateDay(Date.now() + 30 * 864e5);
+    const aYear = rateDay(Date.now() + 366 * 864e5);
+    expect(
+      await send(me, [
+        add(rowId(), wallet, 800, { date: nextMonth }),
+        add(rowId(), wallet, 200, { date: aYear }),
+      ]),
+    ).toEqual({ status: 200, data: { ok: true } });
+    expect((await listed(me, wallet)).map((t) => t.date)).toEqual(
+      expect.arrayContaining([nextMonth, aYear]),
+    );
+    expect((await balances(me))[wallet]).toBe(9_000);
   });
 
   it('pages newest first by a cursor, never skipping or repeating ones on the same day', async () => {
@@ -5222,7 +5238,7 @@ describe('recurring', () => {
       'a start that is not a day',
       { startDate: '2025-02-30' },
       400,
-      'Give a day from 2000 up to today',
+      'Give a day from 2000 up to a year from today',
     ],
     [
       'spending in an income category',
@@ -5449,7 +5465,7 @@ describe('recurring', () => {
     expect(await repeating(me)).toEqual([]);
   });
 
-  it('starts from any day a transaction can be on: tomorrow in UTC, but not the day after', async () => {
+  it('starts from any day a transaction can be on: up to a year ahead, but not past it', async () => {
     const me = person('me');
     const bank = rowId();
     await send(me, [addAccount(bank)]);
@@ -5468,9 +5484,9 @@ describe('recurring', () => {
       ]),
     ).toEqual({ status: 200, data: { ok: true } });
     expect((await repeating(me))[0]).toMatchObject({ startDate: tomorrow });
-    expect(await send(me, [repeat(rowId(), bank, 1_000, { startDate: utcDay(2) })])).toEqual({
+    expect(await send(me, [repeat(rowId(), bank, 1_000, { startDate: utcDay(369) })])).toEqual({
       status: 400,
-      data: { error: 'Give a day from 2000 up to today' },
+      data: { error: 'Give a day from 2000 up to a year from today' },
     });
   });
 

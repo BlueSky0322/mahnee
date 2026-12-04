@@ -39,6 +39,7 @@ import Key from '../ui/Key';
 import ResponsiveDialog from '../ui/ResponsiveDialog';
 import Skeleton, { Loading } from '../ui/Skeleton';
 import ChangeCategory from './ChangeCategory';
+import DuplicateEntries from './DuplicateEntries';
 import EntryEditor, { type EditorControl, type EditorTyped } from './EntryEditor';
 import FilterChips from './Filters';
 import NeedsYou from './NeedsYou';
@@ -460,6 +461,14 @@ export default function ActivityPage({ query }: { query: string }) {
     },
     ticked.size > 0 || selectMode || paneOpen,
   );
+
+  // Duplicate for what's ticked: asks which days the copies go on
+  const [copying, setCopying] = useState<Transaction[] | null>(null);
+  const duplicate = () => {
+    if (chosen.length === 0) return;
+    if (chosen.length > MAX_BULK_TRANSACTIONS) return showRefusal(TOO_MANY);
+    setCopying(chosen);
+  };
 
   /** Opens Change category for `those`, unless one change can't take them */
   const changeCategory = (those: Transaction[]) => {
@@ -980,6 +989,14 @@ export default function ActivityPage({ query }: { query: string }) {
             </Button>
             <Button
               size="xs"
+              variant="default"
+              disabled={chosen.length === 0}
+              onClick={duplicate}
+            >
+              Duplicate
+            </Button>
+            <Button
+              size="xs"
               variant="subtle"
               onClick={selectAllOrNone}
             >
@@ -1018,6 +1035,13 @@ export default function ActivityPage({ query }: { query: string }) {
               Delete {chosen.length}
             </Button>
             <Button
+              variant="default"
+              disabled={chosen.length === 0}
+              onClick={duplicate}
+            >
+              Duplicate
+            </Button>
+            <Button
               disabled={chosen.length === 0}
               onClick={() => changeCategory(chosen)}
             >
@@ -1034,6 +1058,25 @@ export default function ActivityPage({ query }: { query: string }) {
       >
         {announced}
       </div>
+      <DuplicateEntries
+        chosen={copying}
+        name={
+          copying?.length === 1
+            ? rowText(copying[0], {
+                accounts: accounts ?? [],
+                categories: categories ?? [],
+                q: '',
+                selecting: false,
+                today,
+              }).title
+            : entriesText(copying?.length ?? 0)
+        }
+        onClose={() => setCopying(null)}
+        onDone={() => {
+          if (selecting) stopSelecting();
+          else clearTicked();
+        }}
+      />
       <ChangeCategory
         chosen={moving}
         onClose={() => setMoving(null)}
@@ -1061,7 +1104,7 @@ export default function ActivityPage({ query }: { query: string }) {
             transaction={sheet}
             control={editor}
             onDirty={setDirty}
-            saveInView={inDialog}
+            saveInView
             startFrom={startFrom(sheet.id)}
             onTyped={noteTyped(sheet.id)}
             onDeleted={() => setSheet(null)}

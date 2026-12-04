@@ -83,7 +83,7 @@ import {
   fitsOpeningCents,
   fitsTransactionCents,
   isAccountKind,
-  isDay,
+  isEntryDay,
   isOnAccount,
   isTransactionKind,
   readAccountName,
@@ -1566,7 +1566,7 @@ function saveTransactionChange(
   if (!fitsTransactionCents(next.amountCents)) {
     return [400, `An amount is more than 0 and up to ${MAX_TRANSACTION.toLocaleString('en')}`];
   }
-  if (!isDay(next.date)) return [400, 'Give a day from 2000 up to today'];
+  if (!isEntryDay(next.date)) return [400, 'Give a day from 2000 up to a year from today'];
   const payee = readOptionalText(next.payee, MAX_PAYEE);
   if (payee === undefined) return [400, `A payee can be up to ${MAX_PAYEE} characters`];
   const note = readOptionalText(next.note, MAX_NOTE);
@@ -1694,7 +1694,7 @@ function saveRecurringChange(
     if (refusal != null) return refusal;
     if (!isSchedule(r.schedule)) return [400, 'Repeat monthly or weekly'];
     if (!isScheduleDay(r.schedule, r.day)) return [400, scheduleDayRange(r.schedule)];
-    if (!isDay(r.startDate)) return [400, 'Give a day from 2000 up to today'];
+    if (!isEntryDay(r.startDate)) return [400, 'Give a day from 2000 up to a year from today'];
     if (recurring.length >= MAX_RECURRING) {
       return [409, `You can have up to ${MAX_RECURRING} repeating items, stopped ones included`];
     }

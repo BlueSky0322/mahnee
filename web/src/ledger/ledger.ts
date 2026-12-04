@@ -54,6 +54,7 @@ import {
 } from './history';
 import { createSaveQueue } from './save-queue';
 import { applyToSummary, applyToTrend } from './summary';
+import { newId } from '../utils/id';
 
 // A person's ledger (their accounts, categories and repeating items, and their
 // transactions a page at a time), kept in the query cache so every screen shows the same copy. change() is the
@@ -1222,6 +1223,40 @@ export function addAgain(...transactions: Transaction[]) {
       );
     }
   }
+}
+
+/**
+ * Adds a copy of each entry, with an id of its own, on the day `dayOf` gives it (today, or
+ * its own), as it is otherwise: kind, accounts, category, amount (as typed, in another
+ * currency, converted at the copy's own day's rate), payee, note and time. A copy is never
+ * from Scheduled or an import. Plain entries go together (in groups of up to MAX_CHANGES), each
+ * typed one in a change of its own.
+ * Answers the copies' ids, for Undo; a balance adjustment is not copied.
+ */
+export function duplicateEntries(
+  transactions: readonly Transaction[],
+  dayOf: (t: Transaction) => string,
+): string[] {
+  const made: string[] = [];
+  const plain: LedgerChange[] = [];
+  for (const t of transactions) {
+    if (t.kind === 'adjustment') continue;
+    const { createdAt: _at, original, scheduled: _from, kind, ...rest } = t;
+    const copy = { ...rest, kind, id: newId(), date: dayOf(t) };
+    made.push(copy.id);
+    if (original == null) plain.push({ op: 'addTransaction', transaction: copy });
+    else {
+      changeTyped(
+        original.currency,
+        [{ op: 'addTransaction', transaction: { ...copy, amountCents: original.cents } }],
+        [{ op: 'addTransaction', transaction: { ...copy, original } as NewTransaction }],
+      );
+    }
+  }
+  // Each copy stands alone, so they go in groups one request can carry
+  for (let at = 0; at < plain.length; at += MAX_CHANGES)
+    change(...plain.slice(at, at + MAX_CHANGES));
+  return made;
 }
 
 /**

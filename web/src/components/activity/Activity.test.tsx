@@ -1095,10 +1095,12 @@ describe('changing one', () => {
     // A day that can't be one is refused, and nothing is sent
     const sent = server.transactions.find((t) => t.payee === 'Hana');
     const now = within(await screen.findByRole('complementary', { name: /^Hana, / }));
-    fireEvent.change(now.getByLabelText('Date'), { target: { value: '2026-12-25' } });
+    fireEvent.change(now.getByLabelText('Date'), { target: { value: '1999-12-25' } });
     await user.click(now.getByRole('button', { name: 'Save' }));
     // Said aloud as it's refused
-    expect((await now.findByRole('alert')).textContent).toBe('Pick a day from 2000 up to today');
+    expect((await now.findByRole('alert')).textContent).toBe(
+      'Pick a day from 2000 up to a year from today',
+    );
     expect(server.transactions.find((t) => t.payee === 'Hana')).toEqual(sent);
     // An amount that can't be one is refused the same way
     fireEvent.change(now.getByLabelText('Date'), { target: { value: '2026-11-05' } });

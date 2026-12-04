@@ -243,13 +243,15 @@ describe('a phone’s New entry', () => {
     await user.type(day, '1999-12-31');
     expect(day.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(day.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      'Pick a day from 2000 up to today',
+      'Pick a day from 2000 up to a year from today',
     );
     act(() => window.history.back());
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Date' })).toBeNull());
     expect(form.getByRole('button', { name: 'Date Pick a day' })).toBeTruthy();
     await tap(user, form, '5');
-    expect(form.getByRole('button', { name: 'Pick a day from 2000 up to today' })).toBeTruthy();
+    expect(
+      form.getByRole('button', { name: 'Pick a day from 2000 up to a year from today' }),
+    ).toBeTruthy();
   });
 
   test('Repeat opens its choices; one picked shows in its row and sets it repeating', async () => {

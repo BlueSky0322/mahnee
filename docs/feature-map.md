@@ -373,9 +373,10 @@ running: a full screen with a keypad on phones and tablets, a dialog on computer
 amount is a sum typed with + − ×, worked out in whole cents. Add picks a starting account
 and category, keeps a draft on the device when closed without saving, can create a
 category in the same change, and can take a payee, note, day, time and repeat. An
-account's page lists its transactions by day; one opens to be changed or deleted (with
-Undo, which adds it again with the same id). Any kind can become another if what that kind
-needs goes with it.
+account's page lists its transactions by day; one opens to be changed, deleted (with
+Undo, which adds it again with the same id) or duplicated. Any kind can become another if
+what that kind needs goes with it. An entry can be on any day from 2000 to a year ahead;
+one still to come counts in its balance at once and in its own month.
 
 **Owner.** [ledger/ledger.ts](../web/src/ledger/ledger.ts), as for accounts: every change
 goes through `change()` and the outbox, so entry works offline. Lists are infinite queries
@@ -416,12 +417,17 @@ held back with it if the server refuses it.
 - Shared: [shared/keypad.ts](../shared/keypad.ts) (`press`, `typeKeys`, `totalCents`, and
   `readTypedSum` for opening balances; × before + and −, each product rounded half up to
   the cent, no floating point); the shapes in [shared/api.ts](../shared/api.ts); kinds,
-  limits, `isDay`, `readOptionalText`, `whyNotInCategory`, `whyNotOnAccount`,
+  limits, `isEntryDay`, `DAYS_AHEAD`, `readOptionalText`, `whyNotInCategory`, `whyNotOnAccount`,
   `whyNotBetween`, `isOnAccount` and `balanceEffect` in [shared/ledger.ts](../shared/ledger.ts).
 
 **Flow.** Save checks the amount, day and category with the shared rules, makes the change
 (list and balances shown at once), remembers the account and category, and the save queue
-sends it. A new category made in Add goes first in the same change. Pages come newest first
+sends it. A new category made in Add goes first in the same change. Duplicate
+([components/activity/DuplicateEntries.tsx](../web/src/components/activity/DuplicateEntries.tsx),
+from an entry's editor or what's ticked on Activity) asks for today or each entry's own day,
+then `duplicateEntries` in `ledger.ts` adds each copy with an id of its own (never marked as
+from Scheduled), plain ones together in groups of up to `MAX_CHANGES`, one typed in another
+currency in a change of its own; Undo removes the copies. Pages come newest first
 by day, then time (latest first, none after), then when saved, then id; the `nextBefore`
 cursor carries on after the last one, so ties are never skipped or shown twice. A cursor
 from before entries had times is refused (400), and Load more reads again from the top
@@ -435,7 +441,9 @@ from before entries had times is refused (400), and Load more reads again from t
   counts only `expense` and `income` rows. It goes between two different listed accounts of
   the person's (`whyNotBetween`); `to_account_id` is set only on transfers.
 - A transaction is on a listed account of the person's, in a listed category whose kind
-  matches, 1 cent to `MAX_TRANSACTION`, a day from 2000 to tomorrow in UTC (`isDay`), payee
+  matches, 1 cent to `MAX_TRANSACTION`, a day from 2000 to `DAYS_AHEAD` (366) days after
+  today, a day more in UTC (`isEntryDay`; a repeating item set up from one starts the same
+  way, and its next due date is the first after that day or today, whichever is later), payee
   and note trimmed to `MAX_PAYEE` and `MAX_NOTE` (empty is none). Kind and category are
   checked as a pair whenever either changes, and kind and target account likewise. The app
   asks the same rules; the Worker is the authority.
@@ -1337,6 +1345,10 @@ parameters after it. `?search` and `?categories` are old addresses replaced in p
   is the tab bar's height, which the page's end and the notices keep clear of.
 - [ResponsiveDialog](../web/src/components/ui/ResponsiveDialog.tsx): a sheet on phones, a
   dialog elsewhere.
+  Its rules name each class twice, because Mantine's own styles for those parts come later
+  in the built page at the same weight; a sheet hugs what it holds, up to the screen less
+  40px. [ui/Key.tsx](../web/src/components/ui/Key.tsx) draws a key to press, and nothing on
+  phones or touch screens, which have none.
 - [common/MonthBar.tsx](../web/src/components/common/MonthBar.tsx): the month under
   Activity's and Overview's titles, the person's month named with its days
   ([month-text.ts](../web/src/components/common/month-text.ts)), arrows either side, and the

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Account, ChangesBody, LedgerChange, Transaction } from '@shared/api';
@@ -437,6 +437,43 @@ describe('the amount', () => {
     await user.pointer({ keys: '[/MouseLeft]', target: del });
     expect(amount(form)).toBe('Amount, RM 0.00');
     expect(saveButton(form).textContent).toBe('Type an amount');
+  });
+});
+
+describe('the keypad', () => {
+  test('on a phone, a key types as the finger goes down, once, even if the finger moves before lifting', async () => {
+    renderApp(withAccounts(), '/?accounts', { size: 'phone' });
+    const user = userEvent.setup();
+    const form = await openAdd(user);
+    const seven = form.getByRole('button', { name: '7' });
+    // Down: typed at once, before any lifting
+    fireEvent.pointerDown(seven, { isPrimary: true, button: 0, pointerType: 'touch' });
+    expect(amount(form)).toBe('Amount, RM 7.00');
+    // The finger moved off and lifted elsewhere: nothing more, nothing less
+    fireEvent.pointerCancel(seven, { isPrimary: true, pointerType: 'touch' });
+    expect(amount(form)).toBe('Amount, RM 7.00');
+    // A tap that does lift on the key sends its click too: still counted once
+    const two = form.getByRole('button', { name: '2' });
+    fireEvent.pointerDown(two, { isPrimary: true, button: 0, pointerType: 'touch' });
+    fireEvent.pointerUp(two, { isPrimary: true, button: 0, pointerType: 'touch' });
+    fireEvent.click(two, { detail: 1 });
+    expect(amount(form)).toBe('Amount, RM 72.00');
+    // A second finger, or a mouse's other button, types nothing
+    fireEvent.pointerDown(two, { isPrimary: false, button: 0, pointerType: 'touch' });
+    fireEvent.pointerDown(two, { isPrimary: true, button: 2, pointerType: 'mouse' });
+    expect(amount(form)).toBe('Amount, RM 72.00');
+  });
+
+  test('on a phone, a key with the keyboard on it types with Enter or Space', async () => {
+    renderApp(withAccounts(), '/?accounts', { size: 'phone' });
+    const user = userEvent.setup();
+    const form = await openAdd(user);
+    form.getByRole('button', { name: '4' }).focus();
+    await user.keyboard('{Enter}');
+    expect(amount(form)).toBe('Amount, RM 4.00');
+    form.getByRole('button', { name: '5' }).focus();
+    await user.keyboard(' ');
+    expect(amount(form)).toBe('Amount, RM 45.00');
   });
 });
 

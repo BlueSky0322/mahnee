@@ -1246,7 +1246,9 @@ closed where the browser has Background Sync.
   the device, downloaded by `syncHistory` newest first and resumable (`coverage`, which only
   moves forward). The server keeps no record of deletions, so each account is checked again
   in full every `RECHECK_MS`, after a home currency change and after an import is undone.
-  Reads say how much of the asked days they hold (`onDevice`).
+  Reads say how much of the asked days they hold (`onDevice`). While Add is open the download
+  waits between pages (`holdBackHistory`) and carries on once it closes; saving changes is
+  never held.
 - [offline/storage.ts](../web/src/offline/storage.ts) asks once for persistent storage;
   [pwa/install.ts](../web/src/pwa/install.ts) holds the install prompt.
 

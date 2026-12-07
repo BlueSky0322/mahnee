@@ -242,6 +242,8 @@ async function download(
       const lookedLately =
         coverage.complete && looked != null && now >= looked && now - looked < LOOK_AGAIN_MS;
       if ((coverage.complete || coverage.oldest != null) && !lookedLately) {
+        await breathe();
+        if (!(await stillHeld())) return;
         coverage = await lookForNew(coverage, stillMine);
         lookedAt.set(`${email}:${accountId}`, Date.now());
       }
@@ -261,10 +263,42 @@ async function download(
 }
 
 /** Lets the page take its turn: the browser's scheduler where it has one, else a timer */
-function breathe(): Promise<void> {
+function yieldOnce(): Promise<void> {
   const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
   if (typeof scheduler?.yield === 'function') return scheduler.yield();
   return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+// Typing an entry comes first: while something holds the download back (Add, open), it waits
+// between pages and carries on from where it was once nothing does
+let heldBack = 0;
+let resumes: (() => void)[] = [];
+
+/**
+ * Holds the history's download back until the returned function is called: what's being
+ * typed then never waits on a page being kept on the device. Saving changes isn't held.
+ */
+export function holdBackHistory(): () => void {
+  heldBack++;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    heldBack--;
+    if (heldBack > 0) return;
+    const waiting = resumes;
+    resumes = [];
+    for (const resume of waiting) resume();
+  };
+}
+
+/** Whether the download is being held back now */
+export const historyHeldBack = () => heldBack > 0;
+
+/** A turn for the page, then a wait for as long as the download is held back */
+async function breathe(): Promise<void> {
+  await yieldOnce();
+  while (heldBack > 0) await new Promise<void>((resume) => resumes.push(resume));
 }
 
 /** Whether an account's history was checked in full lately */

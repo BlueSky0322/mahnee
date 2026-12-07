@@ -12,6 +12,10 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-07
+
+- Fixed: on a phone, Add's keys type as the finger goes down, so a tap that moves a little is no longer lost, a key tapped right after picking a category counts, and the history's download waits while an entry is typed [#114]
+
 ## 2026-12-04
 
 - Added: Claude, Codex and other connected clients with Manage ledger can delete a category once you agree, moving its entries to Other [#113]
@@ -303,3 +307,4 @@ For agents:
 [#112]: https://github.com/BlueSky0322/mahnee/pull/112
 [#111]: https://github.com/BlueSky0322/mahnee/pull/111
 [#113]: https://github.com/BlueSky0322/mahnee/pull/113
+[#114]: https://github.com/BlueSky0322/mahnee/pull/114

@@ -10,7 +10,7 @@ import {
   SearchIcon,
 } from '../ui/icons';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { LedgerChange, Original } from '@shared/api';
 import type { CategoryKind } from '@shared/categories';
 import type { Keypad, KeypadKey } from '@shared/keypad';
@@ -39,6 +39,7 @@ import { useBackDismiss } from '../../hooks/useBackDismiss';
 import { blurOnDrag, useKeyboardSettle } from '../../hooks/useKeyboardSettle';
 import { useIsDesktop, useIsMobile, useIsShort } from '../../hooks/useBreakpoints';
 import { useRate } from '../../hooks/useRate';
+import { holdBackHistory } from '../../ledger/history';
 import { change, changeTyped } from '../../ledger/ledger';
 import { isOffline } from '../../offline/network';
 import { lastUsed, recentCategoryIds, rememberUsed } from '../../ledger/last-used';
@@ -206,6 +207,8 @@ const KEYS: { key: KeypadKey; label: string; name: string; look?: 'fn' | 'op' | 
 
 /** How long Delete is held to clear the amount */
 const HOLD_MS = 500;
+/** How long after a key's press the click it brings is the same tap, not another */
+const PRESS_CLICK_MS = 2000;
 
 const NO_DESTINATION = 'Add another account to move money to';
 const BAD_DAY = 'Pick a day from 2000 up to a year from today';
@@ -313,11 +316,15 @@ function AddForm({
   const ids = { hint: useId(), way: useId(), day: useId(), used: useId(), payee: useId() };
   // A computer's For row, where the category is typed while its list is open
   const [forSlot, setForSlot] = useState<HTMLElement | null>(null);
-  // A phone's entry under a list's sheet takes no focus or taps until the sheet closes
+  // A phone's entry under a list's sheet takes no focus or taps until the sheet closes, and
+  // takes them again before the next frame is drawn, so a tap right after a pick counts
   const phoneForm = useRef<HTMLFormElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     phoneForm.current?.toggleAttribute('inert', picking != null);
   }, [picking]);
+  // While an entry is being typed, the history's download waits, so no page kept on the device
+  // holds up a key
+  useEffect(() => holdBackHistory(), []);
   // Payee's picker closed, however it was, the keyboard carries on from Payee
   const pickedBefore = useRef<Picking>(picking);
   useEffect(() => {
@@ -1664,10 +1671,16 @@ function Picker({
   );
 }
 
-/** The keypad: 1-2-3 on top as drawn (D9); Delete held clears */
+/**
+ * The keypad: 1-2-3 on top as drawn (D9); Delete held clears. A key takes effect as the finger
+ * or pointer goes down, so a finger that moves a little before lifting (which the browser
+ * would no longer count as a tap) still types; the click that follows it is let go. A click
+ * with no pointer press before it, from the keyboard's Enter or Space, types as before.
+ */
 function KeypadKeys({ onPress }: { onPress: (key: KeypadKey) => void }) {
   const holding = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const held = useRef(false);
+  // When a pointer last pressed a key, so the click it sends after is not counted again
+  const pressedAt = useRef(-Infinity);
   const stop = () => {
     if (holding.current != null) clearTimeout(holding.current);
     holding.current = null;
@@ -1685,25 +1698,21 @@ function KeypadKeys({ onPress }: { onPress: (key: KeypadKey) => void }) {
           type="button"
           aria-label={k.name}
           className={k.look == null ? classes.key : `${classes.key} ${classes[k.look]}`}
-          onPointerDown={
-            k.key === 'delete'
-              ? () => {
-                  held.current = false;
-                  stop();
-                  holding.current = setTimeout(() => {
-                    held.current = true;
-                    onPress('clear');
-                  }, HOLD_MS);
-                }
-              : undefined
-          }
+          onPointerDown={(e) => {
+            // One finger at a time, and a mouse's main button only
+            if (e.isPrimary === false || e.button > 0) return;
+            pressedAt.current = e.timeStamp;
+            onPress(k.key);
+            if (k.key !== 'delete') return;
+            stop();
+            holding.current = setTimeout(() => onPress('clear'), HOLD_MS);
+          }}
           onPointerUp={k.key === 'delete' ? stop : undefined}
+          onPointerCancel={k.key === 'delete' ? stop : undefined}
           onPointerLeave={k.key === 'delete' ? stop : undefined}
-          onClick={() => {
-            if (k.key === 'delete' && held.current) {
-              held.current = false;
-              return;
-            }
+          onClick={(e) => {
+            // A pointer's click (detail 1 or more) came after its press, already typed
+            if (e.detail > 0 && e.timeStamp - pressedAt.current < PRESS_CLICK_MS) return;
             onPress(k.key);
           }}
         >

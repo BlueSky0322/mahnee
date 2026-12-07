@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { Account, Transaction } from '@shared/api';
 import { DEFAULT_CATEGORIES } from '@shared/categories';
 import type { FakeServer } from '../testing/app';
-import { fakeServer, holdNext, reloadApp, setupAppTests } from '../testing/app';
+import { addButton, fakeServer, holdNext, reloadApp, setupAppTests } from '../testing/app';
 
 // Each signed-in account's transaction history, downloaded to the device in the background
 // a page at a time, so Activity, its filters and an account's entries work offline after a
@@ -552,6 +552,43 @@ describe('two tabs', () => {
     vi.setSystemTime(new Date(2026, 10, 20, 10, 5, 0));
     await download();
     expect(asked().filter((url) => url.pathname === '/api/transactions').length).toBeGreaterThan(0);
+  });
+});
+
+describe('while an entry is typed', () => {
+  test('the download waits while Add is open, and carries on once it closes', async () => {
+    const server = withHistory();
+    await openOnline(server);
+    await screen.findByRole('navigation', { name: 'Main' });
+    const user = userEvent.setup();
+    await user.click(await addButton());
+    await screen.findByRole('form', { name: 'Add a transaction' });
+    vi.mocked(fetch).mockClear();
+    const pages = () => asked().filter((url) => url.pathname === '/api/transactions').length;
+
+    // Started while Add is open, not a page is asked for
+    let done = false;
+    const { syncHistory } = await import('../ledger/ledger');
+    const downloading = syncHistory().then(() => {
+      done = true;
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(pages()).toBe(0);
+    expect(done).toBe(false);
+
+    // Closed, it carries on from where it was and finishes
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('form', { name: 'Add a transaction' })).toBeNull(),
+    );
+    await act(() => downloading);
+    expect(done).toBe(true);
+    expect(pages()).toBeGreaterThan(0);
+
+    // What it downloaded is there offline
+    const back = await coldStartOffline(server, SEPTEMBER_PATH);
+    expect((await foundLine()).textContent).toBe(SEPTEMBER_LINE);
+    back();
   });
 });
 

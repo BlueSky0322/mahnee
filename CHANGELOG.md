@@ -12,6 +12,12 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-08
+
+- Changed: changing an entry picks its category the way Add does: on a phone, Add's lists in a sheet over the entry; on a computer, Add's search with its list, Enter taking the one marked [#115]
+- Added: an entry can be set to repeat as it's changed, making a scheduled item with the entry as its first; an entry Scheduled added says so and links to Scheduled [#115]
+- Added: changing an entry offers the payees used before as the payee is typed, when Suggest as you type is on [#115]
+
 ## 2026-12-07
 
 - Fixed: on a phone, Add's keys type as the finger goes down, so a tap that moves a little is no longer lost, a key tapped right after picking a category counts, and the history's download waits while an entry is typed [#114]
@@ -308,3 +314,4 @@ For agents:
 [#111]: https://github.com/BlueSky0322/mahnee/pull/111
 [#113]: https://github.com/BlueSky0322/mahnee/pull/113
 [#114]: https://github.com/BlueSky0322/mahnee/pull/114
+[#115]: https://github.com/BlueSky0322/mahnee/pull/115

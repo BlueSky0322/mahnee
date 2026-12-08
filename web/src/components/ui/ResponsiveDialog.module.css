@@ -25,6 +25,22 @@
   background: var(--line-2);
 }
 
+/* A sheet as tall as the screen allows, whose content draws its own header and scrolls
+   inside itself */
+.fill.fill {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 40px - var(--sf-keyboard, 0px));
+}
+
+.fillBody.fillBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
 /* The title, its line under it, and Cancel at the right */
 .sheetHeader.sheetHeader {
   display: flex;

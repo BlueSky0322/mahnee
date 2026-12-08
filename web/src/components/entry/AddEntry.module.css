@@ -1562,3 +1562,57 @@ button.rateHint {
   color: var(--ink-3);
   cursor: default;
 }
+
+/* Add's category lists in a sheet over an entry's editor (CategoryField): the sheet is as
+   tall as the screen allows and has its own grab handle, so the lists fill it and scroll
+   inside it */
+.pickInSheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pickInSheet .pickSheet {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overscroll-behavior: contain;
+}
+
+.pickInSheet .pickSheet::before {
+  display: none;
+}
+
+/* The same search and list under an entry's field on a tablet or computer */
+.pickInList {
+  display: flex;
+  flex-direction: column;
+  max-height: min(26rem, 60dvh);
+}
+
+.pickInListSearch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 8px;
+  color: var(--ink-3);
+}
+
+.pickInListSlot {
+  flex: 1;
+  min-width: 0;
+}
+
+.pickInList .pickList {
+  min-height: 0;
+  margin-top: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

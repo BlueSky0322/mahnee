@@ -36,6 +36,11 @@ interface ResponsiveDialogProps {
   grouped?: boolean;
   /** Opened from inside another dialog or sheet, so it shows over that one */
   stacked?: boolean;
+  /**
+   * Phones: as tall as the screen allows, with no header of its own, for what draws its own
+   * (Add's category lists)
+   */
+  fill?: boolean;
 }
 
 /** Which shape the dialog it's in takes, so DialogTitle names the right one */
@@ -70,6 +75,7 @@ const ResponsiveDialog = ({
   floating,
   grouped = false,
   stacked = false,
+  fill = false,
 }: ResponsiveDialogProps) => {
   // Over Mantine's own dialogs (200), as its popovers are
   const zIndex = stacked ? 300 : undefined;
@@ -94,12 +100,14 @@ const ResponsiveDialog = ({
         classNames={{
           content: floating
             ? `${classes.sheet} ${classes.floating}`
-            : grouped
-              ? `${classes.sheet} ${classes.grouped}`
-              : classes.sheet,
+            : fill
+              ? `${classes.sheet} ${classes.fill}`
+              : grouped
+                ? `${classes.sheet} ${classes.grouped}`
+                : classes.sheet,
           header: classes.sheetHeader,
           title: grouped ? classes.groupedTitle : classes.sheetTitle,
-          body: grouped ? classes.groupedSheetBody : classes.sheetBody,
+          body: fill ? classes.fillBody : grouped ? classes.groupedSheetBody : classes.sheetBody,
         }}
       >
         <Drawer.Overlay
@@ -110,7 +118,7 @@ const ResponsiveDialog = ({
           ref={sheet}
           bg={grouped ? 'var(--ground)' : undefined}
         >
-          {grouped ? (
+          {grouped || fill ? (
             <Drawer.Body>
               <Shape.Provider value="sheet">{children}</Shape.Provider>
             </Drawer.Body>

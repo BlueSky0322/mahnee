@@ -1238,3 +1238,14 @@
 .needsYou:empty {
   display: none;
 }
+
+/* A link in a line of text, in the accent: an entry's way to the item that added it */
+.textLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

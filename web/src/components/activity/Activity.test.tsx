@@ -8,13 +8,13 @@ import type { FakeServer } from '../../testing/app';
 import {
   fakeServer,
   goToPlace,
+  pickCategory,
   reloadApp,
   renderApp,
   setupAppTests,
   startSelecting,
 } from '../../testing/app';
 import { change } from '../../ledger/ledger';
-import { pick as pickIn } from '../../testing/pick';
 
 // Activity (?activity, R-Activity, R-Desk-Activity): the one list of every entry, this
 // month's unless the filters say otherwise, with a search and four chips (account,
@@ -1045,7 +1045,9 @@ describe('changing one', () => {
     await waitFor(() => expect(titles('desktop')).toEqual(SHOWN));
     await user.click(screen.getByRole('cell', { name: 'Restoran Hana' }));
     const pane = within(await screen.findByRole('complementary', { name: 'Restoran Hana, Nov 6' }));
-    await pickIn(user, pane.getByLabelText('Category'), 'Transport');
+    // Add's own list, under the field
+    await user.click(pane.getByRole('combobox', { name: /^Category/ }));
+    await pickCategory('Transport');
     const amount = pane.getByLabelText('Amount');
     await user.clear(amount);
     await user.type(amount, '70{Enter}');

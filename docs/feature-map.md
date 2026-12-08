@@ -405,7 +405,13 @@ person by [components/entry/add-draft.ts](../web/src/components/entry/add-draft.
 Add could have made and its ids are still listed). A category made from Add's category
 picker is saved through `change()` (`addCategory`) as soon as it's made, so it's listed
 everywhere at once and kept to send offline; the entry then names it like any other, and is
-held back with it if the server refuses it.
+held back with it if the server refuses it. Changing an entry (Activity's editor,
+[components/activity/EntryEditor.tsx](../web/src/components/activity/EntryEditor.tsx)) picks
+its category with the same picker, through
+[CategoryField.tsx](../web/src/components/entry/CategoryField.tsx) (Add's lists in a sheet over
+the entry on a phone, Add's search and list under the field elsewhere), and the same lists
+from `useCategoryChoice` in [category-choice.ts](../web/src/components/entry/category-choice.ts);
+a category made there is saved at once by `makeCategory`, as in Add.
 
 **Parts.**
 
@@ -440,7 +446,13 @@ currency in a change of its own; Undo removes the copies. Pages come newest firs
 by day, then time (latest first, none after), then when saved, then id; the `nextBefore`
 cursor carries on after the last one, so ties are never skipped or shown twice. A cursor
 from before entries had times is refused (400), and Load more reads again from the top
-(`loadNext`).
+(`loadNext`). Repeat, in Add, an account's editor or Activity's editor, adds one scheduled item
+in the same change as the entry (`repeatChange` in
+[repeat-change.ts](../web/src/components/entry/repeat-change.ts)): on the entry's day of the
+month or week, first due on the next one after the later of the entry's day and today, so the
+entry counts as the first and none is added for its day; one typed in another currency repeats
+what it comes to. An entry Scheduled added already repeats: its editor says so and links to
+Scheduled instead.
 
 **Invariants.**
 

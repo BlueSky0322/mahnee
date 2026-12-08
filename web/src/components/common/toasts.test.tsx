@@ -9,6 +9,7 @@ import { navigate } from '../../hooks/useRoute';
 import {
   fakeServer,
   goToPlace,
+  pickCategory,
   renderApp,
   resizeScreen,
   settle,
@@ -16,7 +17,6 @@ import {
   startSelecting,
   selectingStopped,
 } from '../../testing/app';
-import { pick } from '../../testing/pick';
 
 // The app's messages (toasts): "Deleted 1 entry" with Undo, a refusal, a note that
 // something was done. Each can be put away before it goes by itself: its Dismiss button,
@@ -475,7 +475,8 @@ describe('moves', () => {
     // Changed in the editor in between
     await user.click(screen.getByRole('cell', { name: 'kiosk' }));
     const pane = within(await screen.findByRole('complementary', { name: /^kiosk, / }));
-    await pick(user, pane.getByLabelText('Category'), 'Groceries');
+    await user.click(pane.getByRole('combobox', { name: /^Category/ }));
+    await pickCategory('Groceries');
     await user.click(pane.getByRole('button', { name: /^Save/ }));
     await waitFor(() => expect(kiosk().categoryId).toBe(GROCERIES));
     await user.click(tick('kiosk'));

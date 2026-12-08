@@ -8,7 +8,7 @@ import type { CategoryKind } from '@shared/categories';
 import type { TransactionKind } from '@shared/ledger';
 import { MAX_NOTE, MAX_PAYEE, categoryKindFor, readOptionalText } from '@shared/ledger';
 import type { Schedule } from '@shared/recurring';
-import { dayFor, isSchedule, nextAfter } from '@shared/recurring';
+import { isSchedule } from '@shared/recurring';
 import { MAX_TYPED_CENTS, convertCents } from '@shared/rates';
 import { navigate } from '../../hooks/useRoute';
 import { addAgain, change } from '../../ledger/ledger';
@@ -16,8 +16,6 @@ import { useAccounts, useCategories } from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
 import { isEntryDayInput, lastEntryDay, toDateInput } from '../../utils/date-input';
 
-const latestOf = (a: string, b: string) => (a > b ? a : b);
-import { newId } from '../../utils/id';
 import { currencySymbol, formatMoney } from '../../utils/money';
 import { sendEdit, sendsAmount, useEntryCurrency } from '../common/entry-currency';
 import { rateLine } from '../common/typed-amount';
@@ -26,6 +24,7 @@ import Picker from '../ui/Picker';
 import FormActions from '../ui/FormActions';
 import ResponsiveDialog from '../ui/ResponsiveDialog';
 import { amountText, readAmount, transactionSummary } from './entry-text';
+import { repeatChange } from './repeat-change';
 import classes from './Entry.module.css';
 
 /** The transaction open to change */
@@ -161,28 +160,16 @@ function Fields({ open, onDone }: { open: OpenEntry; onDone: () => void }) {
 
     // Repeating from this one, on its day: first due on the next one after the person's
     // today, so setting one up from an old transaction never makes the weeks since due
-    const day = repeat === '' ? 0 : dayFor(repeat, date);
     const repeating: LedgerChange[] =
       repeat === ''
         ? []
         : [
-            {
-              op: 'addRecurring',
-              recurring: {
-                id: newId(),
-                kind: fields.kind,
-                accountId: fields.accountId,
-                toAccountId: fields.toAccountId,
-                amountCents: typed.cents,
-                categoryId: fields.categoryId,
-                payee: fields.payee,
-                schedule: repeat,
-                day,
-                startDate: date,
-                // The next one after this entry's day, which may be ahead of today
-                nextDue: nextAfter(repeat, day, latestOf(date, toDateInput(new Date()))),
-              },
-            },
+            repeatChange(
+              { ...fields, amountCents: typed.cents },
+              repeat,
+              date,
+              toDateInput(new Date()),
+            ),
           ];
     // Only what changed is sent; a new kind always comes with its category and where it
     // goes (none, but for a transfer)

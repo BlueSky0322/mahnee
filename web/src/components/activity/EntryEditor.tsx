@@ -1,15 +1,17 @@
-import { Button, SegmentedControl, TextInput } from '@mantine/core';
+import { Autocomplete, Button, SegmentedControl, TextInput } from '@mantine/core';
 import type { FormEvent, MutableRefObject } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { LedgerChange, Transaction } from '@shared/api';
 import type { TransactionKind } from '@shared/ledger';
 import { MAX_NOTE, MAX_PAYEE, categoryKindFor, readOptionalText } from '@shared/ledger';
-import { nextAfter } from '@shared/recurring';
-import { MAX_TYPED_CENTS } from '@shared/rates';
+import type { Schedule } from '@shared/recurring';
+import { isSchedule, nextAfter } from '@shared/recurring';
+import { MAX_TYPED_CENTS, convertCents } from '@shared/rates';
 import { addAgain, change } from '../../ledger/ledger';
-import { useAccounts, useCategories, useWholeLedger } from '../../ledger/useLedger';
+import { useAccounts, useWholeLedger } from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
 import { useIsMobile } from '../../hooks/useBreakpoints';
+import { navigate } from '../../hooks/useRoute';
 import { clockText, isEntryDayInput, lastEntryDay, toDateInput } from '../../utils/date-input';
 import { formatMoney } from '../../utils/money';
 import { sendEdit, sendsAmount, useEntryCurrency } from '../common/entry-currency';
@@ -18,6 +20,10 @@ import { rateLine, typedAmount } from '../common/typed-amount';
 import { showUndo } from '../common/undo-toast';
 import { amountText, readAmount, transactionSummary } from '../entry/entry-text';
 import Key from '../ui/Key';
+import CategoryField from '../entry/CategoryField';
+import { useCategoryChoice } from '../entry/category-choice';
+import { usePayeeSuggestions } from '../entry/payee-suggestions';
+import { repeatChange } from '../entry/repeat-change';
 import Picker from '../ui/Picker';
 import DuplicateEntries from './DuplicateEntries';
 import { SIGNS, fullDay, headlineAmount, headlinePrefix, rowText } from './activity-text';
@@ -47,7 +53,16 @@ export interface EditorTyped {
   time: string;
   payee: string;
   note: string;
+  /** Set to repeat from this entry: a scheduled item made as it's saved */
+  repeat?: Schedule | '';
 }
+
+/** Repeat, as Add offers it */
+const REPEATS: { value: Schedule | ''; label: string }[] = [
+  { value: '', label: "Doesn't repeat" },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'weekly', label: 'Weekly' },
+];
 
 const WAYS = [
   { value: 'expense', label: 'Expense' },
@@ -94,7 +109,6 @@ export default function EntryEditor({
   const homeCurrency = useCurrency();
   const isPhone = useIsMobile() === true;
   const { accounts } = useAccounts();
-  const { categories, tree } = useCategories();
   const { data: ledger } = useWholeLedger();
   const today = toDateInput(new Date());
   const toCheck = editing.scheduled?.toCheck === true;
@@ -130,10 +144,15 @@ export default function EntryEditor({
   );
   const [date, setDate] = useState(startFrom?.date ?? editing.date);
   const [time, setTime] = useState(startFrom?.time ?? editing.time ?? '');
-  const asksForTime = useProfile().profile?.settings.askForTime === true;
+  const { profile } = useProfile();
+  const asksForTime = profile?.settings.askForTime === true;
+  const email = profile?.email ?? null;
   const showsTime = asksForTime || editing.time != null;
   const [payee, setPayee] = useState(startFrom?.payee ?? editing.payee ?? '');
   const [note, setNote] = useState(startFrom?.note ?? editing.note ?? '');
+  // Repeat: an entry Scheduled added already repeats, and says so instead
+  const fromSchedule = editing.scheduled != null;
+  const [repeat, setRepeat] = useState<Schedule | ''>(startFrom?.repeat ?? '');
   const [errors, setErrors] = useState<
     Partial<Record<'amount' | 'date' | 'category' | 'to' | 'currency', string>>
   >({});
@@ -144,14 +163,19 @@ export default function EntryEditor({
   );
   const account = listed.find((a) => a.id === accountId) ?? listed[0];
   const destinations = listed.filter((a) => a.id !== account?.id);
+  // The payees used before, offered as the payee is typed when Suggest as you type is on
+  const suggestions = usePayeeSuggestions(
+    profile?.settings.suggestAsYouType === true ? account?.id ?? null : null,
+  );
   const transfer = kind === 'transfer';
   const categoryKind = categoryKindFor(kind);
-  const nodes = categoryKind == null ? [] : tree?.listed[categoryKind] ?? [];
-  const options = nodes.flatMap((node) => [
-    { value: node.id, label: node.name },
-    ...node.subcategories.map((c) => ({ value: c.id, label: `${node.name} › ${c.name}` })),
-  ]);
-  const categoryId = categoryKind == null ? null : picked[kind] ?? '';
+  const { categories, listed: listedCategories, lately } = useCategoryChoice(categoryKind, email);
+  // Turned to another kind, it starts on the one picked lately, else the first, as Add does
+  const categoryId =
+    categoryKind == null
+      ? null
+      : picked[kind] ??
+        (kind === editing.kind ? '' : lately[0]?.id ?? listedCategories[0]?.id ?? '');
   const currency = account?.currency ?? homeCurrency;
   // Beside the register: its payee, day and amount typed where they're shown, each refusal
   // said aloud and tied to its field
@@ -163,7 +187,7 @@ export default function EntryEditor({
     const wrong: typeof errors = {};
     if ('error' in typed) wrong.amount = typed.error;
     if (!isEntryDayInput(date)) wrong.date = 'Pick a day from 2000 up to a year from today';
-    if (!transfer && !options.some((o) => o.value === categoryId))
+    if (!transfer && !listedCategories.some((c) => c.id === categoryId))
       wrong.category = 'Pick a category';
     const to = transfer ? destinations.find((a) => a.id === toAccountId) ?? destinations[0] : null;
     if (transfer && to == null) wrong.to = 'Add another account to move money to';
@@ -212,6 +236,17 @@ export default function EntryEditor({
       nextTime && update.amountCents != null
         ? [{ op: 'updateRecurring', id: item.id, amountCents: update.amountCents }]
         : [];
+    // Set to repeat: a scheduled item from this entry, this one counting as the first. One
+    // typed in another currency repeats what it comes to today.
+    if (repeat !== '' && !fromSchedule) {
+      const comesTo =
+        typedIn === home
+          ? typed.cents
+          : quote == null
+            ? editing.amountCents
+            : Math.max(1, convertCents(typed.cents, quote.rate));
+      more.push(repeatChange({ ...fields, amountCents: comesTo }, repeat, date, today));
+    }
     if (!sendEdit(update, more, { typedIn, home, quote, day: update.date ?? editing.date })) {
       setErrors({ currency: `Needs a rate for ${typedIn}. Connect to fetch one.` });
       return false;
@@ -246,7 +281,8 @@ export default function EntryEditor({
     date !== editing.date ||
     time !== (editing.time ?? '') ||
     payee !== (editing.payee ?? '') ||
-    note !== (editing.note ?? '');
+    note !== (editing.note ?? '') ||
+    repeat !== '';
   useEffect(() => {
     if (control == null) return;
     control.current = { dirty, save };
@@ -267,6 +303,7 @@ export default function EntryEditor({
     time,
     payee,
     note,
+    repeat,
   };
   const typedText = JSON.stringify(typedFields);
   const tellTyped = useRef(onTyped);
@@ -441,14 +478,16 @@ export default function EntryEditor({
           error={errors.to}
         />
       ) : (
-        <Picker
-          label="Category"
-          value={categoryId ?? ''}
-          onChange={(value) => setPicked((now) => ({ ...now, [kind]: value }))}
-          options={options}
-          placeholder="Pick a category"
-          error={errors.category}
-        />
+        categoryKind != null && (
+          <CategoryField
+            kind={categoryKind}
+            value={categoryId ?? ''}
+            onChange={(value) => setPicked((now) => ({ ...now, [kind]: value }))}
+            payee={payee}
+            accountId={account?.id ?? null}
+            error={errors.category}
+          />
+        )
       )}
       <Picker
         label={transfer ? 'From' : 'Account'}
@@ -476,12 +515,34 @@ export default function EntryEditor({
         />
       )}
       {!inline && (
-        <TextInput
+        <Autocomplete
           label="Payee"
           value={payee}
           maxLength={MAX_PAYEE}
           autoComplete="off"
-          onChange={(e) => setPayee(e.currentTarget.value)}
+          data={suggestions ?? []}
+          limit={6}
+          comboboxProps={{ zIndex: 300 }}
+          onChange={setPayee}
+        />
+      )}
+      {fromSchedule ? (
+        <p className={classes.muted}>
+          Added by a scheduled item.{' '}
+          <button
+            type="button"
+            className={classes.textLink}
+            onClick={() => navigate('?plan=scheduled')}
+          >
+            See it in Scheduled
+          </button>
+        </p>
+      ) : (
+        <Picker
+          label="Repeat"
+          value={repeat}
+          onChange={(value) => setRepeat(isSchedule(value) ? value : '')}
+          options={REPEATS}
         />
       )}
       <TextInput

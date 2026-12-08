@@ -62,10 +62,18 @@ interface Shell extends FrameProps {
   value?: string;
   popup: 'listbox' | 'dialog';
   /**
-   * What opens: told how to close, whether it's in a phone's sheet, its id, and a letter
-   * typed on the closed picker that opened it
+   * What opens: told how to close, whether it's in a phone's sheet, its id, a letter typed on
+   * the closed picker that opened it, and whether it's open
    */
-  panel: (open: { close: () => void; sheet: boolean; id: string; typed: string }) => ReactNode;
+  panel: (open: {
+    close: () => void;
+    sheet: boolean;
+    id: string;
+    typed: string;
+    open: boolean;
+  }) => ReactNode;
+  /** Phones: what opens draws its own sheet (told whether it's open), rather than in this one */
+  ownSheet?: boolean;
 }
 
 const dotStyle = (dot: string) => ({ '--dot': dot }) as CSSProperties;
@@ -91,6 +99,7 @@ export function PickerShell({
   value: chosen,
   popup,
   panel,
+  ownSheet = false,
   ...data
 }: Shell) {
   const sheet = useIsMobile();
@@ -177,7 +186,7 @@ export function PickerShell({
         className={classes.pop}
         style={{ minWidth: width }}
       >
-        {open && panel({ close, sheet: false, id: ids.panel, typed })}
+        {open && panel({ close, sheet: false, id: ids.panel, typed, open })}
       </Popover.Dropdown>
     </Popover>
   );
@@ -287,14 +296,15 @@ export function PickerShell({
       onKeyDown={keepEscape}
     >
       {closed}
-      {sheet && used && (
+      {sheet && used && ownSheet && panel({ close, sheet: true, id: ids.panel, typed, open })}
+      {sheet && used && !ownSheet && (
         <ResponsiveDialog
           opened={open}
           onClose={() => setOpen(false)}
           title={label}
           stacked
         >
-          {open && panel({ close, sheet: true, id: ids.panel, typed })}
+          {open && panel({ close, sheet: true, id: ids.panel, typed, open })}
         </ResponsiveDialog>
       )}
     </div>

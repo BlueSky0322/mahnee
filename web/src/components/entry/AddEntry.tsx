@@ -34,7 +34,6 @@ import {
 } from '@shared/ledger';
 import { ENTRY_CURRENCIES, MAX_TYPED_CENTS, convertCents } from '@shared/rates';
 import type { Schedule } from '@shared/recurring';
-import { dayFor, nextAfter } from '@shared/recurring';
 import { useBackDismiss } from '../../hooks/useBackDismiss';
 import { blurOnDrag, useKeyboardSettle } from '../../hooks/useKeyboardSettle';
 import { useIsDesktop, useIsMobile, useIsShort } from '../../hooks/useBreakpoints';
@@ -42,11 +41,10 @@ import { useRate } from '../../hooks/useRate';
 import { holdBackHistory } from '../../ledger/history';
 import { change, changeTyped } from '../../ledger/ledger';
 import { isOffline } from '../../offline/network';
-import { lastUsed, recentCategoryIds, rememberUsed } from '../../ledger/last-used';
-import { useAccounts, useCategories } from '../../ledger/useLedger';
+import { lastUsed, rememberUsed } from '../../ledger/last-used';
+import { useAccounts } from '../../ledger/useLedger';
 import { useProfile, useCurrency } from '../../profile/ProfileContext';
 import { categoryColour } from '../../utils/category-colour';
-import { api } from '../../api';
 import {
   clockText,
   dayHeading,
@@ -68,16 +66,12 @@ import Key from '../ui/Key';
 import { useReturnFocus } from '../ui/return-focus';
 import type { AddDraft } from './add-draft';
 import { dropDraft, keepDraft, readDraft } from './add-draft';
-import {
-  LIMIT_TEXT,
-  limitText,
-  listedCategories,
-  recentCategories,
-  saveLabel,
-  suggestedPayees,
-} from './add-text';
+import { LIMIT_TEXT, limitText, saveLabel } from './add-text';
 import type { NewCategory } from './CategoryPicker';
 import CategoryPicker from './CategoryPicker';
+import { makeCategory, useCategoryChoice } from './category-choice';
+import { repeatChange } from './repeat-change';
+import { usePayeeSuggestions as useSuggestions } from './payee-suggestions';
 import {
   noteEntryCurrency,
   pickTodaysCurrency,
@@ -250,7 +244,6 @@ function AddForm({
 }) {
   const homeCurrency = useCurrency();
   const { accounts } = useAccounts();
-  const { categories, tree } = useCategories();
   const { profile } = useProfile();
   const email = profile?.email ?? null;
   const settings = profile?.settings;
@@ -361,8 +354,7 @@ function AddForm({
   // Categories: a new one being made, else the one picked, else the one used last, else the first
   const transfer = kind === 'transfer';
   const categoryKind = categoryKindFor(kind);
-  const nodes = categoryKind == null ? [] : tree?.listed[categoryKind] ?? [];
-  const listed = listedCategories(nodes);
+  const { categories, nodes, listed, recent, lately } = useCategoryChoice(categoryKind, email);
   const listedOne = (id: string | null | undefined) => listed.find((c) => c.id === id);
   const category =
     categoryKind == null
@@ -373,10 +365,6 @@ function AddForm({
   const madeParent = made == null ? null : nodes.find((n) => n.id === made.parentId);
   const newCategory = made != null && (made.parentId == null || madeParent != null) ? made : null;
   const categoryId = newCategory?.id ?? category?.id;
-  const recentIds = categoryKind == null ? [] : recentCategoryIds(email, categoryKind);
-  const recent = categoryKind == null ? [] : recentCategories(recentIds, nodes);
-  // Only the ones actually picked, for a phone's Recent row over the category lists
-  const lately = recent.filter((c) => recentIds.includes(c.id));
 
   // The day: Today unless another was picked, read afresh each time it's drawn
   const today = toDateInput(new Date());
@@ -494,27 +482,8 @@ function AddForm({
       });
     }
     changes.push({ op: 'addTransaction', transaction: { id: newId(), ...fields } });
-    if (repeat !== '') {
-      // From its day, first due on the next one after the person's today
-      const repeatDay = dayFor(repeat, day);
-      changes.push({
-        op: 'addRecurring',
-        recurring: {
-          id: newId(),
-          kind,
-          accountId: fields.accountId,
-          toAccountId: fields.toAccountId,
-          amountCents: fields.amountCents,
-          categoryId: fields.categoryId,
-          payee: fields.payee,
-          schedule: repeat,
-          day: repeatDay,
-          startDate: day,
-          // The next one after this entry's day, which may be ahead of today
-          nextDue: nextAfter(repeat, repeatDay, day > today ? day : today),
-        },
-      });
-    }
+    // Repeating from its day, first due on the next one after the person's today
+    if (repeat !== '') changes.push(repeatChange(fields, repeat, day, today));
     if (!elsewhere) change(...changes);
     else {
       // Sent as typed; shown until saved at the rate this device has, saying what was typed,
@@ -671,16 +640,9 @@ function AddForm({
         phone={phone}
         inputSlot={forSlot}
         onPick={pickCategory}
-        onCreate={(next) => {
-          // Saved at once through the ledger, so it's listed everywhere straight away (and
-          // kept to send offline); the entry then picks it like any other
-          const id = newId();
-          change({
-            op: 'addCategory',
-            category: { id, name: next.name, kind: categoryKind, parentId: next.parentId },
-          });
-          pickCategory(id);
-        }}
+        // Saved at once through the ledger, so it's listed everywhere straight away; the
+        // entry then picks it like any other
+        onCreate={(next) => pickCategory(makeCategory(categoryKind, next))}
         onBack={() => setPicking(null)}
       />
     );
@@ -1721,25 +1683,4 @@ function KeypadKeys({ onPress }: { onPress: (key: KeypadKey) => void }) {
       ))}
     </div>
   );
-}
-
-/**
- * The payees used before, to suggest as the payee is typed (Suggest as you type): read for
- * the account Add is on, whose own come first; null while suggestions are off. Offline or
- * failing, there are none.
- */
-function useSuggestions(accountId: string | null): string[] | null {
-  const [payees, setPayees] = useState<string[]>([]);
-  useEffect(() => {
-    if (accountId == null) return;
-    let current = true;
-    api
-      .getPayeeCategories(accountId)
-      .then((answer) => current && setPayees(suggestedPayees(answer.payees)))
-      .catch(() => current && setPayees([]));
-    return () => {
-      current = false;
-    };
-  }, [accountId]);
-  return accountId == null ? null : payees;
 }

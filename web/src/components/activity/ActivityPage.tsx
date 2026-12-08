@@ -43,6 +43,7 @@ import DuplicateEntries from './DuplicateEntries';
 import EntryEditor, { type EditorControl, type EditorTyped } from './EntryEditor';
 import FilterChips from './Filters';
 import NeedsYou from './NeedsYou';
+import ScheduledSoon from './ScheduledSoon';
 import {
   dayTotal,
   entriesText,
@@ -736,6 +737,13 @@ export default function ActivityPage({ query }: { query: string }) {
       </div>
 
       {month === current && !selecting && <NeedsYou month={current} />}
+      {/* Scrolls with the entries, keeping what stays pinned at the top small */}
+      {month === current && !selecting && days.to != null && (
+        <ScheduledSoon
+          today={today}
+          lastDay={days.to}
+        />
+      )}
 
       <div className={classes.body}>
         <section

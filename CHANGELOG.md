@@ -12,6 +12,11 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-08
+
+- Changed: Plan › Scheduled lists each item in three columns, soonest first: its next day and how often, its name with account and category, and its amount [#116]
+- Changed: Activity shows this month's scheduled items still to come in one row, with their days and total; a tap lists them [#116]
+
 ## 2026-12-07
 
 - Fixed: on a phone, Add's keys type as the finger goes down, so a tap that moves a little is no longer lost, a key tapped right after picking a category counts, and the history's download waits while an entry is typed [#114]
@@ -308,3 +313,4 @@ For agents:
 [#111]: https://github.com/BlueSky0322/mahnee/pull/111
 [#113]: https://github.com/BlueSky0322/mahnee/pull/113
 [#114]: https://github.com/BlueSky0322/mahnee/pull/114
+[#116]: https://github.com/BlueSky0322/mahnee/pull/116

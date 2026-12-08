@@ -2,7 +2,7 @@ import { Button } from '@mantine/core';
 import { useCurrency } from '../../profile/ProfileContext';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
-import type { Category, Ledger, Recurring } from '@shared/api';
+import type { Category, Recurring } from '@shared/api';
 import { categoriesOrDefaults } from '@shared/categories';
 import type { TransactionKind } from '@shared/ledger';
 import { monthlyCents } from '@shared/scheduled';
@@ -11,27 +11,20 @@ import { useMonths } from '../../ledger/month-start';
 import { useMonthSummary, useWholeLedger } from '../../ledger/useLedger';
 import { toDateInput } from '../../utils/date-input';
 import { formatMoney } from '../../utils/money';
+import ScheduledRow from '../common/ScheduledRow';
 import PageLink from '../home/PageLink';
-import { AlertIcon, ForwardIcon, ScheduledIcon } from '../ui/icons';
+import { AlertIcon, ScheduledIcon } from '../ui/icons';
 import { LoadingRows } from '../ui/Skeleton';
 import NextDays from './NextDays';
 import type { Opened, Prefill } from './ScheduleSheet';
 import classes from './Scheduled.module.css';
-import {
-  cardNotes,
-  itemTitle,
-  nextText,
-  phoneLine,
-  running,
-  signedAmount,
-  waiting,
-  whenText,
-} from './scheduled-text';
+import { cardNotes, running } from './scheduled-text';
 
 // Plan › Scheduled (?plan=scheduled; R-Bills, R-Desk-Bills, R-Empty-Bills): every running
 // scheduled item, as Expenses and Income (each with what it comes to in the person's
 // month, a weekly item counted each time it falls in it) and Transfers ("not an expense"),
-// in the order they were set up; a note for each card owed with no payment scheduled; and
+// soonest first, each a plain row in three columns (common/ScheduledRow.tsx: when and how
+// often, what and from where, how much); a note for each card owed with no payment scheduled; and
 // how many entries Scheduled added this month, with a link to them in Activity; then the next
 // 30 days, under what's drawn (NextDays.tsx). Each item opens to change; with nothing
 // scheduled, common ones to start from. Owner decision D8: each is added on its day by the
@@ -75,17 +68,21 @@ export default function ScheduledView({ onOpen }: { onOpen: (opened: Opened) => 
   const today = toDateInput(new Date());
   const period = summary ?? months.current;
   const added = (summary?.fromScheduled ?? []).reduce((all, s) => all + s.entries, 0);
-  const of = (kind: TransactionKind) => items.filter((r) => r.kind === kind);
+  // Each group by the day its items are next added, the soonest first
+  const of = (kind: TransactionKind) =>
+    items
+      .filter((r) => r.kind === kind)
+      .sort((a, b) => (a.nextDue < b.nextDue ? -1 : a.nextDue > b.nextDue ? 1 : 0));
   const row = (r: Recurring) => (
-    <Row
-      key={r.id}
-      item={r}
-      ledger={ledger}
-      categories={categories}
-      today={today}
-      isDesktop={isDesktop}
-      onOpen={() => onOpen({ item: r })}
-    />
+    <li key={r.id}>
+      <ScheduledRow
+        item={r}
+        ledger={ledger}
+        categories={categories}
+        today={today}
+        onOpen={() => onOpen({ item: r })}
+      />
+    </li>
   );
   const groups = (
     <>
@@ -193,91 +190,6 @@ function Group({ title, aside, children }: { title: string; aside: string; child
       </div>
       <ul className={classes.rows}>{children}</ul>
     </section>
-  );
-}
-
-/** One item: its name and day, its next date and amount; it opens to change */
-function Row({
-  item: r,
-  ledger,
-  categories,
-  today,
-  isDesktop,
-  onOpen,
-}: {
-  item: Recurring;
-  ledger: Ledger;
-  categories: Category[];
-  today: string;
-  isDesktop: boolean;
-  onOpen: () => void;
-}) {
-  const homeCurrency = useCurrency();
-  const title = itemTitle(r, ledger.accounts, categories, isDesktop);
-  const changes = r.amountVaries === true;
-  const amount = (
-    <span
-      className={`${classes.amount} sf-tabular`}
-      data-kind={r.kind}
-    >
-      {isDesktop && changes && <span className={classes.about}>about </span>}
-      {signedAmount(r, homeCurrency)}
-    </span>
-  );
-  if (isDesktop) {
-    return (
-      <li>
-        <button
-          type="button"
-          className={classes.deskRow}
-          onClick={onOpen}
-        >
-          <span className={classes.deskName}>{title}</span>
-          <span className={classes.deskWhen}>{whenText(r, true)}</span>
-          <span className={classes.rowNext}>
-            <span data-waiting={waiting(r, today) || undefined}>
-              {nextText(r, today)}
-              {changes && ' · '}
-            </span>
-            {changes && <span className={classes.changes}>amount changes</span>}
-          </span>
-          {amount}
-          <ForwardIcon
-            size={16}
-            className={classes.chevron}
-            aria-hidden
-          />
-        </button>
-      </li>
-    );
-  }
-  return (
-    <li>
-      <button
-        type="button"
-        className={classes.row}
-        onClick={onOpen}
-      >
-        <span className={classes.rowText}>
-          <span className={classes.rowTitle}>{title}</span>
-          <span
-            className={classes.rowLine}
-            data-changes={changes || undefined}
-          >
-            {phoneLine(r, ledger.accounts)}
-          </span>
-        </span>
-        <span className={classes.rowEnd}>
-          {amount}
-          <span
-            className={classes.rowNextPhone}
-            data-waiting={waiting(r, today) || undefined}
-          >
-            {nextText(r, today)}
-          </span>
-        </span>
-      </button>
-    </li>
   );
 }
 

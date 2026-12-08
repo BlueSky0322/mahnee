@@ -181,6 +181,16 @@ function seen(el: Element): string {
 
 const group = (name: string) => screen.getByRole('region', { name });
 const rows = (name: string) => within(group(name)).getAllByRole('button').map(seen);
+/** A group's row for the item named `name` */
+const rowOf = (group: string, name: string) => rows(group).find((r) => r.includes(` ${name} `));
+
+/** Everything's spending, soonest first, in its three columns */
+const EXPENSE_ROWS = [
+  'Nov 16 Every Monday Gym Maybank · Health −RM 15.00',
+  'Nov 20 Every month Power Maybank · Bills · amount changes −RM 210.40',
+  'Dec 1 Every month Rent Maybank · Bills −RM 1,350.00',
+  'Dec 3 Every month Streaming Visa · Fun −RM 39.90',
+];
 
 async function open(server: FakeServer, size: (typeof SIZES)[number]) {
   tenthJustAfterMidnight();
@@ -204,32 +214,29 @@ describe('every scheduled item', () => {
     ).toBe('page');
     // 1,350.00 + 39.90 + 210.40 + five Mondays of 15.00
     expect(seen(group('Expenses'))).toContain('RM 1,675.30 a month');
-    expect(rows('Expenses')).toEqual([
-      'Rent 1st · Maybank −RM 1,350.00 Next Dec 1',
-      'Streaming 3rd · Visa −RM 39.90 Next Dec 3',
-      'Power 20th · amount changes −RM 210.40 Next Nov 20',
-      'Gym Mondays · Maybank −RM 15.00 Next Nov 16',
-    ]);
+    // Soonest first: when and how often, what and from where, then how much
+    expect(rows('Expenses')).toEqual(EXPENSE_ROWS);
+    // Read out by name first
+    expect(
+      within(group('Expenses')).getByRole('button', {
+        name: 'Rent, Dec 1, every month, Maybank · Bills, −RM 1,350.00',
+      }),
+    ).toBeTruthy();
     expect(seen(group('Income'))).toContain('RM 5,200.00 a month');
-    expect(rows('Income')).toEqual(['Salary 25th · Initech +RM 5,200.00 Next Nov 25']);
+    expect(rows('Income')).toEqual(['Nov 25 Every month Salary Maybank · Initech +RM 5,200.00']);
     expect(seen(group('Transfers'))).toContain('not an expense');
-    expect(rows('Transfers')).toEqual(['Top-up to Wallet 5th · from Maybank RM 80.00 Next Dec 5']);
+    expect(rows('Transfers')).toEqual(['Dec 5 Every month Top-up to Wallet from Maybank RM 80.00']);
     // A stopped item, and one on an archived account, are nowhere
     expect(screen.queryByText(/Old gym|Old loan/)).toBeNull();
   });
 
-  test('on a computer: each item by its day of the month, its next date and amount', async () => {
+  test('on a computer: the same three columns, soonest first', async () => {
     await open(everything(), 'desktop');
     expect(screen.getByRole('button', { name: 'Schedule something' })).toBeTruthy();
     expect(seen(group('Expenses'))).toContain('RM 1,675.30 a month');
-    expect(rows('Expenses')).toEqual([
-      'Rent 1st of the month Next Dec 1 −RM 1,350.00',
-      'Streaming 3rd of the month Next Dec 3 −RM 39.90',
-      'Power 20th of the month Next Nov 20 · amount changes about −RM 210.40',
-      'Gym Every Monday Next Nov 16 −RM 15.00',
-    ]);
-    expect(rows('Income')).toEqual(['Salary, Initech 25th of the month Next Nov 25 +RM 5,200.00']);
-    expect(rows('Transfers')).toEqual(['Top-up to Wallet 5th of the month Next Dec 5 RM 80.00']);
+    expect(rows('Expenses')).toEqual(EXPENSE_ROWS);
+    expect(rows('Income')).toEqual(['Nov 25 Every month Salary Maybank · Initech +RM 5,200.00']);
+    expect(rows('Transfers')).toEqual(['Dec 5 Every month Top-up to Wallet from Maybank RM 80.00']);
   });
 
   test.each(SIZES)(
@@ -308,9 +315,7 @@ describe('every scheduled item', () => {
       ]);
       const user = await open(server, size);
       expect(rows('Expenses')).toEqual([
-        size === 'phone'
-          ? 'Insurance 1st · Maybank −RM 99.00 Was due Nov 1'
-          : 'Insurance 1st of the month Was due Nov 1 −RM 99.00',
+        'Was due Nov 1 Every month Insurance Maybank · Bills −RM 99.00',
       ]);
       await user.click(within(group('Expenses')).getByRole('button'));
       const sheet = within(await screen.findByRole('dialog', { name: 'Insurance' }));
@@ -392,10 +397,9 @@ describe('setting one up', () => {
       expect(form.getByLabelText('First on')).toHaveProperty('value', '2026-11-12');
       await user.click(form.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(rows('Expenses')).toContain(
-        size === 'phone'
-          ? 'Water 12th · amount changes −RM 30.15 Next Nov 12'
-          : 'Water 12th of the month Next Nov 12 · amount changes about −RM 30.15',
+      // The soonest, so first
+      expect(rows('Expenses')[0]).toBe(
+        'Nov 12 Every month Water Maybank · Bills · amount changes −RM 30.15',
       );
       await waitFor(() =>
         expect(server.recurring.find((r) => r.payee === 'Water')).toEqual({
@@ -465,7 +469,7 @@ describe('changing one', () => {
       await user.type(name, 'Flat');
       await user.click(sheet.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(rows('Expenses')[0]).toMatch(/^Flat /);
+      expect(rows('Expenses')[2]).toBe('Dec 1 Every month Flat Maybank · Bills −RM 1,350.00');
       await waitFor(() =>
         expect(server.recurring.find((r) => r.id === RENT.id)).toMatchObject({
           payee: 'Flat',
@@ -499,10 +503,8 @@ describe('changing one', () => {
     expect(sheet.getByText('Dec 3 · added at RM 42.90, for you to check')).toBeTruthy();
     await user.click(sheet.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(rows('Expenses')[1]).toBe(
-      size === 'phone'
-        ? 'Streaming 3rd · amount changes −RM 42.90 Next Dec 3'
-        : 'Streaming 3rd of the month Next Dec 3 · amount changes about −RM 42.90',
+    expect(rows('Expenses')[3]).toBe(
+      'Dec 3 Every month Streaming Visa · Fun · amount changes −RM 42.90',
     );
     await waitFor(() =>
       expect(server.recurring.find((r) => r.id === STREAMING.id)).toMatchObject({
@@ -523,13 +525,7 @@ describe('changing one', () => {
     server.failNext.changes = { status: 409, error: 'That no longer repeats' };
     await user.click(sheet.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('That no longer repeats')).toBeTruthy();
-    await waitFor(() =>
-      expect(rows('Expenses')[1]).toBe(
-        size === 'phone'
-          ? 'Streaming 3rd · Visa −RM 39.90 Next Dec 3'
-          : 'Streaming 3rd of the month Next Dec 3 −RM 39.90',
-      ),
-    );
+    await waitFor(() => expect(rows('Expenses')[3]).toBe(EXPENSE_ROWS[3]));
     expect(server.recurring.find((r) => r.id === STREAMING.id)?.amountCents).toBe(3_990);
   });
 
@@ -540,7 +536,7 @@ describe('changing one', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Streaming' }));
     await user.click(sheet.getByRole('button', { name: 'Stop scheduling Streaming' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(rows('Expenses').some((r) => r.startsWith('Streaming'))).toBe(false);
+    expect(rowOf('Expenses', 'Streaming')).toBeUndefined();
     // RM 1,675.30 less Streaming
     expect(seen(group('Expenses'))).toContain('RM 1,635.40 a month');
     await waitFor(() =>
@@ -551,11 +547,7 @@ describe('changing one', () => {
     await waitFor(() =>
       expect(server.recurring.find((r) => r.id === STREAMING.id)?.archived).toBe(false),
     );
-    expect(rows('Expenses')[1]).toBe(
-      size === 'phone'
-        ? 'Streaming 3rd · Visa −RM 39.90 Next Dec 3'
-        : 'Streaming 3rd of the month Next Dec 3 −RM 39.90',
-    );
+    expect(rows('Expenses')).toEqual(EXPENSE_ROWS);
     expect(server.recurring.find((r) => r.id === STREAMING.id)?.nextDue).toBe('2026-12-03');
   });
 
@@ -673,7 +665,7 @@ describe('setting one up: weekly, offline and refused', () => {
       await pickRepeats(user, form.getByRole('combobox', { name: /^Repeats / }), 'Monthly', 12);
       await user.click(form.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(rows('Expenses').some((r) => r.startsWith('Water 12th'))).toBe(true);
+      expect(rowOf('Expenses', 'Water')).toMatch(/^Nov 12 Every month Water /);
       expect(server.recurring.some((r) => r.payee === 'Water')).toBe(false);
       backOnline();
       await waitFor(() =>
@@ -697,7 +689,7 @@ describe('setting one up: weekly, offline and refused', () => {
     expect(
       await screen.findByText('You can have up to 200 repeating items, stopped ones included'),
     ).toBeTruthy();
-    await waitFor(() => expect(rows('Expenses').some((r) => r.startsWith('Water'))).toBe(false));
+    await waitFor(() => expect(rowOf('Expenses', 'Water')).toBeUndefined());
     expect(server.recurring.some((r) => r.payee === 'Water')).toBe(false);
   });
 });

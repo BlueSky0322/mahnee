@@ -11,6 +11,7 @@ import activityCss from '../activity/Activity.module.css';
 import homeCss from '../home/Home.module.css';
 import scheduledCss from '../plan/Scheduled.module.css';
 import mainCss from './MainAmount.module.css';
+import scheduledRowCss from './ScheduledRow.module.css';
 
 // Wherever entries are listed, a figure that sums others is larger than what it sums (owner
 // request 2026-12-01): the summary over the list first, then a day's or group's total, then
@@ -35,6 +36,7 @@ beforeEach(() => {
     moduleCss(readBeside('../plan/Scheduled.module.css', import.meta.url), scheduledCss),
     moduleCss(readBeside('../home/Home.module.css', import.meta.url), homeCss),
     moduleCss(readBeside('./MainAmount.module.css', import.meta.url), mainCss),
+    moduleCss(readBeside('./ScheduledRow.module.css', import.meta.url), scheduledRowCss),
   ]);
   return () => {
     remove();

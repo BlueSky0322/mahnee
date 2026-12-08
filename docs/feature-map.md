@@ -753,7 +753,10 @@ expected, not a fault.
 
 **What it is.** Activity (`?activity`; the old `?search` still opens it) lists one of the
 person's months at a time (`&month=`, this one when absent, never later), newest first, 200
-at a time. Its month bar (`MonthBar`) steps to the month before or after or picks any, and on phones and tablets a
+at a time. On this month, not while searching or selecting, one row over the entries
+(`components/activity/ScheduledSoon.tsx`) names the scheduled spending and income still to
+come after today, with their days and signed total, worked as the month end is
+(`monthEndForecast`); a tap lists them in Scheduled's rows, with All scheduled. Its month bar (`MonthBar`) steps to the month before or after or picks any, and on phones and tablets a
 sideways swipe over the list does too (`components/activity/month-swipe.ts`: far enough, mostly
 across, not from the screen's edges, never while selecting or with a sheet open). Words
 match the payee, the note and the category (or its parent), case-insensitive for A to Z;
@@ -827,7 +830,9 @@ entry "to check", and confirming it at a new amount updates the item. An item th
 overdue when saved, moved back or brought back asks first (D19): it stays on Overview with Log
 it (records it on its due day and moves on) and Skip (moves on, recording nothing), each
 with Undo, then is added on its day from then on. Scheduled lists the items with what they
-come to in the person's month, cards owed with no payment scheduled, and the next 30 days'
+come to in the person's month, soonest first, each a plain row in three columns
+(`components/common/ScheduledRow.tsx`: next day and how often, name with account · category,
+signed amount), cards owed with no payment scheduled, and the next 30 days'
 income, bills and lowest balance per account (D12). Overview's month end is today's balances of
 the listed accounts, less bills still due this month, plus income still due; transfers
 change nothing.

@@ -35,91 +35,29 @@
   letter-spacing: -0.01em;
 }
 
+/* Plain rows on the page, a thin rule above, between and under them (common/ScheduledRow) */
 .rows {
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   list-style: none;
 }
 
-/* The rule between items is inside each one's 60px, as drawn */
-.rows li + li > button {
+.rows li + li > * {
   border-top: 1px solid var(--line);
 }
 
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 60px;
-  padding: 10px 16px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  /* A row of the list in the design, at the page's tracking */
-  letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.row:hover,
-.deskRow:hover {
-  background: var(--accent-tint);
-}
-
-.rowText {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.rowTitle {
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rowLine {
-  overflow: hidden;
-  color: var(--ink-3);
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* "20th · amount changes": the person checks each one */
-.rowLine[data-changes] {
-  color: var(--due);
-}
-
-.rowEnd {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.rowNextPhone {
-  color: var(--ink-3);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
+/* The next 30 days' amounts (NextDays.tsx) */
 .amount {
   flex: none;
   font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.amount[data-kind='income'] {
+  color: var(--pos);
 }
 
 /* What a group comes to, above its items' amounts, each the size entries' amounts are
@@ -128,23 +66,6 @@
   color: var(--ink-2);
   font-size: var(--amount-total-size);
   font-weight: var(--amount-total-weight);
-}
-
-.rows .amount {
-  font-size: var(--amount-row-size);
-  font-weight: var(--amount-row-weight);
-}
-
-.amount[data-kind='income'] {
-  color: var(--pos);
-}
-
-.amount[data-kind='transfer'] {
-  color: var(--ink-2);
-}
-
-[data-waiting] {
-  color: var(--due);
 }
 
 /* A computer: every group in one card, beside a column of notes */
@@ -166,70 +87,12 @@
 }
 
 .deskCard .groupHead {
-  /* What the group comes to ends where the amounts do, before each row's chevron */
-  padding: 18px 56px 10px 20px;
+  /* What the group comes to ends where the amounts do */
+  padding: 18px 16px 10px 16px;
 }
 
 .deskCard .rows {
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.deskCard .rows li > button {
-  border-top: 1px solid var(--line);
-}
-
-.deskRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 1fr) 120px 20px;
-  align-items: center;
-  column-gap: 16px;
-  width: 100%;
-  min-height: 60px;
-  padding: 0 20px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
-  letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.deskName {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.deskWhen {
-  color: var(--ink-2);
-}
-
-.rowNext {
-  color: var(--ink-3);
-  font-size: 13px;
-}
-
-.changes {
-  color: var(--due);
-}
-
-.deskRow .amount {
-  text-align: right;
-}
-
-.about {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-
-.chevron {
-  color: var(--ink-3);
+  border-bottom: 0;
 }
 
 .side {

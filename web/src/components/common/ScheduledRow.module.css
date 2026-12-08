@@ -1,0 +1,95 @@
+/* One scheduled item in three columns: when, what, how much (common/ScheduledRow.tsx) */
+
+.row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+button.row {
+  cursor: pointer;
+}
+
+button.row:hover {
+  background: var(--accent-tint);
+}
+
+.when,
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.date {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+/* Waiting for Log it or Skip, its day passed */
+.date[data-waiting] {
+  color: var(--due);
+}
+
+.every,
+.detail {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.amount {
+  font-size: var(--amount-row-size);
+  font-weight: var(--amount-row-weight);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.amount[data-kind='expense'] {
+  color: var(--expense);
+}
+
+.amount[data-kind='income'] {
+  color: var(--pos);
+}
+
+.amount[data-kind='transfer'] {
+  color: var(--ink-2);
+}

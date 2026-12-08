@@ -70,6 +70,32 @@ export function phoneLine(r: Recurring, accounts: readonly Account[]) {
   return `${whenText(r, false)} · ${detail}`;
 }
 
+/** How often, under its date: "Every month", "Every Monday" */
+export const everyText = (r: Pick<Recurring, 'schedule' | 'day'>) =>
+  r.schedule === 'monthly' ? 'Every month' : `Every ${WEEKDAYS[r.day - 1]}`;
+
+/**
+ * Under its name, where it's from and what it's for: "Maybank · Bills"; income by who pays
+ * ("Maybank · Initech"), its name being its category; a transfer "from Maybank"; and "amount
+ * changes" after, for one whose amount isn't the same each time
+ */
+export function rowDetail(
+  r: Recurring,
+  accounts: readonly Account[],
+  categories: readonly Category[],
+) {
+  const from = accountName(accounts, r.accountId);
+  const what =
+    r.kind === 'transfer'
+      ? `from ${from}`
+      : r.kind === 'income'
+        ? r.payee != null
+          ? `${from} · ${r.payee}`
+          : from
+        : `${from} · ${categoryOf(categories, r.categoryId)}`;
+  return r.amountVaries === true ? `${what} · amount changes` : what;
+}
+
 /** Whether it waits for Log it or Skip on Overview, its day passed */
 export const waiting = (r: Recurring, today: string) => r.askFirst === true && r.nextDue <= today;
 

@@ -1239,6 +1239,95 @@
   display: none;
 }
 
+/* This month's scheduled still to come, in one row: what, when, together (ScheduledSoon) */
+.soon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 16px;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 17px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.soon:hover {
+  background: var(--accent-tint);
+}
+
+.soonLabel {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.soonWhat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.soonNames,
+.soonDays {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soonNames {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.soonDays {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.soonTotal {
+  font-size: var(--amount-row-size);
+  font-weight: var(--amount-row-weight);
+  white-space: nowrap;
+}
+
+.soonTotal[data-kind='expense'] {
+  color: var(--expense);
+}
+
+.soonTotal[data-kind='income'] {
+  color: var(--pos);
+}
+
+.soonChevron {
+  color: var(--ink-3);
+}
+
+.soonList {
+  margin: 0 -16px;
+  padding: 0;
+  list-style: none;
+}
+
+.soonList li + li > * {
+  border-top: 1px solid var(--line);
+}
+
+.soonAll {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
 /* A link in a line of text, in the accent: an entry's way to the item that added it */
 .textLink {
   padding: 0;

@@ -119,11 +119,11 @@ describe('what is scheduled still to come this month', () => {
   test.each(SIZES)('names them, their days and what they come to, signed (%s)', async (size) => {
     renderApp(withItems(ALL), '/', { size });
     const row = await screen.findByRole('button', { name: /^Scheduled this month: / });
-    // Rent, three Mondays of Gym, Streaming and the pay, by day; Insurance waits above it,
+    // Rent, three Mondays of Gym, Streaming and the pay, each day once; Insurance waits above it,
     // the top-up is a transfer and Phone is next month's. 5,200.00 − 1,350.00 − 3 × 15.00
     // − 39.90 = 3,765.10
     expect(within(row).getByText('Rent, Gym, Streaming, Salary')).toBeTruthy();
-    expect(within(row).getByText('Nov 12, Nov 16, Nov 23, Nov 25, Nov 25, Nov 30')).toBeTruthy();
+    expect(within(row).getByText('Nov 12, Nov 16, Nov 23, Nov 25, Nov 30')).toBeTruthy();
     expect(within(row).getByText('+RM 3,765.10')).toBeTruthy();
     expect(row.getAttribute('aria-label')).toBe(
       'Scheduled this month: Rent, Gym, Streaming, Salary, +RM 3,765.10',

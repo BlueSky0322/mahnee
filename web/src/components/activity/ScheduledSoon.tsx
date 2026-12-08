@@ -34,7 +34,8 @@ export default function ScheduledSoon({ today, lastDay }: { today: string; lastD
   const names = [...new Map(soon.map((s) => [s.recurring.id, s.recurring])).values()].map((r) =>
     itemTitle(r, ledger.accounts, categories, false),
   );
-  const days = soon.map((s) => shortDate(s.date));
+  // Each day once, two items on the 25th reading "Dec 25" only once
+  const days = [...new Set(soon.map((s) => s.date))].map(shortDate);
   // Whole cents, each signed by which way it goes
   const totalCents = soon.reduce((sum, s) => sum + s.cents, 0);
   const total = signedMoney(totalCents, currency);

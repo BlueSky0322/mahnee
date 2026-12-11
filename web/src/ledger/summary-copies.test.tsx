@@ -160,6 +160,13 @@ describe("a month's totals kept on the device", () => {
       confirmed.release();
       await settle();
     });
+    // The settled RM10 is on the device before the app closes, however slow the write
+    await waitFor(async () => {
+      const kept = await get<{ value: { spentCents: number } }>(
+        `summary-v3:${shown.date.slice(0, 7)}`,
+      );
+      expect(kept?.value.spentCents).toBe(1_000);
+    });
 
     await reloadApp(server, '/?overview', { size: 'phone' });
     const month = await screen.findByRole('link', { name: /^Expenses so far/ });

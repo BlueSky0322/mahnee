@@ -351,6 +351,15 @@
   color: var(--ink-2);
 }
 
+/* A day that came out ahead in income's green, one that didn't in spending's colour */
+.dayTitle > span:last-child:not(:first-child)[data-kind='income'] {
+  color: var(--pos);
+}
+
+.dayTitle > span:last-child:not(:first-child)[data-kind='expense'] {
+  color: var(--expense);
+}
+
 .list {
   /* Activity's tiles are a shade deeper than elsewhere, as drawn */
   --tile-tint: 16%;

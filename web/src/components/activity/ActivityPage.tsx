@@ -1483,6 +1483,9 @@ function DayList({
         const heading = dayHeading(day);
         const total = totals?.days.get(day);
         const figure = total == null ? null : dayTotal(total, currency);
+        // The day's net in its way's colour: income's when it came out ahead, spending's when not
+        const net = total == null ? 0 : total.receivedCents - total.spentCents;
+        const netKind = net > 0 ? 'income' : net < 0 ? 'expense' : undefined;
         const monthOf = monthsOf == null ? null : periodMonthOf(day, monthsOf);
         const newMonth =
           monthOf != null &&
@@ -1497,7 +1500,14 @@ function DayList({
             )}
             <h2 className={classes.dayTitle}>
               <span>{heading}</span>
-              {figure != null && <span className="sf-tabular">{figure}</span>}
+              {figure != null && (
+                <span
+                  className="sf-tabular"
+                  data-kind={netKind}
+                >
+                  {figure}
+                </span>
+              )}
             </h2>
             <ul
               className={classes.list}

@@ -92,3 +92,36 @@ describe.each(['phone', 'desktop'] as const)('amounts on Activity (%s)', (size) 
     expect(await colourOf('RM 75.00')).toBe(TOKENS.light['--ink-3']);
   });
 });
+
+// A computer's register has no day headings; phones and tablets total each day over it
+describe.each(['phone', 'tablet'] as const)("each day's total (%s)", (size) => {
+  test("a day's total in income's green when it came out ahead, spending's when not", async () => {
+    const server = withEach();
+    // The day before: one coffee, nothing coming in
+    server.transactions.push({
+      id: '4'.padStart(16, 'd'),
+      kind: 'expense',
+      accountId: WALLET,
+      toAccountId: null,
+      amountCents: 450,
+      categoryId: id('Food'),
+      payee: 'Cafe',
+      note: null,
+      date: '2026-11-08',
+      createdAt: 4,
+    });
+    renderApp(server, '/?activity', { size });
+    const results = within(await screen.findByRole('region', { name: 'Results' }));
+    const dayTotal = async (heading: RegExp) =>
+      within(await results.findByRole('heading', { name: heading })).getAllByText(/RM/)[0];
+    // Nov 9: 3,250.00 in, 7.25 out
+    const ahead = await dayTotal(/3,242\.75/);
+    expect(ahead.textContent).toBe('+RM 3,242.75');
+    expect(textColour(ahead)).toBe(TOKENS.light['--pos']);
+    // Nov 8: 4.50 out, in spending's colour (ink, as chosen by default)
+    const behind = await dayTotal(/4\.50/);
+    expect(behind.textContent).toBe('−RM 4.50');
+    expect(textColour(behind)).toBe(TOKENS.light['--ink']);
+    expect(textColour(behind)).not.toBe(TOKENS.light['--ink-2']);
+  });
+});

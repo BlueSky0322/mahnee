@@ -12,6 +12,10 @@ For agents:
 - Never invent references, versions or dates.
 -->
 
+## 2026-12-11
+
+- Fixed: on Activity, each day's total is green when the day came out ahead and in spending's colour when it didn't [#117]
+
 ## 2026-12-08
 
 - Changed: Plan › Scheduled lists each item in three columns, soonest first: its next day and how often, its name with account and category, and its amount [#116]
@@ -318,3 +322,4 @@ For agents:
 [#114]: https://github.com/BlueSky0322/mahnee/pull/114
 [#116]: https://github.com/BlueSky0322/mahnee/pull/116
 [#115]: https://github.com/BlueSky0322/mahnee/pull/115
+[#117]: https://github.com/BlueSky0322/mahnee/pull/117
